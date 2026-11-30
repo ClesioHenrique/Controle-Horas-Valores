@@ -562,7 +562,9 @@ tr.ariba-band small{font-weight:600;font-size:10px;}
 tr.ariba-tipo td{background:#ffe9a8;color:#1b2733;font-weight:700;}
 tr.ariba-fr td{background:#fffaf0;color:#1b2733;}
 tr.ariba-fr td.desc{padding-left:22px;}
-tr.ariba-hide{display:none;}
+tr.ariba-hide{display:none !important;}
+.ariba-plus{width:17px;height:17px;padding:0;border:1px solid #7d8da1;border-radius:3px;background:#fff;color:#12305a;font:800 14px/13px Consolas,monospace;cursor:pointer;vertical-align:middle;}
+.ariba-plus::before{content:"+";}.ariba-plus.open::before{content:"\2212";}
 tr.sep-row td{padding:0;border-left:none;border-right:none;height:6px;background:var(--bg);}
 tr:hover td{filter:brightness(0.98);}
 .chart-block{margin-top:38px;padding-top:22px;border-top:3px dashed var(--border);}
@@ -1445,10 +1447,14 @@ function renderTableHTML(data, printMode){
     html += '<tr class="sec3 blue medido-row"><td class="item-idx">3.3</td><td class="desc">Medido - Para emitir FR - SAP</td>'+rowCellsX(data.s3sub3values, data.totalGeral, {detail:'fad'})+obsCell(OBS_S3)+'</tr>';
   }
 
+  // botao "+" do bloco Ariba: fica na celula Item do ultimo total (nao cria linha); fora da impressao / imagem
+  const temFiaRat = SELECTED_SECTIONS.has(4) || SELECTED_SECTIONS.has(5);
+  const aribaPlus = (!printMode && !EXPORT_CONTEXT && aribaRowsFor(proj).length) ? '<button type="button" class="ariba-plus'+(ARIBA_TBL_OPEN.has(proj+'|root') ? ' open' : '')+'" data-proj="'+esc(proj)+'" title="Abrir / fechar o bloco Ariba liberado"></button>' : '';
+
   // TOTAL GERAL "FADS"
   {
     const vals = {}; data.cols.forEach(c=>vals[c]=data.totalGeral[c]);
-    html += '<tr class="total-geral"><td class="item-idx">&nbsp;</td><td class="desc">Total Geral "FADS"</td>'+rowCellsX(vals, data.totalGeral)+obsCell(null)+'</tr>';
+    html += '<tr class="total-geral"><td class="item-idx">'+((!temFiaRat && aribaPlus) || '&nbsp;')+'</td><td class="desc">Total Geral "FADS"</td>'+rowCellsX(vals, data.totalGeral)+obsCell(null)+'</tr>';
   }
 
   // ================= FIA / RATEIO =================
@@ -1486,7 +1492,7 @@ function renderTableHTML(data, printMode){
     // Total Medido - Para emitir FR (soma de todas as linhas "Medido - Para emitir FR - SAP": 3.3 + 1.5 + 2.5)
     {
       const vals = {}; data.cols.forEach(c=>vals[c]=data.totalMedidoFR[c]);
-      html += '<tr class="total-medido"><td class="item-idx">&nbsp;</td><td class="desc">Total Medido - Para emitir FR (FADS FIA &amp; RATEIO)</td>'+rowCellsX(vals, data.totalGlobal)+obsCell(null)+'</tr>';
+      html += '<tr class="total-medido"><td class="item-idx">'+(aribaPlus || '&nbsp;')+'</td><td class="desc">Total Medido - Para emitir FR (FADS FIA &amp; RATEIO)</td>'+rowCellsX(vals, data.totalGlobal)+obsCell(null)+'</tr>';
     }
   }
 
@@ -1498,7 +1504,7 @@ function renderTableHTML(data, printMode){
 
 /* ---------------- Bloco "Ariba liberado em liberação FR" (abaixo da tabela do resumo) ----------------
    Aba "Ariba": FR (col A), R$ pendente (col H), FAD/FIA/RAT (col L), período (col M); responsabilidade Usiminas.
-   Entra sempre FECHADO (agrupado): clique na faixa abre os tipos; clique no tipo abre as FR's. O estado só vale
+   Entra sempre FECHADO (nenhuma linha aparece): o botao "+" do total abre, a faixa fecha; clique no tipo abre as FR's. O estado só vale
    enquanto a pagina esta aberta e volta ao fechado a cada atualizacao dos dados. */
 const ARIBA_TBL_OPEN = new Set();   // chaves "PROJ|root", "PROJ|FAD"...
 // mes da coluna: ultimo mes do periodo ("Ago/2026; Set/2026" -> "Set/26")
@@ -1522,8 +1528,9 @@ function aribaTableRowsHTML(data, nCols){
   }).join('');
   const obs = '<td class="obs">Usiminas</td>';
   const rootOpen = ARIBA_TBL_OPEN.has(proj+'|root');
-  let h = '<tr class="sep-row"><td colspan="'+nCols+'"></td></tr>'+
-    '<tr class="ariba-band" data-ariba="root" data-proj="'+esc(proj)+'" title="Clique para abrir / fechar. (%) = sobre o Total Global da coluna."><td class="item-idx"><span class="ariba-tg">'+(rootOpen?'▾':'▸')+'</span></td><td class="desc">Ariba liberado em liberação FR'+
+  const rootCls = rootOpen ? '' : ' ariba-hide';
+  let h = '<tr class="sep-row'+rootCls+'" data-lvl="1" data-ariba-sep="1"><td colspan="'+nCols+'"></td></tr>'+
+    '<tr class="ariba-band'+rootCls+'" data-lvl="1" data-ariba="root" data-proj="'+esc(proj)+'" title="Clique para abrir / fechar. (%) = sobre o Total Global da coluna."><td class="item-idx"><span class="ariba-tg">'+'▾'+'</span></td><td class="desc">Ariba liberado em liberação FR'+
     (Math.abs(fora)>=0.5 ? ' <small>(+ R$ '+fmtBRL(fora)+' de outros meses)</small>' : '')+'</td>'+
     cells(rows, c=>(data.totalGlobal[c]||{}).rs)+obs+'</tr>';
   const names = { FAD:'FAD — horas', FIA:'FIA — equipamentos auxiliares', RAT:'RATEIO' }, order = ['FAD','FIA','RAT'];
@@ -1531,20 +1538,23 @@ function aribaTableRowsHTML(data, nCols){
   rows.forEach(r=>{ const k = String(r.tipo||'').trim().toUpperCase() || '—'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); });
   Array.from(groups.keys()).sort((a,b)=>{ const ia = order.indexOf(a), ib = order.indexOf(b); return (ia<0?9:ia)-(ib<0?9:ib) || a.localeCompare(b); }).forEach((k,gi)=>{
     const list = groups.get(k).slice().sort((a,b)=>mesKey(a.m)-mesKey(b.m) || b.rs-a.rs), open = ARIBA_TBL_OPEN.has(proj+'|'+k);
-    h += '<tr class="ariba-tipo'+(rootOpen?'':' ariba-hide')+'" data-lvl="1" data-ariba="'+esc(k)+'" data-proj="'+esc(proj)+'" title="Clique para abrir / fechar as FR\'s"><td class="item-idx">'+(gi+1)+'</td><td class="desc"><span class="ariba-tg">'+(open?'▾':'▸')+'</span> '+esc(names[k]||k)+' ('+list.length+' FR'+(list.length>1?"'s":'')+')</td>'+
+    h += '<tr class="ariba-tipo'+rootCls+'" data-lvl="2" data-ariba="'+esc(k)+'" data-proj="'+esc(proj)+'" title="Clique para abrir / fechar as FR\'s"><td class="item-idx">'+(gi+1)+'</td><td class="desc"><span class="ariba-tg">'+(open?'▾':'▸')+'</span> '+esc(names[k]||k)+' ('+list.length+' FR'+(list.length>1?"'s":'')+')</td>'+
       cells(list, c=>sumCol(rows, c))+obs+'</tr>';
     list.forEach((r,i)=>{
-      h += '<tr class="ariba-fr'+(rootOpen && open ? '' : ' ariba-hide')+'" data-lvl="2" data-parent="'+esc(k)+'"><td class="item-idx">'+(gi+1)+'.'+(i+1)+'</td><td class="desc" title="Período: '+esc(r.periodo||'—')+' · liberação da FR: '+esc(r.mesFR||'—')+(proj==='GERAL' ? ' · '+esc(ARIBA_CONTRATO_PROJ[r.contrato]||r.contrato) : '')+'">FR '+esc(r.fr||'—')+' · '+esc(r.periodo||'—')+'</td>'+
+      h += '<tr class="ariba-fr'+(rootOpen && open ? '' : ' ariba-hide')+'" data-lvl="3" data-parent="'+esc(k)+'"><td class="item-idx">'+(gi+1)+'.'+(i+1)+'</td><td class="desc" title="Período: '+esc(r.periodo||'—')+' · liberação da FR: '+esc(r.mesFR||'—')+(proj==='GERAL' ? ' · '+esc(ARIBA_CONTRATO_PROJ[r.contrato]||r.contrato) : '')+'">FR '+esc(r.fr||'—')+' · '+esc(r.periodo||'—')+'</td>'+
         cells([r], c=>sumCol(rows, c), true)+obs+'</tr>';
     });
   });
   return h;
 }
 document.addEventListener('click', e=>{
-  const tr = e.target.closest && e.target.closest('tr.ariba-band, tr.ariba-tipo'); if (!tr) return;
-  const proj = tr.dataset.proj, key = proj+'|'+tr.dataset.ariba, table = tr.closest('table');
+  const btn = e.target.closest && e.target.closest('button.ariba-plus');
+  const tr = btn || (e.target.closest && e.target.closest('tr.ariba-band, tr.ariba-tipo')); if (!tr) return;
+  const proj = tr.dataset.proj, key = proj+'|'+(btn ? 'root' : tr.dataset.ariba), table = tr.closest('table');
   if (ARIBA_TBL_OPEN.has(key)) ARIBA_TBL_OPEN.delete(key); else ARIBA_TBL_OPEN.add(key);
   const rootOpen = ARIBA_TBL_OPEN.has(proj+'|root');
+  table.querySelectorAll('button.ariba-plus').forEach(b=>b.classList.toggle('open', rootOpen));
+  table.querySelectorAll('tr[data-ariba-sep], tr.ariba-band').forEach(r=>r.classList.toggle('ariba-hide', !rootOpen));
   table.querySelectorAll('tr.ariba-band, tr.ariba-tipo').forEach(r=>{ const t = r.querySelector('.ariba-tg'); if (t) t.textContent = ARIBA_TBL_OPEN.has(proj+'|'+r.dataset.ariba) ? '▾' : '▸'; });
   table.querySelectorAll('tr.ariba-tipo').forEach(r=>r.classList.toggle('ariba-hide', !rootOpen));
   table.querySelectorAll('tr.ariba-fr').forEach(r=>r.classList.toggle('ariba-hide', !(rootOpen && ARIBA_TBL_OPEN.has(proj+'|'+r.dataset.parent))));
