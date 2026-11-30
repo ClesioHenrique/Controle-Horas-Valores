@@ -381,6 +381,14 @@ a.bi-lnk:hover{background:rgba(255,238,0,.7);}
 .fxg-lb{font-size:14px;font-weight:700;fill:#fff;}.fxg-vl{font-size:15px;font-weight:700;fill:#cfe8f6;font-variant-numeric:tabular-nums;}
 .fxg-c1{font-size:13px;font-weight:800;letter-spacing:.2em;fill:#9fc4dd;}.fxg-c2{font-family:'Barlow Condensed','Oswald','Arial Narrow','Segoe UI',sans-serif;font-size:36px;font-weight:700;fill:#fff;}
 .fxg-leg{display:none;}.fxg-zero{text-align:center;font-size:11.5px;color:#9fb4c8;}.fxg-vazio{text-align:center;padding:60px 10px;font-size:13px;color:#9fb4c8;}
+/* resumos do topo no mesmo padrão dos gráficos */
+.fxg-kps{margin:0 0 18px;gap:14px;}
+.fxg-kps .fx-kp{--kc:#fff;flex:1 1 230px;text-align:center;background:rgba(255,255,255,.11);border:0;border-bottom:2px solid var(--kc);border-radius:0;box-shadow:0 10px 14px -12px var(--kc);padding:9px 10px 8px;}
+.fxg-kps .fx-kp.m{--kc:#ffd666;}.fxg-kps .fx-kp.c{--kc:#35c0f5;}.fxg-kps .fx-kp.u{--kc:#ffb347;}.fxg-kps .fx-kp.f{--kc:#5fe39c;}.fxg-kps .fx-kp.a{--kc:#a9a2ff;}
+.fxg-kps .fx-kp span{font-family:'Barlow Condensed','Oswald','Arial Narrow','Segoe UI',sans-serif;font-size:19px;font-weight:700;letter-spacing:.02em;color:#fff;line-height:1.1;}
+.fxg-kps .fx-kp span::before{content:'»»»';margin-right:8px;font-weight:800;letter-spacing:-.08em;color:var(--kc);}.fxg-kps .fx-kp span::after{content:'«««';margin-left:8px;font-weight:800;letter-spacing:-.08em;color:var(--kc);}
+.fxg-kps .fx-kp b{font-family:'Barlow Condensed','Oswald','Arial Narrow','Segoe UI',sans-serif;font-size:40px;font-weight:700;line-height:1.1;color:var(--kc);text-shadow:0 0 14px rgba(90,190,240,.55);font-variant-numeric:tabular-nums;}
+.fxg-kps .fx-kp small{display:block;font-size:12.5px;font-weight:700;color:#cfe8f6;}
 @media (max-width:700px){
 .fxg{padding:10px 8px;}.fxg-card{flex-basis:100%;min-width:0;}.fxg-t{font-size:21px;}
 .fxg-svgw{overflow:hidden;}.fxg-svg{width:160%;margin-left:-30%;}.fxg-call{display:none;}
@@ -4330,7 +4338,7 @@ function fxgDonut(titulo, partes){
     '<text x="'+cx+'" y="'+(cy-8)+'" text-anchor="middle" class="fxg-c1">TOTAL</text><text x="'+cx+'" y="'+(cy+28)+'" text-anchor="middle" class="fxg-c2">R$ '+fmtBRL(tot)+'</text></svg></div>'+
     leg+(zero.length ? '<div class="fxg-zero">Sem saldo: '+zero.join(' e ')+'</div>' : '')+'</div>';
 }
-function fluxoGraficosHTML(D){
+function fluxoGraficosHTML(D, resumos){
   const por = campo => FXG_MODS.map((m,i)=>Object.assign({ v:D.mod[i][campo] }, m));
   const ar = { FAD:0, FIA:0, RAT:0, '':0 };
   aribaRowsFor('GERAL').forEach(r=>{ const t = String(r.tipo||'').toUpperCase(); ar[t==='FAD' || t==='FIA' ? t : t.indexOf('RAT')===0 ? 'RAT' : ''] += r.rs; });
@@ -4338,7 +4346,7 @@ function fluxoGraficosHTML(D){
   if (Math.abs(ar['']) > 0.5) arP.push({ k:'Sem tipo', nome:'Sem tipo na aba Ariba', cor:'#9aa7b8', v:ar[''], opcional:true });
   const lista = [ fxgDonut('TOTAL PENDENTE', por('tot')), fxgDonut('COM A TECHINT', por('tct')), fxgDonut('COM A USIMINAS', por('usm')), fxgDonut('PRONTO PARA EMITIR FR', por('med')) ];
   if (D.ariba) lista.push(fxgDonut('FR LIBERADA SAP_USM', arP));
-  return '<div class="fxg"><div class="fxg-grid">'+lista.join('')+'</div></div>';
+  return '<div class="fxg">'+(resumos||'')+'<div class="fxg-grid">'+lista.join('')+'</div></div>';
 }
 function renderFluxoHTML(forPrint){
   const D = fluxoData(), g = D.g, gt = g.tot || 0, P = v => gt ? fmtPct(v/gt) : '—';
@@ -4396,8 +4404,7 @@ function renderFluxoHTML(forPrint){
   return '<div class="fx-root" id="fx-root">'+
     '<div class="fx-top"><div><h2>Fluxo até a FR — do apontamento à fatura</h2><p>Etapas, responsáveis e condições para o valor chegar em "Medido — para emitir FR" e virar FR. Valores ao vivo (MOA + PCI, meses: '+esc(D.months.join(' · '))+').</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="evol-quick" data-fxp-toggle="1" style="font-weight:800;background:#2e9d2e;border-color:#2e9d2e;color:#fff">'+(FXP.open ? '✕ Fechar apresentação' : '▶ Apresentar etapa por etapa')+'</button><button type="button" class="evol-quick" data-fx-print="1" style="font-weight:800">🖨 Imprimir fluxo</button></div></div>'+
     (!forPrint && FXP.open ? fxpHTML(D) : '')+
-    '<div class="fx-kps">'+kp('m','TOTAL PENDENTE','R$ '+fmtBRL(g.tot), fmtInt(g.hTot||0)+' HH')+kp('c','COM A TECHINT','R$ '+fmtBRL(D.tct.tot), pT.toFixed(1).replace('.',',')+'% do total')+kp('u','COM A USIMINAS','R$ '+fmtBRL(D.usm.tot), pU.toFixed(1).replace('.',',')+'% do total')+kp('f','PRONTO PARA EMITIR FR','R$ '+fmtBRL(medTot), P(medTot)+' do total')+(D.ariba ? kp('a','FR LIBERADA SAP_USM','R$ '+fmtBRL(D.ariba), libPct.toFixed(1).replace('.',',')+'% do que está para emitir') : '')+'</div>'+
-    fluxoGraficosHTML(D)+
+    fluxoGraficosHTML(D, '<div class="fx-kps fxg-kps">'+kp('m','TOTAL PENDENTE','R$ '+fmtBRL(g.tot), fmtInt(g.hTot||0)+' HH')+kp('c','COM A TECHINT','R$ '+fmtBRL(D.tct.tot), pT.toFixed(1).replace('.',',')+'% do total')+kp('u','COM A USIMINAS','R$ '+fmtBRL(D.usm.tot), pU.toFixed(1).replace('.',',')+'% do total')+kp('f','PRONTO PARA EMITIR FR','R$ '+fmtBRL(medTot), P(medTot)+' do total')+(D.ariba ? kp('a','FR LIBERADA SAP_USM','R$ '+fmtBRL(D.ariba), libPct.toFixed(1).replace('.',',')+'% do que está para emitir') : '')+'</div>')+
     fluxoTempoHTML()+
     '<div class="fx-step0"><div class="fx-st fx-tct fx-start"><span class="fx-own">TCT</span><b class="fx-t">Apontamento — RDC</b><div class="fx-n">O encarregado cria o RDC no SGE Mobile com as <b>atividades</b> e <b>interferências</b> de cada pessoa (aba BI). Cada RDC leva o fiscal e a OS.</div></div>'+arrow+
       '<div class="fx-st fx-usm fx-start"><span class="fx-own">USM</span><b class="fx-t">Aprovação do RDC</b><div class="fx-n">Fiscal / supervisor aprovam no Mobile ("Pendente Aprovação Fiscalização"). Sem aprovação aparece como <b>RDC não está aprovada</b>.</div></div>'+arrow+
