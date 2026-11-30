@@ -556,6 +556,13 @@ tr.fia.darkgray td, tr.rateio.darkgray td{background:#9aa7b4;color:#0d1b2a;}
 tr.total-fiarat td{background:#b9c2cc;color:#0d1b2a;font-weight:800;}
 tr.total-global td{background:#5a6472;color:#fff;font-weight:800;}
 tr.total-medido td{background:var(--info-blue);color:#fff;font-weight:800;}
+tr.ariba-band,tr.ariba-tipo{cursor:pointer;user-select:none;}
+tr.ariba-band td{background:#ffc000;color:#1b2733;font-weight:800;}
+tr.ariba-band small{font-weight:600;font-size:10px;}
+tr.ariba-tipo td{background:#ffe9a8;color:#1b2733;font-weight:700;}
+tr.ariba-fr td{background:#fffaf0;color:#1b2733;}
+tr.ariba-fr td.desc{padding-left:22px;}
+tr.ariba-hide{display:none;}
 tr.sep-row td{padding:0;border-left:none;border-right:none;height:6px;background:var(--bg);}
 tr:hover td{filter:brightness(0.98);}
 .chart-block{margin-top:38px;padding-top:22px;border-top:3px dashed var(--border);}
@@ -1483,9 +1490,65 @@ function renderTableHTML(data, printMode){
     }
   }
 
+  html += aribaTableRowsHTML(data, nCols);
+
   html += '</tbody></table></div>';
   return html;
 }
+
+/* ---------------- Bloco "Ariba liberado em liberação FR" (abaixo da tabela do resumo) ----------------
+   Aba "Ariba": FR (col A), R$ pendente (col H), FAD/FIA/RAT (col L), período (col M); responsabilidade Usiminas.
+   Entra sempre FECHADO (agrupado): clique na faixa abre os tipos; clique no tipo abre as FR's. O estado só vale
+   enquanto a pagina esta aberta e volta ao fechado a cada atualizacao dos dados. */
+const ARIBA_TBL_OPEN = new Set();   // chaves "PROJ|root", "PROJ|FAD"...
+// mes da coluna: ultimo mes do periodo ("Ago/2026; Set/2026" -> "Set/26")
+function aribaColMonth(periodo){
+  const l = String(periodo||'').split(/[;,]/).map(s=>s.trim()).filter(s=>/^[A-Za-zçÇ]{3}\/(\d{2}|\d{4})$/.test(s));
+  if (!l.length) return '';
+  const p = l[l.length-1].split('/');
+  return p[0].charAt(0).toUpperCase()+p[0].slice(1).toLowerCase()+'/'+p[1].slice(-2);
+}
+function aribaTableRowsHTML(data, nCols){
+  const { proj, cols } = data;
+  const all = aribaRowsFor(proj).map(r=>Object.assign({ m:aribaColMonth(r.periodo) }, r));
+  if (!all.length) return '';
+  const months = cols.filter(c=>c!=='__TOTAL__');
+  const rows = all.filter(r=>months.includes(r.m)), fora = all.filter(r=>!months.includes(r.m)).reduce((s,r)=>s+r.rs,0);
+  const sumCol = (list, c) => list.reduce((s,r)=>s+((c==='__TOTAL__' || r.m===c) ? r.rs : 0), 0);
+  const cells = (list, baseFn, blankZero) => cols.map(c=>{
+    const v = sumCol(list, c), b = baseFn(c);
+    if (blankZero && !v) return '<td class="num"></td><td class="num"></td><td class="num"></td>';
+    return '<td class="num">n/a</td><td class="num">'+fmtBRL(v)+'</td><td class="num">'+fmtPct(b ? v/b : 0)+'</td>';
+  }).join('');
+  const obs = '<td class="obs">Usiminas</td>';
+  const rootOpen = ARIBA_TBL_OPEN.has(proj+'|root');
+  let h = '<tr class="sep-row"><td colspan="'+nCols+'"></td></tr>'+
+    '<tr class="ariba-band" data-ariba="root" data-proj="'+esc(proj)+'" title="Clique para abrir / fechar. (%) = sobre o Total Global da coluna."><td class="item-idx"><span class="ariba-tg">'+(rootOpen?'▾':'▸')+'</span></td><td class="desc">Ariba liberado em liberação FR'+
+    (Math.abs(fora)>=0.5 ? ' <small>(+ R$ '+fmtBRL(fora)+' de outros meses)</small>' : '')+'</td>'+
+    cells(rows, c=>(data.totalGlobal[c]||{}).rs)+obs+'</tr>';
+  const names = { FAD:'FAD — horas', FIA:'FIA — equipamentos auxiliares', RAT:'RATEIO' }, order = ['FAD','FIA','RAT'];
+  const groups = new Map();
+  rows.forEach(r=>{ const k = String(r.tipo||'').trim().toUpperCase() || '—'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); });
+  Array.from(groups.keys()).sort((a,b)=>{ const ia = order.indexOf(a), ib = order.indexOf(b); return (ia<0?9:ia)-(ib<0?9:ib) || a.localeCompare(b); }).forEach((k,gi)=>{
+    const list = groups.get(k).slice().sort((a,b)=>mesKey(a.m)-mesKey(b.m) || b.rs-a.rs), open = ARIBA_TBL_OPEN.has(proj+'|'+k);
+    h += '<tr class="ariba-tipo'+(rootOpen?'':' ariba-hide')+'" data-lvl="1" data-ariba="'+esc(k)+'" data-proj="'+esc(proj)+'" title="Clique para abrir / fechar as FR\'s"><td class="item-idx">'+(gi+1)+'</td><td class="desc"><span class="ariba-tg">'+(open?'▾':'▸')+'</span> '+esc(names[k]||k)+' ('+list.length+' FR'+(list.length>1?"'s":'')+')</td>'+
+      cells(list, c=>sumCol(rows, c))+obs+'</tr>';
+    list.forEach((r,i)=>{
+      h += '<tr class="ariba-fr'+(rootOpen && open ? '' : ' ariba-hide')+'" data-lvl="2" data-parent="'+esc(k)+'"><td class="item-idx">'+(gi+1)+'.'+(i+1)+'</td><td class="desc" title="Período: '+esc(r.periodo||'—')+' · liberação da FR: '+esc(r.mesFR||'—')+(proj==='GERAL' ? ' · '+esc(ARIBA_CONTRATO_PROJ[r.contrato]||r.contrato) : '')+'">FR '+esc(r.fr||'—')+' · '+esc(r.periodo||'—')+'</td>'+
+        cells([r], c=>sumCol(rows, c), true)+obs+'</tr>';
+    });
+  });
+  return h;
+}
+document.addEventListener('click', e=>{
+  const tr = e.target.closest && e.target.closest('tr.ariba-band, tr.ariba-tipo'); if (!tr) return;
+  const proj = tr.dataset.proj, key = proj+'|'+tr.dataset.ariba, table = tr.closest('table');
+  if (ARIBA_TBL_OPEN.has(key)) ARIBA_TBL_OPEN.delete(key); else ARIBA_TBL_OPEN.add(key);
+  const rootOpen = ARIBA_TBL_OPEN.has(proj+'|root');
+  table.querySelectorAll('tr.ariba-band, tr.ariba-tipo').forEach(r=>{ const t = r.querySelector('.ariba-tg'); if (t) t.textContent = ARIBA_TBL_OPEN.has(proj+'|'+r.dataset.ariba) ? '▾' : '▸'; });
+  table.querySelectorAll('tr.ariba-tipo').forEach(r=>r.classList.toggle('ariba-hide', !rootOpen));
+  table.querySelectorAll('tr.ariba-fr').forEach(r=>r.classList.toggle('ariba-hide', !(rootOpen && ARIBA_TBL_OPEN.has(proj+'|'+r.dataset.parent))));
+});
 
 // campo de digitacao livre (observacoes do usuario), persistido por aba no localStorage
 function renderFreeNoteHTML(proj){
@@ -5252,7 +5315,7 @@ function xlsxBuild(sheets){
     '</cellXfs></styleSheet>'});
   sheets.forEach((s,i)=>{
     const widths = [];
-    const rowsXml = s.rows.map((row,ri)=>'<row r="'+(ri+1)+'"'+((s.outline && s.outline[ri]) ? ' outlineLevel="1"' : '')+'>'+row.map((c,ci)=>{
+    const rowsXml = s.rows.map((row,ri)=>'<row r="'+(ri+1)+'"'+((s.outline && s.outline[ri]) ? ' outlineLevel="'+(+s.outline[ri]||1)+'"' : '')+((s.hidden && s.hidden[ri]) ? ' hidden="1"' : '')+((s.hidden && s.hidden[ri+1] && (s.outline[ri+1]||0) > (s.outline[ri]||0)) ? ' collapsed="1"' : '')+'>'+row.map((c,ci)=>{
       const ref = xlsxColName(ci)+(ri+1);
       const len = String(c.t==='s' ? c.v : (c.t==='p' ? (c.v*100).toFixed(1)+'%' : c.v)).length; widths[ci] = Math.min(60, Math.max(widths[ci]||8, len+2));
       if (c.t==='s' && c.f) return '<c r="'+ref+'" t="str"'+(c.s!==undefined ? ' s="'+c.s+'"' : '')+'><f>'+xlsxEsc(c.f)+'</f><v>'+xlsxEsc(c.v)+'</v></c>';
@@ -5511,7 +5574,11 @@ document.getElementById('btn-export-excel').addEventListener('click', function()
     const blk = t.closest('.fiscal-block, .rdc-block, .frs-block, .chart-block');
     const h = blk && blk.querySelector('h3'); if (h) heading = h.textContent.trim();
     if (!heading){ const prev = t.previousElementSibling; if (prev && /^H\d$/.test(prev.tagName)) heading = prev.textContent.trim(); }
-    return { name: (i===0 ? tabName : (heading || ('Tabela '+(i+1)))), rows: xlsxTableRows(t) };
+    // bloco Ariba: sai agrupado (+/-) no Excel, fechado como na tela
+    const ol = Array.prototype.map.call(t.rows, r=>+(r.dataset.lvl||0)), hid = Array.prototype.map.call(t.rows, r=>r.classList.contains('ariba-hide'));
+    const sheet = { name: (i===0 ? tabName : (heading || ('Tabela '+(i+1)))), rows: xlsxTableRows(t) };
+    if (ol.some(x=>x) && ol.length===sheet.rows.length){ sheet.outline = ol; sheet.hidden = hid; }
+    return sheet;
   });
   xlsxDownload(sheets, xlsxSafeName('Resumo_'+tabName)+'.xlsx');
 });
@@ -6589,6 +6656,7 @@ window.addEventListener('resize', ()=>{
     RAW_RDC_DETAIL = nd.RAW_RDC_DETAIL;
     RAW_RDC_MOBILE_PENDENTE = nd.RAW_RDC_MOBILE_PENDENTE;
     RAW_ARIBA = nd.RAW_ARIBA || [];
+    ARIBA_TBL_OPEN.clear();   // a cada atualizacao o bloco Ariba volta fechado
     if (nd.RAW_PEND_FISCAL && nd.RAW_PEND_FISCAL.length) RAW_PEND_FISCAL = nd.RAW_PEND_FISCAL;
     if (nd.RAW_FISCAL_OUTROS && nd.RAW_FISCAL_OUTROS.length) RAW_FISCAL_OUTROS = nd.RAW_FISCAL_OUTROS;
     if (nd.RAW_EVOLUCAO && nd.RAW_EVOLUCAO.length) RAW_EVOLUCAO = nd.RAW_EVOLUCAO;   // snapshot antigo (sem a consulta) nao apaga o embutido
