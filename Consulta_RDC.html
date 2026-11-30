@@ -370,6 +370,22 @@ a.bi-lnk:hover{background:rgba(255,238,0,.7);}
 .fxp-steps{flex-wrap:wrap;gap:5px;border:0;border-radius:0;}.fxp-steps button,.fxp-steps button:last-child{flex:1 1 30%;border:2px solid #fff;border-radius:18px;margin:0;font-size:11.5px;padding:6px 8px;}
 .fxp-grid{grid-template-columns:1fr;}.fxp-ph em{margin-left:0;}
 }
+/* ---- Fluxo: gráficos de rosca FAD / FIA / RATEIO (fundo escuro com trilhas de circuito) ---- */
+.fxg{margin:0 0 14px;border-radius:14px;padding:14px;background-color:#080d16;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' fill='none' stroke='%235d86a8' stroke-opacity='.17' stroke-width='1.4'%3E%3Cpath d='M0 30H60L80 50H150M150 50V110L170 130H240M20 240V180L50 150H100M100 150V90M0 105H40L60 125M120 0V20L140 40H200V90M180 240V200L160 180H120M210 150V210L230 230M60 200H90L110 220V240M200 10H240'/%3E%3Cg fill='%235d86a8' fill-opacity='.28' stroke='none'%3E%3Ccircle cx='150' cy='50' r='2.6'/%3E%3Ccircle cx='100' cy='90' r='2.6'/%3E%3Ccircle cx='60' cy='125' r='2.6'/%3E%3Ccircle cx='200' cy='90' r='2.6'/%3E%3Ccircle cx='120' cy='180' r='2.6'/%3E%3Ccircle cx='210' cy='150' r='2.6'/%3E%3Ccircle cx='60' cy='200' r='2.6'/%3E%3C/g%3E%3C/svg%3E"),radial-gradient(ellipse at 0% 30%,rgba(120,45,30,.45),transparent 40%),radial-gradient(ellipse at 100% 100%,rgba(20,90,150,.35),transparent 50%);color:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+.fxg-grid{display:flex;flex-wrap:wrap;justify-content:center;gap:12px 18px;}
+.fxg-card{flex:0 1 calc(33.333% - 12px);min-width:min(400px,100%);max-width:620px;break-inside:avoid;}
+.fxg-t{text-align:center;font-family:'Barlow Condensed','Oswald','Arial Narrow','Segoe UI',sans-serif;font-size:25px;font-weight:700;letter-spacing:.02em;margin-bottom:2px;}.fxg-t i{font-style:normal;font-weight:800;letter-spacing:-.08em;margin:0 6px;}
+.fxg-svg{display:block;width:100%;height:auto;}
+.fxg-ring{filter:drop-shadow(0 0 9px rgba(90,190,240,.75));}.fxg-ring circle:hover{stroke-width:42;}.fxg-ring circle{transition:stroke-width .2s;}
+.fxg-pc{font-family:'Barlow Condensed','Oswald','Arial Narrow','Segoe UI',sans-serif;font-size:40px;font-weight:700;}
+.fxg-lb{font-size:14px;font-weight:700;fill:#fff;}.fxg-vl{font-size:15px;font-weight:700;fill:#cfe8f6;font-variant-numeric:tabular-nums;}
+.fxg-c1{font-size:13px;font-weight:800;letter-spacing:.2em;fill:#9fc4dd;}.fxg-c2{font-family:'Barlow Condensed','Oswald','Arial Narrow','Segoe UI',sans-serif;font-size:36px;font-weight:700;fill:#fff;}
+.fxg-leg{display:none;}.fxg-zero{text-align:center;font-size:11.5px;color:#9fb4c8;}.fxg-vazio{text-align:center;padding:60px 10px;font-size:13px;color:#9fb4c8;}
+@media (max-width:700px){
+.fxg{padding:10px 8px;}.fxg-card{flex-basis:100%;min-width:0;}.fxg-t{font-size:21px;}
+.fxg-svgw{overflow:hidden;}.fxg-svg{width:160%;margin-left:-30%;}.fxg-call{display:none;}
+.fxg-leg{display:flex;flex-direction:column;gap:4px;margin-top:4px;}.fxg-leg div{display:flex;align-items:center;gap:7px;background:rgba(255,255,255,.1);padding:5px 8px;font-size:12px;}.fxg-leg i{width:11px;height:11px;border-radius:3px;flex:none;}.fxg-leg span{flex:1;min-width:0;}.fxg-leg b{white-space:nowrap;font-variant-numeric:tabular-nums;}.fxg-zero{display:none;}
+}
 td.bi-rdc{cursor:pointer;color:var(--info-blue);font-weight:800;text-decoration:underline dotted;}
 td.bi-rdc:hover{background:#eaf3fb;}
 /* mesmo padrão visual do extrato por Fiscal (pe-tbl) */
@@ -4030,7 +4046,9 @@ function fluxoData(){
       const B = pendBuild(), T = '__TOTAL__', g = B.grand(T);
       const get = (sec, label) => { const s = B.secs.find(x=>x.idx===sec); let v = null; if (s) s.groups.forEach(gr=>gr.items.forEach(it=>{ if (it.label===label && !v) v = B.mkv(it,T); })); return v || { tot:0, hTot:0, hna:true }; };
       const months = pendMonthsEff();
-      return { g, tct:B.byResp.Techint, usm:B.byResp.Usiminas, get, months, ariba:aribaTotalFor('GERAL'), emit:(typeof frsTotalGeralFor==='function' ? frsTotalGeralFor('GERAL') : 0) };
+      // mesma soma por item, separada por modalidade (0 = FADS, 1 = FIA, 2 = RATEIO), para os graficos de distribuicao
+      const mod = [0,1,2].map(i=>{ const s = B.secs.find(x=>x.idx===i), r = { tot:0, tct:0, usm:0, med:0 }; if (s) s.groups.forEach(gr=>gr.items.forEach(it=>{ const v = B.mkv(it,T).tot; r.tot += v; r[it.resp==='Usiminas' ? 'usm' : 'tct'] += v; if (it.label==='Medido - Para emitir FR - SAP') r.med += v; })); return r; });
+      return { g, mod, tct:B.byResp.Techint, usm:B.byResp.Usiminas, get, months, ariba:aribaTotalFor('GERAL'), emit:(typeof frsTotalGeralFor==='function' ? frsTotalGeralFor('GERAL') : 0) };
     });
   } finally { PEND_PROJS.length = 0; sp.forEach(p=>PEND_PROJS.push(p)); PEND_MODS.length = 0; sm.forEach(m=>PEND_MODS.push(m)); }
 }
@@ -4275,6 +4293,53 @@ document.addEventListener('keydown', e=>{
   if (document.querySelector('.fa-modal-backdrop.open')) return;
   e.preventDefault(); fxpAct(e.key==='ArrowRight' ? 'next' : 'prev');
 });
+/* ---- Fluxo: gráficos de rosca FAD / FIA / RATEIO (um para cada cartão do topo), com as chamadas de % e R$ ---- */
+const FXG_MODS = [ { k:'FAD', nome:'FADS — horas', cor:'#22a8e0' }, { k:'FIA', nome:'FIA — equipamentos', cor:'#c4eefb' }, { k:'RATEIO', nome:'RATEIO — M.O. indireta', cor:'#6c7cf0' } ];
+function fxgDonut(titulo, partes){
+  const tot = partes.reduce((s,p)=>s+Math.max(0,p.v),0), pc = v => (tot ? v/tot*100 : 0).toFixed(1).replace('.',',')+'%';
+  const head = '<div class="fxg-t"><i>»»»</i> '+esc(titulo)+' <i>«««</i></div>';
+  if (!(tot>0.5)) return '<div class="fxg-card">'+head+'<div class="fxg-vazio">Sem valor nos meses selecionados.</div></div>';
+  const W = 640, H = 380, cx = 320, cy = 190, r = 126, esp = 34;
+  let acc = 0; const arcos = [], calls = [];
+  partes.forEach(p=>{
+    if (!(p.v>0.5)) return;
+    const f = p.v/tot*100, ang = ((acc+f/2)/100)*2*Math.PI - Math.PI/2;
+    arcos.push('<circle cx="'+cx+'" cy="'+cy+'" r="'+r+'" fill="none" stroke="'+p.cor+'" stroke-width="'+esp+'" pathLength="100" stroke-dasharray="'+f.toFixed(3)+' '+(100-f).toFixed(3)+'" stroke-dashoffset="'+(-acc).toFixed(3)+'" transform="rotate(-90 '+cx+' '+cy+')"><title>'+esc(p.nome)+' — R$ '+fmtBRL(p.v)+' ('+pc(p.v)+')</title></circle>');
+    calls.push({ p, x:cx+(r+6)*Math.cos(ang), y:cy+(r+6)*Math.sin(ang), dir:Math.cos(ang)>=0 ? 1 : -1 });
+    acc += f;
+  });
+  // chamadas: empilha as de cada lado sem sobrepor
+  const BH = 88;
+  [1,-1].forEach(d=>{
+    const l = calls.filter(c=>c.dir===d).sort((a,b)=>a.y-b.y);
+    l.forEach((c,i)=>{ c.top = Math.max(i ? l[i-1].top+BH+6 : 4, Math.min(c.y-BH/2, H-BH-4)); });
+    for (let i=l.length-1; i>=0; i--) l[i].top = Math.min(l[i].top, i===l.length-1 ? H-BH-4 : l[i+1].top-BH-6);
+  });
+  const callSvg = calls.map(c=>{
+    const d = c.dir, bx = d>0 ? W-170 : 4, tx = d>0 ? bx+10 : bx+156, an = d>0 ? 'start' : 'end', ly = c.top+BH-4, ini = d>0 ? bx+158 : bx+8, fim = d>0 ? bx : bx+166;
+    return '<g class="fxg-call"><rect x="'+bx+'" y="'+c.top+'" width="166" height="'+BH+'" fill="rgba(255,255,255,.11)"/>'+
+      '<polyline points="'+ini+','+ly+' '+fim+','+ly+' '+c.x.toFixed(1)+','+c.y.toFixed(1)+'" fill="none" stroke="'+c.p.cor+'" stroke-width="1.4"/>'+
+      '<text x="'+tx+'" y="'+(c.top+36)+'" text-anchor="'+an+'" class="fxg-pc" fill="'+c.p.cor+'">'+pc(c.p.v)+'</text>'+
+      '<text x="'+tx+'" y="'+(c.top+56)+'" text-anchor="'+an+'" class="fxg-lb">'+esc(c.p.nome)+'</text>'+
+      '<text x="'+tx+'" y="'+(c.top+75)+'" text-anchor="'+an+'" class="fxg-vl">R$ '+fmtBRL(c.p.v)+'</text></g>';
+  }).join('');
+  const leg = '<div class="fxg-leg">'+partes.map(p=>'<div><i style="background:'+p.cor+'"></i><span>'+esc(p.nome)+'</span><b>'+(p.v>0.5 ? 'R$ '+fmtBRL(p.v)+' · '+pc(p.v) : '—')+'</b></div>').join('')+'</div>';
+  const zero = partes.filter(p=>!(p.v>0.5) && !p.opcional).map(p=>p.k);
+  return '<div class="fxg-card">'+head+'<div class="fxg-svgw"><svg class="fxg-svg" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(titulo+': '+partes.filter(p=>p.v>0.5).map(p=>p.nome+' '+pc(p.v)).join(', '))+'">'+
+    '<g class="fxg-ring">'+arcos.join('')+'</g>'+callSvg+
+    '<text x="'+cx+'" y="'+(cy-8)+'" text-anchor="middle" class="fxg-c1">TOTAL</text><text x="'+cx+'" y="'+(cy+28)+'" text-anchor="middle" class="fxg-c2">R$ '+fmtBRL(tot)+'</text></svg></div>'+
+    leg+(zero.length ? '<div class="fxg-zero">Sem saldo: '+zero.join(' e ')+'</div>' : '')+'</div>';
+}
+function fluxoGraficosHTML(D){
+  const por = campo => FXG_MODS.map((m,i)=>Object.assign({ v:D.mod[i][campo] }, m));
+  const ar = { FAD:0, FIA:0, RAT:0, '':0 };
+  aribaRowsFor('GERAL').forEach(r=>{ const t = String(r.tipo||'').toUpperCase(); ar[t==='FAD' || t==='FIA' ? t : t.indexOf('RAT')===0 ? 'RAT' : ''] += r.rs; });
+  const arP = FXG_MODS.map(m=>Object.assign({ v:ar[m.k==='RATEIO' ? 'RAT' : m.k] }, m));
+  if (Math.abs(ar['']) > 0.5) arP.push({ k:'Sem tipo', nome:'Sem tipo na aba Ariba', cor:'#9aa7b8', v:ar[''], opcional:true });
+  const lista = [ fxgDonut('TOTAL PENDENTE', por('tot')), fxgDonut('COM A TECHINT', por('tct')), fxgDonut('COM A USIMINAS', por('usm')), fxgDonut('PRONTO PARA EMITIR FR', por('med')) ];
+  if (D.ariba) lista.push(fxgDonut('FR LIBERADA SAP_USM', arP));
+  return '<div class="fxg"><div class="fxg-grid">'+lista.join('')+'</div></div>';
+}
 function renderFluxoHTML(forPrint){
   const D = fluxoData(), g = D.g, gt = g.tot || 0, P = v => gt ? fmtPct(v/gt) : '—';
   const st = (sec, label, owner, note, titleOverride) => {
@@ -4332,6 +4397,7 @@ function renderFluxoHTML(forPrint){
     '<div class="fx-top"><div><h2>Fluxo até a FR — do apontamento à fatura</h2><p>Etapas, responsáveis e condições para o valor chegar em "Medido — para emitir FR" e virar FR. Valores ao vivo (MOA + PCI, meses: '+esc(D.months.join(' · '))+').</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="evol-quick" data-fxp-toggle="1" style="font-weight:800;background:#2e9d2e;border-color:#2e9d2e;color:#fff">'+(FXP.open ? '✕ Fechar apresentação' : '▶ Apresentar etapa por etapa')+'</button><button type="button" class="evol-quick" data-fx-print="1" style="font-weight:800">🖨 Imprimir fluxo</button></div></div>'+
     (!forPrint && FXP.open ? fxpHTML(D) : '')+
     '<div class="fx-kps">'+kp('m','TOTAL PENDENTE','R$ '+fmtBRL(g.tot), fmtInt(g.hTot||0)+' HH')+kp('c','COM A TECHINT','R$ '+fmtBRL(D.tct.tot), pT.toFixed(1).replace('.',',')+'% do total')+kp('u','COM A USIMINAS','R$ '+fmtBRL(D.usm.tot), pU.toFixed(1).replace('.',',')+'% do total')+kp('f','PRONTO PARA EMITIR FR','R$ '+fmtBRL(medTot), P(medTot)+' do total')+(D.ariba ? kp('a','FR LIBERADA SAP_USM','R$ '+fmtBRL(D.ariba), libPct.toFixed(1).replace('.',',')+'% do que está para emitir') : '')+'</div>'+
+    fluxoGraficosHTML(D)+
     fluxoTempoHTML()+
     '<div class="fx-step0"><div class="fx-st fx-tct fx-start"><span class="fx-own">TCT</span><b class="fx-t">Apontamento — RDC</b><div class="fx-n">O encarregado cria o RDC no SGE Mobile com as <b>atividades</b> e <b>interferências</b> de cada pessoa (aba BI). Cada RDC leva o fiscal e a OS.</div></div>'+arrow+
       '<div class="fx-st fx-usm fx-start"><span class="fx-own">USM</span><b class="fx-t">Aprovação do RDC</b><div class="fx-n">Fiscal / supervisor aprovam no Mobile ("Pendente Aprovação Fiscalização"). Sem aprovação aparece como <b>RDC não está aprovada</b>.</div></div>'+arrow+
@@ -4362,7 +4428,7 @@ function renderFluxoHTML(forPrint){
 // imprime o fluxo (A4 paisagem) com o mesmo visual
 function fluxoPrint(){
   const css = Array.from(document.querySelectorAll('style')).map(s=>s.textContent).join('\n');
-  const extra = '@page{size:A4 landscape;margin:8mm 8mm 12mm 8mm;@bottom-right{content:"Página " counter(page) " de " counter(pages);font-family:"Segoe UI",Arial,sans-serif;font-size:9px;color:#5b6b7c}}html,body{margin:0;background:#fff !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.fx-top button{display:none !important}.fx-sec,.fx-lane{break-inside:avoid}';
+  const extra = '@page{size:A4 landscape;margin:8mm 8mm 12mm 8mm;@bottom-right{content:"Página " counter(page) " de " counter(pages);font-family:"Segoe UI",Arial,sans-serif;font-size:9px;color:#5b6b7c}}html,body{margin:0;background:#fff !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.fx-top button{display:none !important}.fx-sec,.fx-lane{break-inside:avoid}.fxg-card{min-width:0}';
   const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;left:-6000px;top:0;width:1100px;height:800px;border:0;'; document.body.appendChild(f);
   const done = () => { try { f.remove(); } catch(e){} };
   f.onload = () => { setTimeout(()=>{ try { const r = f.contentDocument.getElementById('fx-root'); const w = r ? r.scrollWidth : 0; if (r && w > 1040) r.style.zoom = String(1040/w); f.contentWindow.focus(); f.contentWindow.addEventListener('afterprint', done); f.contentWindow.print(); } catch(e){ done(); } setTimeout(done, 240000); }, 350); };
