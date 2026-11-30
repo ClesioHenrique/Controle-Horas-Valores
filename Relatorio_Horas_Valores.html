@@ -311,6 +311,65 @@ a.bi-lnk:hover{background:rgba(255,238,0,.7);}
 .fx-legend{font-size:11px;color:var(--text-muted);margin-top:4px;}.fx-legend span{display:inline-block;width:12px;height:10px;border-radius:3px;margin:0 3px 0 8px;vertical-align:middle;}
 .fx-lic{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:8px;}.fx-li{display:flex;gap:10px;border:1px solid var(--border);border-radius:10px;padding:8px 10px;background:#fbfcfe;}.fx-li>span{flex:none;width:24px;height:24px;border-radius:50%;background:#12305a;color:#fff;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;}.fx-li b{color:var(--navy);font-size:12.5px;}.fx-li p{margin:3px 0 0;font-size:11.8px;line-height:1.4;color:#2c3e50;}
 @media (max-width:700px){.fx-ar{transform:rotate(90deg);width:100%;text-align:center}.fx-st{max-width:none}.fx-tl{flex-direction:column}.fx-tn{width:auto}.fx-axis{margin-left:0;margin-right:0}.fx-lic{grid-template-columns:1fr}}
+/* ---- Fluxo: apresentação etapa por etapa (modelo 1 linha do tempo / modelo 2 jornada) ---- */
+.fxp{margin:0 0 14px;border-radius:14px;overflow:hidden;background:#fff;border:1px solid #c5d3e8;}
+.fxp-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:#f3f7fd;border-bottom:1px solid #dbe5f3;}
+.fxp-bar button{border:1px solid #b9c6d8;background:#fff;color:#12305a;font-weight:800;font-size:12px;border-radius:18px;padding:5px 13px;cursor:pointer;}
+.fxp-bar button:hover{background:#eaf1fb;}.fxp-bar button.on{background:#12305a;border-color:#12305a;color:#fff;}
+.fxp-bar button.fxp-next{background:#2e9d2e;border-color:#2e9d2e;color:#fff;}.fxp-bar button:disabled{opacity:.4;cursor:default;}
+.fxp-count{font-size:12px;font-weight:700;color:#5a7391;min-width:96px;text-align:center;}.fxp-sp{flex:1;}
+.fxp-stage{display:none;color:#fff;padding:18px 26px 22px;}
+.fxp-title{font-size:30px;font-weight:900;letter-spacing:.02em;line-height:1.1;}.fxp-title small{display:block;font-size:12.5px;font-weight:600;letter-spacing:0;opacity:.8;margin-top:4px;}
+.fxp.m-a .fxp-a{display:block;background:radial-gradient(ellipse at 0% 100%,#0a45c8 0,rgba(10,69,200,0) 45%),#012a5c;}
+.fxp.m-b .fxp-b{display:block;background:radial-gradient(ellipse at 0% 100%,#0a45c8 0,rgba(10,69,200,0) 50%),linear-gradient(135deg,#00589f,#007cc3 55%,#0a86c9);}
+.fxp-lane{margin-top:14px;}
+.fxp-row{display:grid;}
+.fxp-card{grid-area:1/1;position:relative;box-sizing:border-box;width:23%;margin-left:var(--l);background:rgba(255,255,255,.2);border:2px solid transparent;border-radius:14px;padding:10px 12px;cursor:pointer;opacity:0;visibility:hidden;transform:translateY(14px);transition:opacity .45s,transform .45s,background .3s,visibility .45s;}
+.fxp-top .fxp-card{align-self:end;margin-bottom:30px;transform:translateY(-14px);}
+.fxp-bot .fxp-card{align-self:start;margin-top:30px;}
+.fxp-card.on{opacity:1;visibility:visible;transform:none;}
+.fxp-card.cur{background:rgba(255,255,255,.34);border-color:#fff;}
+.fxp-card::after{content:'';position:absolute;left:var(--cx);width:2px;margin-left:-1px;height:32px;background:#fff;}
+.fxp-card::before{content:'';position:absolute;left:var(--cx);width:9px;height:9px;margin-left:-4.5px;border-radius:50%;background:#fff;z-index:1;}
+.fxp-top .fxp-card::after{top:100%;}.fxp-top .fxp-card::before{bottom:-5px;}
+.fxp-bot .fxp-card::after{bottom:100%;}.fxp-bot .fxp-card::before{top:-5px;}
+.fxp-card b{display:block;font-size:14.5px;line-height:1.2;padding-right:40px;}
+.fxp-own{position:absolute;top:8px;right:8px;font-size:9.5px;font-weight:800;letter-spacing:.05em;padding:1px 7px;border-radius:9px;background:#0b9ad6;color:#fff;}.fxp-own.usm{background:#e08e00;}
+.fxp-cv{font-size:19px;font-weight:900;margin-top:4px;font-variant-numeric:tabular-nums;}.fxp-cs{font-size:11.5px;opacity:.85;}
+.fxp-cr{font-size:12px;line-height:1.35;margin-top:6px;border-top:1px solid rgba(255,255,255,.35);padding-top:5px;white-space:pre-wrap;overflow-wrap:anywhere;}
+.fxp-cr:empty::before{content:'Regra: a definir';opacity:.65;font-style:italic;}.fxp-cr:not(:empty)::before{content:'🎯 Regra: ';font-weight:800;}
+.fxp-pill{position:relative;height:38px;border:2px solid #fff;border-radius:22px;padding:3px;box-sizing:border-box;}
+.fxp-fill{position:relative;height:100%;width:0;border-radius:18px;background:linear-gradient(90deg,#009a00,#8cc63f 55%,#0a72e0);transition:width .7s ease;}
+.fxp-fill::after{content:'';position:absolute;right:-34px;top:-30px;width:88px;height:88px;border-radius:50%;background:radial-gradient(circle,rgba(30,100,255,.8) 0,rgba(30,100,255,0) 68%);pointer-events:none;}
+.fxp-steps{display:flex;margin:18px 0 20px;border:2px solid #fff;border-radius:26px;overflow:hidden;}
+.fxp-steps button{flex:1;min-width:0;border:0;border-right:2px solid #fff;border-radius:0 22px 22px 0;margin-right:-8px;padding:9px 14px;background:rgba(0,92,160,.9);color:#fff;font-size:13.5px;font-weight:800;cursor:pointer;position:relative;}
+.fxp-steps button:last-child{border-right:0;border-radius:0;margin-right:0;}
+.fxp-steps button.done{background:#4f9d57;}.fxp-steps button.cur{background:linear-gradient(90deg,#009a00,#66bb2f);}
+.fxp-panel{display:none;}.fxp-panel.cur{display:block;}
+.fxp-ph{display:flex;gap:10px 22px;align-items:baseline;flex-wrap:wrap;margin:0 4px 14px;}.fxp-ph b{font-size:22px;}.fxp-ph span{font-size:14px;font-weight:700;}.fxp-ph em{font-style:normal;font-size:24px;font-weight:900;margin-left:auto;font-variant-numeric:tabular-nums;}
+.fxp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 34px;padding:0 4px 0 22px;}
+.fxp-pt{position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;min-height:62px;background:#8cc63f;color:#012a5c;border-radius:16px;padding:8px 18px 8px 44px;animation:fxpIn .45s both;}
+.fxp-pt::before{content:'✓';position:absolute;left:-22px;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:50%;border:4px solid #fff;background:#8cc63f;color:#fff;font-size:22px;font-weight:900;display:flex;align-items:center;justify-content:center;}
+.fxp-pt b{font-size:15px;line-height:1.2;}.fxp-pt span{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;}
+.fxp-goal{margin:18px 4px 0;background:#fff;color:#012a5c;border-radius:14px;padding:12px 18px;animation:fxpIn .45s .35s both;}
+.fxp-goal small{display:block;font-size:11px;font-weight:800;letter-spacing:.08em;color:#2e7d2e;}.fxp-goal div{font-size:17px;font-weight:700;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:3px;}
+.fxp-goal div:empty::before{content:'a definir';color:#8a9bb0;font-style:italic;font-weight:600;}
+.fxp-sum .fxp-pt{align-items:flex-start;text-align:left;cursor:pointer;justify-content:flex-start;}.fxp-sum .fxp-pt span{font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere;}
+.fxp-sum .fxp-pt span:empty::before{content:'Regra: a definir';font-style:italic;opacity:.7;}
+@keyframes fxpIn{from{opacity:0;transform:translateY(12px);}to{opacity:1;transform:none;}}
+.fxp-edit{padding:10px 14px 12px;background:#fffbe9;border-top:2px solid #e0b64a;}.fxp-edit label{display:block;font-size:12.5px;font-weight:800;color:#12305a;margin-bottom:5px;}
+.fxp-edit textarea{width:100%;box-sizing:border-box;min-height:56px;resize:vertical;border:1px solid #d6b35a;border-radius:8px;padding:7px 10px;font:600 13.5px/1.35 "Segoe UI",Arial,sans-serif;color:#1b2a3a;background:#fff;}
+.fxp-edit small{font-size:11px;color:#7a6a30;}.fxp.all .fxp-edit{display:none;}
+.fxp:fullscreen{display:flex;flex-direction:column;overflow:auto;border:0;border-radius:0;}.fxp:fullscreen .fxp-stage{flex:1 0 auto;}.fxp:fullscreen.m-a .fxp-a,.fxp:fullscreen.m-b .fxp-b{display:flex;flex-direction:column;justify-content:center;}
+.fxp-rtbl{width:100%;border-collapse:collapse;font-size:11.5px;}.fxp-rtbl th,.fxp-rtbl td{border:1px solid #cfd8e6;padding:5px 8px;text-align:left;vertical-align:top;}.fxp-rtbl th{background:#e8eef7;color:#12305a;}.fxp-rtbl td.num{text-align:right;white-space:nowrap;}.fxp-rtbl td.r{white-space:pre-wrap;}
+@media (max-width:700px){
+.fxp-stage{padding:14px 12px 18px;}.fxp-title{font-size:21px;}
+.fxp-lane{display:flex;flex-direction:column;gap:9px;}.fxp-row{display:contents;}
+.fxp-card,.fxp-top .fxp-card,.fxp-bot .fxp-card{width:auto;margin:0;align-self:stretch;order:var(--o);transform:none;}.fxp-card:not(.on){display:none;}.fxp-card::before,.fxp-card::after{display:none;}
+.fxp-pill{order:0;flex:none;height:22px;}.fxp-fill::after{display:none;}
+.fxp-steps{flex-wrap:wrap;gap:5px;border:0;border-radius:0;}.fxp-steps button,.fxp-steps button:last-child{flex:1 1 30%;border:2px solid #fff;border-radius:18px;margin:0;font-size:11.5px;padding:6px 8px;}
+.fxp-grid{grid-template-columns:1fr;}.fxp-ph em{margin-left:0;}
+}
 td.bi-rdc{cursor:pointer;color:var(--info-blue);font-weight:800;text-decoration:underline dotted;}
 td.bi-rdc:hover{background:#eaf3fb;}
 /* mesmo padrão visual do extrato por Fiscal (pe-tbl) */
@@ -4106,7 +4165,117 @@ function fluxoLicoesHTML(){
   li.push(['Dados padronizados e rastreáveis', 'OS, RDC, FA, medição e FR chegam em abas diferentes e com formatos diferentes (OS_43984 / OS 43984; RDC_333390 / 333390), e cerca de 25% das FRs não casam com a base. <b>No novo contrato:</b> uma chave única (OS → RDC → medição → FR) em todos os sistemas e fiscal responsável sempre preenchido.']);
   return '<div class="fx-sec"><h3>Lições aprendidas e sugestões para um novo contrato</h3><p class="fx-sub">Baseadas nos números atuais deste relatório. São sugestões de processo — não mudam nada no relatório.</p><div class="fx-lic">'+li.map((x,i)=>'<div class="fx-li"><span>'+(i+1)+'</span><div><b>'+x[0]+'</b><p>'+x[1]+'</p></div></div>').join('')+'</div></div>';
 }
-function renderFluxoHTML(){
+/* ---------------- Fluxo: apresentação etapa por etapa. Abre uma etapa por vez com os principais pontos (valores ao vivo) e a
+   "regra a ser alcançada" escrita pelo usuário (guardada neste navegador). Dois modelos visuais: A = linha do tempo, B = jornada. ---------------- */
+const FXP = { open:false, step:0, all:false, model:(function(){ try { return localStorage.getItem('fxModelo')==='b' ? 'b' : 'a'; } catch(e){ return 'a'; } })() };
+const FXP_RULES = (function(){ try { return JSON.parse(localStorage.getItem('fxRegras')) || {}; } catch(e){ return {}; } })();
+function fxpStages(D){
+  const T = fluxoTempoData(), S = T.S;
+  const MOD = ['FADS','FIA','RATEIO'];
+  const mk = (id, curto, nome, dono, itens, tempos, exemplo) => {
+    let valor = 0, hh = 0; const pontos = [];
+    itens.forEach(([sec,label,txt])=>{ const v = D.get(sec,label); valor += v.tot||0; if (!v.hna) hh += v.hTot||0; if (Math.round(v.tot||0)!==0) pontos.push({ t:MOD[sec]+' · '+(txt||label), v:v.tot, h:v.hna ? 0 : (v.hTot||0) }); });
+    pontos.sort((a,b)=>b.v-a.v);
+    const w = tempos.reduce((s,k)=>s+(S[k].valor||0),0), dias = w ? tempos.reduce((s,k)=>s+(S[k].dias||0)*(S[k].valor||0),0)/w : 0;
+    return { id, curto, nome, dono, valor, hh, dias:Math.round(dias), pontos, exemplo };
+  };
+  const md = 'Medido - Para emitir FR - SAP';
+  const list = [
+    mk('cad','Cadastro','Apontamento e cadastro','Techint', [[0,'Pendência de Saldo'],[0,'Pendência de Função'],[0,'Recurso não cadastrado no WebTerceiros']], ['cad'], 'Ex.: RDC só é lançado com saldo, função e WebTerceiros regularizados.'),
+    mk('rdc','RDC','Aprovação do RDC','Usiminas', [[0,'RDC não está aprovada']], ['rdc'], 'Ex.: fiscal aprova o RDC em até 2 dias.'),
+    mk('sge','SGE','Carregamento e criação no SGE','Techint', [[0,'Aguardando revisão'],[0,'Em Elaboração'],[1,'Em criação OS para FIA'],[2,'Em Criação RATEIO no sistema SGE']], ['sge','fiaCr','ratCr'], 'Ex.: carregar e criar FIA / RATEIO até o 3º dia útil do mês.'),
+    mk('apr','Aprovação','Aprovação','Usiminas', [[0,'Pendente de aprovação'],[1,'Aprovação Financeira'],[2,'Aprovação Financeira']], ['pend','fiaFin','ratFin'], 'Ex.: nenhum item pendente de aprovação há mais de 5 dias.'),
+    mk('med','Medição','Aprovado e em medição','Usiminas', [[0,'Aprovado - SGE'],[0,'Medição em Andamento - SGE'],[1,'Aprovado - SGE'],[1,'Medição em Andamento - SGE'],[2,'Aprovado - SGE'],[2,'Medição em Andamento - SGE']], ['fadAp','fiaAp','ratAp'], 'Ex.: medição concluída dentro do mês de competência.'),
+    mk('fr','Emitir FR','Medido — para emitir FR','Usiminas', [[0,md,'Medido — para emitir FR'],[1,md,'Medido — para emitir FR'],[2,md,'Medido — para emitir FR']], ['fadMd','fiaMd','ratMd'], 'Ex.: FR solicitada na mesma semana da medição.')
+  ];
+  const fim = [];
+  if (D.ariba) fim.push({ t:'FR liberada SAP_USM (Ariba)', v:D.ariba, h:0 });
+  if (D.emit) fim.push({ t:'FR emitida (aba FR\'S emitidas)', v:D.emit, h:0 });
+  list.push({ id:'fat', curto:'Faturar', nome:'FR liberada e faturamento', dono:'Usiminas', valor:D.ariba||0, hh:0, dias:Math.round(T.ariba.med||0), pontos:fim, exemplo:'Ex.: toda FR liberada é faturada no próprio mês.', fim:true });
+  return list;
+}
+function fxpHTML(D){
+  const st = fxpStages(D), n = st.length;
+  const money = v => 'R$ '+fmtBRL(v||0), rule = s => esc(FXP_RULES[s.id]||'');
+  const own = s => '<span class="fxp-own'+(s.dono==='Usiminas'?' usm':'')+'">'+(s.dono==='Usiminas'?'USM':'TCT')+'</span>';
+  const prazo = s => s.fim ? (s.dias ? 'liberação: mediana de '+s.dias+' dias' : 'liberada, a faturar') : (Math.round(s.valor) ? 'parado em média há '+s.dias+' dias' : 'sem saldo parado');
+  const card = (s, i) => { const w = 23, c = (i+.5)/n*100, l = Math.min(Math.max(c-w/2, 0), 100-w);
+    return '<div class="fxp-card" data-fxp-go="'+i+'" style="--l:'+l.toFixed(2)+'%;--cx:'+((c-l)/w*100).toFixed(2)+'%;--o:'+(i+1)+'">'+own(s)+'<b>'+(i+1)+'. '+esc(s.nome)+'</b><div class="fxp-cv">'+money(s.valor)+'</div><div class="fxp-cs">'+prazo(s)+(s.hh ? ' · '+fmtInt(s.hh)+' HH' : '')+'</div><div class="fxp-cr" data-fxp-rule="'+s.id+'">'+rule(s)+'</div></div>'; };
+  const sub = 'MOA + PCI · meses: '+esc(D.months.join(' · '));
+  const A = '<div class="fxp-stage fxp-a"><div class="fxp-title">AS ETAPAS ATÉ A FR<small>'+sub+'</small></div><div class="fxp-lane">'+
+    '<div class="fxp-row fxp-top">'+st.map((s,i)=>i%2===0 ? card(s,i) : '').join('')+'</div><div class="fxp-pill"><div class="fxp-fill"></div></div>'+
+    '<div class="fxp-row fxp-bot">'+st.map((s,i)=>i%2===1 ? card(s,i) : '').join('')+'</div></div></div>';
+  const panels = st.map((s,i)=>{
+    const pts = s.pontos.length ? s.pontos.map(p=>({ b:p.t, s:money(p.v)+(p.h ? ' · '+fmtInt(p.h)+' HH' : '') })) : [{ b:'Sem saldo nesta etapa', s:'nos meses selecionados' }];
+    pts.push({ b:'Responsável: '+s.dono, s:prazo(s) });
+    return '<div class="fxp-panel" data-fxp-panel="'+i+'"><div class="fxp-ph"><b>'+(i+1)+'. '+esc(s.nome)+'</b><span>'+(Math.round(s.valor)&&D.g.tot&&!s.fim ? fmtPct(s.valor/D.g.tot)+' do total pendente' : '')+'</span><em>'+money(s.valor)+'</em></div>'+
+      '<div class="fxp-grid">'+pts.map((p,k)=>'<div class="fxp-pt" style="animation-delay:'+(k*.09).toFixed(2)+'s"><b>'+esc(p.b)+'</b><span>'+p.s+'</span></div>').join('')+'</div>'+
+      '<div class="fxp-goal"><small>🎯 REGRA A SER ALCANÇADA</small><div data-fxp-rule="'+s.id+'">'+rule(s)+'</div></div></div>';
+  }).join('');
+  const resumo = '<div class="fxp-panel fxp-sum" data-fxp-panel="all"><div class="fxp-ph"><b>Resumo das regras a serem alcançadas</b></div><div class="fxp-grid">'+
+    st.map((s,i)=>'<div class="fxp-pt" data-fxp-go="'+i+'" style="animation-delay:'+(i*.08).toFixed(2)+'s"><b>'+(i+1)+'. '+esc(s.nome)+' — '+money(s.valor)+'</b><span data-fxp-rule="'+s.id+'">'+rule(s)+'</span></div>').join('')+'</div></div>';
+  const B = '<div class="fxp-stage fxp-b"><div class="fxp-title">Sua jornada até a FR<small>'+sub+'</small></div><div class="fxp-steps">'+st.map((s,i)=>'<button type="button" data-fxp-go="'+i+'" title="'+esc(s.nome)+'">'+esc(s.curto)+'</button>').join('')+'</div>'+panels+resumo+'</div>';
+  const bt = (act, txt, cls, tit) => '<button type="button" data-fxp="'+act+'"'+(cls?' class="'+cls+'"':'')+(tit?' title="'+tit+'"':'')+'>'+txt+'</button>';
+  return '<div class="fxp m-'+FXP.model+'" id="fx-pres" data-stages="'+esc(JSON.stringify(st.map(s=>({ id:s.id, nome:s.nome, dono:s.dono, ex:s.exemplo }))))+'"><div class="fxp-bar">'+
+    bt('model-a','Modelo 1 · Linha do tempo')+bt('model-b','Modelo 2 · Jornada')+'<span class="fxp-sp"></span>'+
+    bt('prev','◀ Voltar','','Seta ← do teclado')+'<span class="fxp-count"></span>'+bt('next','Abrir próxima ▶','fxp-next','Seta → do teclado')+bt('all','Abrir tudo')+bt('reset','↺ Reiniciar')+bt('full','⛶ Tela cheia')+'</div>'+
+    A+B+
+    '<div class="fxp-edit"><label for="fxp-rule"></label><textarea id="fxp-rule" maxlength="400"></textarea><small>Escreva a regra desta etapa: ela aparece no quadro na hora, fica salva neste navegador e sai na impressão do fluxo.</small></div></div>';
+}
+// aplica o estado (etapa aberta / modelo) sem redesenhar, para as animações de abertura funcionarem
+function fxpApply(){
+  const root = document.getElementById('fx-pres'); if (!root) return;
+  const st = JSON.parse(root.dataset.stages), n = st.length; FXP.step = Math.min(Math.max(FXP.step, 0), n-1);
+  const cur = FXP.step, all = FXP.all;
+  root.classList.toggle('m-a', FXP.model==='a'); root.classList.toggle('m-b', FXP.model==='b'); root.classList.toggle('all', all);
+  root.querySelectorAll('[data-fxp^="model-"]').forEach(b=>b.classList.toggle('on', b.dataset.fxp==='model-'+FXP.model));
+  root.querySelectorAll('.fxp-card').forEach(c=>{ const i = +c.dataset.fxpGo; c.classList.toggle('on', all || i<=cur); c.classList.toggle('cur', !all && i===cur); });
+  root.querySelector('.fxp-fill').style.width = (all || cur===n-1 ? 100 : (cur+.75)/n*100)+'%';
+  root.querySelectorAll('.fxp-steps button').forEach((b,i)=>{ b.classList.toggle('done', all || i<cur); b.classList.toggle('cur', !all && i===cur); });
+  root.querySelectorAll('.fxp-panel').forEach(p=>p.classList.toggle('cur', p.dataset.fxpPanel===(all ? 'all' : String(cur))));
+  root.querySelector('.fxp-count').textContent = all ? 'Todas as etapas' : 'Etapa '+(cur+1)+' de '+n;
+  root.querySelector('[data-fxp="prev"]').disabled = !all && cur===0;
+  root.querySelector('[data-fxp="next"]').disabled = all;
+  const ta = root.querySelector('#fxp-rule'), s = st[cur];
+  ta.dataset.id = s.id; ta.placeholder = s.ex; ta.value = FXP_RULES[s.id] || '';
+  root.querySelector('.fxp-edit label').textContent = '🎯 Regra a ser alcançada — etapa '+(cur+1)+': '+s.nome+' ('+s.dono+')';
+}
+function fxpAct(act){
+  const root = document.getElementById('fx-pres'); if (!root) return;
+  const n = JSON.parse(root.dataset.stages).length;
+  if (act==='next'){ if (!FXP.all){ if (FXP.step>=n-1) FXP.all = true; else FXP.step++; } }
+  else if (act==='prev'){ if (FXP.all){ FXP.all = false; FXP.step = n-1; } else FXP.step--; }
+  else if (act==='all') FXP.all = true;
+  else if (act==='reset'){ FXP.all = false; FXP.step = 0; }
+  else if (act==='model-a' || act==='model-b'){ FXP.model = act.slice(-1); try { localStorage.setItem('fxModelo', FXP.model); } catch(e){} }
+  else if (act==='full'){ try { if (document.fullscreenElement) document.exitFullscreen(); else if (root.requestFullscreen) root.requestFullscreen(); } catch(e){} return; }
+  fxpApply();
+}
+// tabela das regras (só na impressão do fluxo)
+function fxpRulesPrintHTML(D){
+  const st = fxpStages(D); if (!st.some(s=>String(FXP_RULES[s.id]||'').trim())) return '';
+  return '<div class="fx-sec"><h3>Regras a serem alcançadas por etapa</h3><table class="fxp-rtbl"><thead><tr><th>Etapa</th><th>Responsável</th><th>Valor</th><th>Regra a ser alcançada</th></tr></thead><tbody>'+
+    st.map((s,i)=>'<tr><td>'+(i+1)+'. '+esc(s.nome)+'</td><td>'+s.dono+'</td><td class="num">R$ '+fmtBRL(s.valor)+'</td><td class="r">'+esc(FXP_RULES[s.id]||'—')+'</td></tr>').join('')+'</tbody></table></div>';
+}
+document.addEventListener('click', e=>{
+  if (e.target.closest('[data-fxp-toggle]')){ FXP.open = !FXP.open; if (FXP.open){ FXP.step = 0; FXP.all = false; } render(); fxpApply(); return; }
+  const a = e.target.closest('[data-fxp]'); if (a){ fxpAct(a.dataset.fxp); return; }
+  const go = e.target.closest('#fx-pres [data-fxp-go]'); if (go){ FXP.step = +go.dataset.fxpGo; FXP.all = false; fxpApply(); }
+});
+document.addEventListener('input', e=>{
+  if (e.target.id!=='fxp-rule') return;
+  const id = e.target.dataset.id, v = e.target.value;
+  if (v.trim()) FXP_RULES[id] = v; else delete FXP_RULES[id];
+  try { localStorage.setItem('fxRegras', JSON.stringify(FXP_RULES)); } catch(err){}
+  document.querySelectorAll('#fx-pres [data-fxp-rule="'+id+'"]').forEach(el=>{ el.textContent = FXP_RULES[id] || ''; });
+});
+document.addEventListener('keydown', e=>{
+  if ((e.key!=='ArrowRight' && e.key!=='ArrowLeft') || e.ctrlKey || e.altKey || e.metaKey || !document.getElementById('fx-pres')) return;
+  const t = e.target; if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)) return;
+  if (document.querySelector('.fa-modal-backdrop.open')) return;
+  e.preventDefault(); fxpAct(e.key==='ArrowRight' ? 'next' : 'prev');
+});
+function renderFluxoHTML(forPrint){
   const D = fluxoData(), g = D.g, gt = g.tot || 0, P = v => gt ? fmtPct(v/gt) : '—';
   const st = (sec, label, owner, note, titleOverride) => {
     const v = D.get(sec, label), none = Math.round(v.tot)===0 && Math.round(v.hTot||0)===0;
@@ -4160,7 +4329,8 @@ function renderFluxoHTML(){
   ];
   const kp = (cls, l, v, s) => '<div class="fx-kp '+cls+'"><span>'+l+'</span><b>'+v+'</b><small>'+s+'</small></div>';
   return '<div class="fx-root" id="fx-root">'+
-    '<div class="fx-top"><div><h2>Fluxo até a FR — do apontamento à fatura</h2><p>Etapas, responsáveis e condições para o valor chegar em "Medido — para emitir FR" e virar FR. Valores ao vivo (MOA + PCI, meses: '+esc(D.months.join(' · '))+').</p></div><button type="button" class="evol-quick" data-fx-print="1" style="font-weight:800">🖨 Imprimir fluxo</button></div>'+
+    '<div class="fx-top"><div><h2>Fluxo até a FR — do apontamento à fatura</h2><p>Etapas, responsáveis e condições para o valor chegar em "Medido — para emitir FR" e virar FR. Valores ao vivo (MOA + PCI, meses: '+esc(D.months.join(' · '))+').</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="evol-quick" data-fxp-toggle="1" style="font-weight:800;background:#2e9d2e;border-color:#2e9d2e;color:#fff">'+(FXP.open ? '✕ Fechar apresentação' : '▶ Apresentar etapa por etapa')+'</button><button type="button" class="evol-quick" data-fx-print="1" style="font-weight:800">🖨 Imprimir fluxo</button></div></div>'+
+    (!forPrint && FXP.open ? fxpHTML(D) : '')+
     '<div class="fx-kps">'+kp('m','TOTAL PENDENTE','R$ '+fmtBRL(g.tot), fmtInt(g.hTot||0)+' HH')+kp('c','COM A TECHINT','R$ '+fmtBRL(D.tct.tot), pT.toFixed(1).replace('.',',')+'% do total')+kp('u','COM A USIMINAS','R$ '+fmtBRL(D.usm.tot), pU.toFixed(1).replace('.',',')+'% do total')+kp('f','PRONTO PARA EMITIR FR','R$ '+fmtBRL(medTot), P(medTot)+' do total')+(D.ariba ? kp('a','FR LIBERADA SAP_USM','R$ '+fmtBRL(D.ariba), libPct.toFixed(1).replace('.',',')+'% do que está para emitir') : '')+'</div>'+
     fluxoTempoHTML()+
     '<div class="fx-step0"><div class="fx-st fx-tct fx-start"><span class="fx-own">TCT</span><b class="fx-t">Apontamento — RDC</b><div class="fx-n">O encarregado cria o RDC no SGE Mobile com as <b>atividades</b> e <b>interferências</b> de cada pessoa (aba BI). Cada RDC leva o fiscal e a OS.</div></div>'+arrow+
@@ -4186,16 +4356,17 @@ function renderFluxoHTML(){
     '<div class="fx-sec"><h3>Condições para chegar à FR</h3><div class="fx-rules">'+regras.map(r=>'<div class="fx-rule"><b>'+r[0]+'</b><p>'+r[1]+'</p></div>').join('')+'</div></div>'+
     '<div class="fx-sec"><h3>Conclusões (com os valores atuais)</h3><ol class="fx-concl">'+concl.map(c=>'<li>'+c+'</li>').join('')+'</ol>'+acoes+'</div>'+
     fluxoLicoesHTML()+
+    (forPrint ? fxpRulesPrintHTML(D) : '')+
   '</div>';
 }
 // imprime o fluxo (A4 paisagem) com o mesmo visual
 function fluxoPrint(){
   const css = Array.from(document.querySelectorAll('style')).map(s=>s.textContent).join('\n');
-  const extra = '@page{size:A4 landscape;margin:8mm 8mm 12mm 8mm;@bottom-right{content:"Página " counter(page) " de " counter(pages);font-family:"Segoe UI",Arial,sans-serif;font-size:9px;color:#5b6b7c}}html,body{margin:0;background:#fff !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.fx-top button{display:none}.fx-sec,.fx-lane{break-inside:avoid}';
+  const extra = '@page{size:A4 landscape;margin:8mm 8mm 12mm 8mm;@bottom-right{content:"Página " counter(page) " de " counter(pages);font-family:"Segoe UI",Arial,sans-serif;font-size:9px;color:#5b6b7c}}html,body{margin:0;background:#fff !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.fx-top button{display:none !important}.fx-sec,.fx-lane{break-inside:avoid}';
   const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;left:-6000px;top:0;width:1100px;height:800px;border:0;'; document.body.appendChild(f);
   const done = () => { try { f.remove(); } catch(e){} };
   f.onload = () => { setTimeout(()=>{ try { const r = f.contentDocument.getElementById('fx-root'); const w = r ? r.scrollWidth : 0; if (r && w > 1040) r.style.zoom = String(1040/w); f.contentWindow.focus(); f.contentWindow.addEventListener('afterprint', done); f.contentWindow.print(); } catch(e){ done(); } setTimeout(done, 240000); }, 350); };
-  f.srcdoc = '<!doctype html><html><head><meta charset="utf-8"><title>Fluxo até a FR</title><style>'+css+'</style><style>'+extra+'</style></head><body>'+renderFluxoHTML()+'</body></html>';
+  f.srcdoc = '<!doctype html><html><head><meta charset="utf-8"><title>Fluxo até a FR</title><style>'+css+'</style><style>'+extra+'</style></head><body>'+renderFluxoHTML(true)+'</body></html>';
 }
 document.addEventListener('click', e=>{ if (e.target.closest('[data-fx-print]')) fluxoPrint(); });
 let lastChartData = null;
@@ -4439,6 +4610,7 @@ function render(){
     ['month-filter','item-filter','btn-toggle-frs','frs-date-filter','frs-forn-filter','rdc-proj-filter','mobile-papel-filter','mobile-mes-filter'].forEach(id=>{ document.getElementById(id).style.display = 'none'; });
     document.getElementById('month-filter').style.display = '';
     document.getElementById('content').innerHTML = renderFluxoHTML();
+    fxpApply();
     document.getElementById('kpi-strip').innerHTML = '';
     updateMonthFilterSummary();
     return;
