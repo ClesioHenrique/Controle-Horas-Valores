@@ -1186,7 +1186,7 @@ const OBS_FIA = "Usiminas";
 const OBS_RATEIO = "Usiminas";
 
 const FIA_ITEMS = [
-  { label:"Em criação OS para FIA", obs:OBS_FIA },
+  { label:"Em criação OS para FIA", obs:"Techint" },   /* a Techint cria a OS da FIA; o RATEIO e criado pela Usiminas */
   { label:"Aprovação Financeira", obs:OBS_FIA },
   { label:"Aprovado - SGE", obs:OBS_FIA },
   { label:"Medição em Andamento - SGE", obs:OBS_FIA }
@@ -2802,7 +2802,7 @@ function pendGroups(dM, dP){
     { label:'Medido - Para emitir FR - SAP', get:(d,c)=>d.s3sub3values[c].rs, hget:(d,c)=>d.s3sub3values[c].hh, resp:'Usiminas' } ] };
   const mk = (arr, sub5, labels) => labels.map((it,i)=>({ label:it.label, get:(d,c)=>arr(d)[i][c].rs, resp:it.obs })).concat([{ label:'Medido - Para emitir FR - SAP', get:(d,c)=>sub5(d)[c].rs, resp:'Usiminas' }]);
   const fia = { key:'fia', title:'FIA — equipamentos auxiliares', obs:'TCT criar a OS/FIA · USM aprovar', get:(d,c)=>d.fiaTotal[c].rs, items: mk(d=>d.fiaSubvalues, d=>d.fiaSub5values, FIA_ITEMS) };
-  const rat = { key:'rat', title:'RATEIO — HH de mão de obra indireta', obs:'TCT criar o RATEIO · USM aprovar', get:(d,c)=>d.rateioTotal[c].rs, items: mk(d=>d.rateioSubvalues, d=>d.rateioSub5values, RATEIO_ITEMS) };
+  const rat = { key:'rat', title:'RATEIO — HH de mão de obra indireta', obs:'USM criar e aprovar o RATEIO', get:(d,c)=>d.rateioTotal[c].rs, items: mk(d=>d.rateioSubvalues, d=>d.rateioSub5values, RATEIO_ITEMS) };
   return [
     { idx:0, sec:'1', title:'FADS — horas (HH)', groups:[fadS1, fadS2, fadS3] },
     { idx:1, sec:'2', title:'FIA — equipamentos auxiliares', groups:[fia] },
@@ -4125,7 +4125,7 @@ function fluxoTrilhas(T){
   return [
     { id:'FAD', nome:'FADS — horas', cor:'#35b36b', etapas:[ mk('Cadastro (saldo / função / WebTerceiros)','TCT',S.cad), mk('RDC não aprovada','USM',S.rdc), mk('Carregamento SGE (revisão / elaboração)','TCT',S.sge), mk('Pendente de aprovação','USM',S.pend), mk('Aprovado + medição em andamento','USM',S.fadAp), mk('Medido — para emitir FR','USM',S.fadMd), { nome:'FR liberada (Ariba)', dono:'USM', dias:lib, valor:0, ant:'' } ] },
     { id:'FIA', nome:'FIA — equipamentos auxiliares', cor:'#f5a04a', etapas:[ mk('Criação da OS FIA','TCT',S.fiaCr), mk('Aprovação financeira','USM',S.fiaFin), mk('Aprovado + medição','USM',S.fiaAp), mk('Medido — para emitir FR','USM',S.fiaMd), { nome:'FR liberada (Ariba)', dono:'USM', dias:lib, valor:0, ant:'' } ] },
-    { id:'RAT', nome:'RATEIO — mão de obra indireta', cor:'#7c6bd6', etapas:[ mk('Criação do RATEIO no SGE','TCT',S.ratCr), mk('Aprovação financeira','USM',S.ratFin), mk('Aprovado + medição','USM',S.ratAp), mk('Medido — para emitir FR','USM',S.ratMd), { nome:'FR liberada (Ariba)', dono:'USM', dias:lib, valor:0, ant:'' } ] }
+    { id:'RAT', nome:'RATEIO — mão de obra indireta', cor:'#7c6bd6', etapas:[ mk('Criação do RATEIO no SGE','USM',S.ratCr), mk('Aprovação financeira','USM',S.ratFin), mk('Aprovado + medição','USM',S.ratAp), mk('Medido — para emitir FR','USM',S.ratMd), { nome:'FR liberada (Ariba)', dono:'USM', dias:lib, valor:0, ant:'' } ] }
   ];
 }
 function fluxoTempoHTML(){
@@ -4185,7 +4185,7 @@ function fluxoLicoesHTML(){
   li.push(['Prazo contratual (SLA) por etapa e responsável', 'Os saldos mais antigos são os que esperam aprovação ou liberação'+(S.pend.valor ? ' (Pendente de aprovação: '+R(S.pend.valor)+', média de '+Math.round(S.pend.dias)+' dias parado)' : '')+'. <b>No novo contrato:</b> fixar prazos por etapa (ex.: fiscal aprova o RDC em D+2; carregamento e revisão em D+3; medição em D+5; liberação da FR em D+X) e a regra de <b>aprovação por decurso de prazo</b> quando o aprovador não responder.']);
   li.push(['Cadastro antes de mobilizar', 'Saldo, função e WebTerceiros somam '+R(S.cad.valor)+', com '+Math.round(S.cad.dias)+' dias em média parados e só a Techint resolve. <b>No novo contrato:</b> checklist de cadastro (OS com saldo, função, recurso no WebTerceiros) como pré-requisito para lançar horas — o RDC só é aceito se o cadastro estiver completo.']);
   li.push(['Fechar o ciclo mensal com data de corte', ''+(m.n ? 'Dos RDCs pendentes de aprovação no Mobile, '+Math.round(m.g15*100)+'% têm mais de 15 dias e '+Math.round(m.g30*100)+'% mais de 30. ' : '')+'<b>No novo contrato:</b> calendário fixo — data limite de lançamento, data limite de aprovação e data de medição/FR todo mês — para que nenhum mês fique aberto no seguinte.']);
-  li.push(['FIA e RATEIO: criação programada', 'A criação da OS FIA e do RATEIO ('+R((S.fiaCr.valor||0)+(S.ratCr.valor||0))+') é o maior saldo parado, e depois de criados o fiscal é sempre a Usiminas. <b>No novo contrato:</b> criar RATEIO e OS de FIA automaticamente no primeiro dia útil do mês, com valores-base, e simplificar a "Aprovação Financeira" (paralela à técnica, não em sequência).']);
+  li.push(['FIA e RATEIO: criação programada', 'A criação da OS da FIA (Techint, '+R(S.fiaCr.valor||0)+') e do RATEIO (Usiminas, '+R(S.ratCr.valor||0)+') é o maior saldo parado, e depois de criados o fiscal é sempre a Usiminas. <b>No novo contrato:</b> criar RATEIO e OS de FIA automaticamente no primeiro dia útil do mês, com valores-base, e simplificar a "Aprovação Financeira" (paralela à técnica, não em sequência).']);
   li.push(['Medição e FR no mesmo ciclo', (fr.med!=null ? 'As FRs já emitidas levaram, em mediana, '+Math.round(fr.med)+' dias do fim da competência até a solicitação (80% até '+Math.round(fr.p80)+'). ' : '')+'Hoje '+R((S.fadMd.valor||0)+(S.fiaMd.valor||0)+(S.ratMd.valor||0))+' estão "Medido" sem FR emitida. <b>No novo contrato:</b> FR solicitada automaticamente na data da medição e meta de liberação em até N dias, com alerta para o que passar disso.']);
   li.push(['Um painel diário de cobrança', 'O que mais trava é cobrança: quem tem a bola e há quantos dias. <b>No novo contrato:</b> adotar desde o início um painel como este (por fiscal, aprovador e etapa), com a imagem para e-mail/Teams e meta de aging (ex.: nenhum saldo &gt; 15 dias).']);
   li.push(['Dados padronizados e rastreáveis', 'OS, RDC, FA, medição e FR chegam em abas diferentes e com formatos diferentes (OS_43984 / OS 43984; RDC_333390 / 333390), e cerca de 25% das FRs não casam com a base. <b>No novo contrato:</b> uma chave única (OS → RDC → medição → FR) em todos os sistemas e fiscal responsável sempre preenchido.']);
@@ -4209,8 +4209,8 @@ function fxpStages(D){
   const list = [
     mk('cad','Cadastro','Apontamento e cadastro','Techint', [[0,'Pendência de Saldo'],[0,'Pendência de Função'],[0,'Recurso não cadastrado no WebTerceiros']], ['cad'], 'Ex.: RDC só é lançado com saldo, função e WebTerceiros regularizados.'),
     mk('rdc','RDC','Aprovação do RDC','Usiminas', [[0,'RDC não está aprovada']], ['rdc'], 'Ex.: fiscal aprova o RDC em até 2 dias.'),
-    mk('sge','SGE','Carregamento e criação no SGE','Techint', [[0,'Aguardando revisão'],[0,'Em Elaboração'],[1,'Em criação OS para FIA'],[2,'Em Criação RATEIO no sistema SGE']], ['sge','fiaCr','ratCr'], 'Ex.: carregar e criar FIA / RATEIO até o 3º dia útil do mês.'),
-    mk('apr','Aprovação','Aprovação','Usiminas', [[0,'Pendente de aprovação'],[1,'Aprovação Financeira'],[2,'Aprovação Financeira']], ['pend','fiaFin','ratFin'], 'Ex.: nenhum item pendente de aprovação há mais de 5 dias.'),
+    mk('sge','SGE','Carregamento e criação no SGE','Techint', [[0,'Aguardando revisão'],[0,'Em Elaboração'],[1,'Em criação OS para FIA']], ['sge','fiaCr'], 'Ex.: carregar e criar a OS da FIA até o 3º dia útil do mês.'),
+    mk('apr','Aprovação','Criação do RATEIO e aprovação','Usiminas', [[0,'Pendente de aprovação'],[1,'Aprovação Financeira'],[2,'Em Criação RATEIO no sistema SGE','Criação do RATEIO (Usiminas)'],[2,'Aprovação Financeira']], ['pend','fiaFin','ratCr','ratFin'], 'Ex.: RATEIO criado no 1º dia útil e nenhum item pendente de aprovação há mais de 5 dias.'),
     mk('med','Medição','Aprovado e em medição','Usiminas', [[0,'Aprovado - SGE'],[0,'Medição em Andamento - SGE'],[1,'Aprovado - SGE'],[1,'Medição em Andamento - SGE'],[2,'Aprovado - SGE'],[2,'Medição em Andamento - SGE']], ['fadAp','fiaAp','ratAp'], 'Ex.: medição concluída dentro do mês de competência.'),
     mk('fr','Emitir FR','Medido — para emitir FR','Usiminas', [[0,md,'Medido — para emitir FR'],[1,md,'Medido — para emitir FR'],[2,md,'Medido — para emitir FR']], ['fadMd','fiaMd','ratMd'], 'Ex.: FR solicitada na mesma semana da medição.')
   ];
@@ -4375,7 +4375,7 @@ function renderFluxoHTML(forPrint){
     { nome:'Aprovado - SGE (FADS)', v:apr.tot, dono:'USM' },
     { nome:'Medição em andamento (FADS)', v:med.tot, dono:'USM' },
     { nome:'FIA — criação da OS', v:fiaCria.tot, dono:'TCT' },
-    { nome:'RATEIO — criação no SGE', v:ratCria.tot, dono:'TCT' },
+    { nome:'RATEIO — criação no SGE', v:ratCria.tot, dono:'USM' },
     { nome:'Medido — para emitir FR (FADS + FIA + RATEIO)', v:medTot, dono:'USM' }
   ].sort((a,b)=>b.v-a.v);
   const maior = stages[0], seg = stages[1];
@@ -4386,10 +4386,10 @@ function renderFluxoHTML(forPrint){
   concl.push('<b>Maior gargalo:</b> '+esc(maior.nome)+' — R$ '+fmtBRL(maior.v)+' ('+P(maior.v)+' do total, responsável: '+maior.dono+'). Em seguida, '+esc(seg.nome)+' — R$ '+fmtBRL(seg.v)+' ('+P(seg.v)+').');
   concl.push('<b>Pronto para a FR:</b> R$ '+fmtBRL(medTot)+' ('+P(medTot)+' do total) já estão "Medido — para emitir FR": FADS R$ '+fmtBRL(medFad.tot)+', FIA R$ '+fmtBRL(fiaMed.tot)+' e RATEIO R$ '+fmtBRL(ratMed.tot)+'. É o dinheiro que só depende de a Usiminas aprovar e liberar a FR no SAP.');
   if (D.ariba) concl.push('<b>Da medição à FR liberada:</b> R$ '+fmtBRL(D.ariba)+' já estão como FR liberada SAP_USM ('+libPct.toFixed(1).replace('.',',')+'% do que está para emitir). O restante, R$ '+fmtBRL(Math.max(0, medTot-D.ariba))+', ainda aguarda a liberação.');
-  concl.push('<b>FIA e RATEIO:</b> '+(Math.round(ratCria.tot)>0 ? 'o RATEIO tem R$ '+fmtBRL(ratCria.tot)+' parados em "Em criação no sistema SGE" (Techint precisa concluir a criação para a Usiminas aprovar). ' : '')+(Math.round(fiaCria.tot)>0 ? 'A FIA tem R$ '+fmtBRL(fiaCria.tot)+' aguardando a criação da OS. ' : '')+'Como o fiscal da FIA e do RATEIO é sempre a Usiminas, depois de criados o desbloqueio é todo da Usiminas.');
+  concl.push('<b>FIA e RATEIO:</b> '+(Math.round(ratCria.tot)>0 ? 'o RATEIO tem R$ '+fmtBRL(ratCria.tot)+' parados em "Em criação no sistema SGE" — a criação do RATEIO é da <b>Usiminas</b>. ' : '')+(Math.round(fiaCria.tot)>0 ? 'A FIA tem R$ '+fmtBRL(fiaCria.tot)+' aguardando a criação da OS — a <b>Techint</b> cria a OS da FIA. ' : '')+'Depois de criados, o fiscal da FIA e do RATEIO é sempre a Usiminas, e o desbloqueio é todo dela.');
   concl.push('<b>Cadastro e saldo (Techint):</b> pendências de saldo, função e WebTerceiros somam R$ '+fmtBRL(sum(cad))+' ('+P(sum(cad))+') e só a Techint resolve; enquanto não forem regularizadas, o RDC não segue para aprovação.');
-  const acoes = '<div class="fx-ac"><div class="fx-ac-b fx-tct"><b>Techint (TCT) — o que fazer</b><ul><li>Regularizar saldo, função e recurso no WebTerceiros ('+('R$ '+fmtBRL(sum(cad)))+').</li><li>Concluir revisão e elaboração no SGE ('+('R$ '+fmtBRL(sum(sge)))+').</li><li>Criar a OS da FIA e o RATEIO no sistema ('+('R$ '+fmtBRL((fiaCria.tot||0)+(ratCria.tot||0)))+').</li><li>Ajustar os RDCs apontados e enviar suplementação quando faltar.</li></ul></div>'+
-    '<div class="fx-ac-b fx-usm"><b>Usiminas (USM) — o que fazer</b><ul><li>Aprovar RDC e pendências de aprovação ('+('R$ '+fmtBRL((rdcNA.tot||0)+(pend.tot||0)))+').</li><li>Concluir aprovação e medição no SGE ('+('R$ '+fmtBRL((apr.tot||0)+(med.tot||0)))+').</li><li>Aprovar a Aprovação Financeira da FIA/RATEIO ('+('R$ '+fmtBRL((fiaFin.tot||0)+(ratFin.tot||0)))+').</li><li>Liberar a FR no SAP do que já está medido ('+('R$ '+fmtBRL(medTot))+').</li></ul></div></div>';
+  const acoes = '<div class="fx-ac"><div class="fx-ac-b fx-tct"><b>Techint (TCT) — o que fazer</b><ul><li>Regularizar saldo, função e recurso no WebTerceiros ('+('R$ '+fmtBRL(sum(cad)))+').</li><li>Concluir revisão e elaboração no SGE ('+('R$ '+fmtBRL(sum(sge)))+').</li><li>Criar a OS da FIA no sistema ('+('R$ '+fmtBRL(fiaCria.tot||0))+').</li><li>Ajustar os RDCs apontados e enviar suplementação quando faltar.</li></ul></div>'+
+    '<div class="fx-ac-b fx-usm"><b>Usiminas (USM) — o que fazer</b><ul><li>Aprovar RDC e pendências de aprovação ('+('R$ '+fmtBRL((rdcNA.tot||0)+(pend.tot||0)))+').</li><li>Concluir aprovação e medição no SGE ('+('R$ '+fmtBRL((apr.tot||0)+(med.tot||0)))+').</li><li>Criar o RATEIO no sistema ('+('R$ '+fmtBRL(ratCria.tot||0))+').</li><li>Aprovar a Aprovação Financeira da FIA/RATEIO ('+('R$ '+fmtBRL((fiaFin.tot||0)+(ratFin.tot||0)))+').</li><li>Liberar a FR no SAP do que já está medido ('+('R$ '+fmtBRL(medTot))+').</li></ul></div></div>';
   const regras = [
     ['FADS — "Medido"','Situação = <b>Medida</b> + Faturado SIM ou NÃO = <b>Não faturado</b> + o Nº SAP Med. <b>não</b> consta na aba "FR\'S emitidas". Traz HH (coluna Avanço UN) e R$.'],
     ['FIA — "Medido"','Mesma regra (Situação = <b>Medida</b>, Não faturado, FR ainda não emitida). O fiscal é sempre a <b>Usiminas</b>; só entram linhas da Techint (TCT ou USM = TECHINT). Sem HH — só R$.'],
@@ -4398,7 +4398,7 @@ function renderFluxoHTML(forPrint){
     ['FR liberada SAP_USM','FRs da aba <b>Ariba</b> com valor em R$_PENDENTE (coluna H) diferente de zero: já liberadas pela Usiminas e aguardando o pagamento/faturamento.'],
     ['FR emitida','Aba "FR\'S emitidas": quando a FR é emitida (Nº SAP Med. = coluna A da aba) o valor <b>sai</b> de "Medido" para não contar duas vezes. Cerca de 25% das FRs não casam com a base e ficam em "Não classificado".'],
     ['Mês de referência','Os valores entram no mês da Data Referência (Extrato SGE) ou do Mês/Ano (FAD_FIA & RATEIO). Os filtros de meses mostram, por padrão, só os meses com pendência.'],
-    ['Responsável por etapa','Cadastro, carregamento e criação (OS FIA / RATEIO) = <b>Techint</b>. RDC não aprovada, aprovação, medição, aprovação financeira e liberação da FR = <b>Usiminas</b>.']
+    ['Responsável por etapa','Cadastro, carregamento e criação da OS da FIA = <b>Techint</b>. Criação do RATEIO, RDC não aprovada, aprovação, medição, aprovação financeira e liberação da FR = <b>Usiminas</b>.']
   ];
   const kp = (cls, l, v, s) => '<div class="fx-kp '+cls+'"><span>'+l+'</span><b>'+v+'</b><small>'+s+'</small></div>';
   return '<div class="fx-root" id="fx-root">'+
@@ -4418,7 +4418,7 @@ function renderFluxoHTML(forPrint){
       st(1,'Em criação OS para FIA','TCT','Techint cria a OS/FIA'), st(1,'Aprovação Financeira','USM'), st(1,'Aprovado - SGE','USM'), st(1,'Medição em Andamento - SGE','USM'), st(1,'Medido - Para emitir FR - SAP','USM','', 'Medido — para emitir FR')
     ])+
     lane('fx-rat','RATEIO — HH de mão de obra indireta','Só R$ · fiscal sempre Usiminas', [
-      st(2,'Em Criação RATEIO no sistema SGE','TCT','Techint cria o RATEIO'), st(2,'Aprovação Financeira','USM'), st(2,'Aprovado - SGE','USM'), st(2,'Medição em Andamento - SGE','USM'), st(2,'Medido - Para emitir FR - SAP','USM','', 'Medido — para emitir FR')
+      st(2,'Em Criação RATEIO no sistema SGE','USM','Usiminas cria o RATEIO'), st(2,'Aprovação Financeira','USM'), st(2,'Aprovado - SGE','USM'), st(2,'Medição em Andamento - SGE','USM'), st(2,'Medido - Para emitir FR - SAP','USM','', 'Medido — para emitir FR')
     ])+
     '<div class="fx-join">▼ as três modalidades chegam em "Medido — para emitir FR" ▼</div>'+
     '<div class="fx-lane fx-fr"><div class="fx-lh"><b>Da medição à FR</b><small>SAP / Ariba</small></div><div class="fx-row">'+
@@ -4455,7 +4455,7 @@ const BM_TITLE = 'BM x Recebimento';
 // modelo unico (tela, imagem, tabela copiada e Excel usam o mesmo): por unidade, itens {k: m (mes) | r (modalidade) | t (total) | tr (total da modalidade), a, b, rs}
 function bmModel(){
   const meses = DISPLAY_MONTHS.slice().sort((a,b)=>mesKey(a)-mesKey(b));
-  return ['MOA','PCI'].map(proj=>{
+  return ['MOA','PCI','GERAL'].map(proj=>{   // GERAL = MOA + PCI somados (visao geral, tambem na aba Resumo de Pendencias da reuniao)
     const d = buildTable(proj), items = []; let tot = 0, nM = 0; const tm = { RATEIO:0, FAD:0, FIA:0 };
     meses.forEach(mes=>{
       const v = { RATEIO:(d.rateioTotal[mes]||{rs:0}).rs, FAD:(d.totalGeral[mes]||{rs:0}).rs, FIA:(d.fiaTotal[mes]||{rs:0}).rs };
@@ -6259,22 +6259,26 @@ window.addEventListener('resize', ()=>{
     var cellMatch, autoIdx = 0;
     while ((cellMatch = CELL_RE.exec(rowInner))){
       var attrs = cellMatch[1], inner = cellMatch[2] || '';
-      var refM = attrs.match(REF_RE);
-      var idx = refM ? colLetterToIndex(refM[1]) : autoIdx;
+      // (leitura por indexOf em vez de varias regex por celula: ~2x mais rapido nas abas de centenas de milhares de linhas)
+      var idx = autoIdx, rp = attrs.indexOf('r="');
+      if (rp !== -1){ var cc = 0, ci = rp + 3, ch; while ((ch = attrs.charCodeAt(ci)) >= 65 && ch <= 90){ cc = cc*26 + (ch-64); ci++; } if (cc) idx = cc - 1; }
       autoIdx = idx + 1;
-      var typeM = attrs.match(TYPE_RE);
-      var t = typeM ? typeM[1] : 'n', val = null;
-      if (t === 's'){
-        var vM = inner.match(V_RE);
-        if (vM){ var si = parseInt(vM[1],10); val = sharedStrings[si] !== undefined ? sharedStrings[si] : ''; }
-      } else if (t === 'inlineStr'){
+      var tp = attrs.indexOf(' t="'), t = 'n', val = null;
+      if (tp !== -1){ t = attrs.slice(tp+4, attrs.indexOf('"', tp+4)); }
+      if (t === 'inlineStr'){
         val = extractAllText(inner);
-      } else if (t === 'str'){
-        var vM2 = inner.match(V_RE); val = vM2 ? decodeXmlEntities(vM2[1]) : '';
-      } else if (t === 'b'){
-        var vM3 = inner.match(V_RE); val = vM3 ? (vM3[1] === '1') : false;
       } else if (t !== 'e'){
-        var vM4 = inner.match(V_RE); val = vM4 ? parseFloat(vM4[1]) : null;
+        var vtxt = null, vs = inner.indexOf('<v');
+        if (vs !== -1){ var vg = inner.indexOf('>', vs), ve = inner.indexOf('</v>', vg); vtxt = ve === -1 ? null : inner.slice(vg+1, ve); }
+        if (t === 's'){
+          if (vtxt !== null){ var si = parseInt(vtxt,10); val = sharedStrings[si] !== undefined ? sharedStrings[si] : ''; }
+        } else if (t === 'str'){
+          val = vtxt !== null ? decodeXmlEntities(vtxt) : '';
+        } else if (t === 'b'){
+          val = vtxt !== null ? (vtxt === '1') : false;
+        } else {
+          val = vtxt !== null ? parseFloat(vtxt) : null;
+        }
       }
       rowArr[idx] = val;
     }
@@ -6345,8 +6349,11 @@ window.addEventListener('resize', ()=>{
       var target = ridToTarget[rid];
       var path = target.indexOf('/')===0 ? target.slice(1) : 'xl/'+target.replace(/^\.\//,'');
       if (!byName[path]) throw new Error('Aba "'+match.getAttribute('name')+'" não encontrada dentro do arquivo.');
+      var tA = performance.now();
       var sheetBytes = await getEntryBytes(buf, byName[path]);
+      var tB = performance.now();
       result[key] = { sheetName: match.getAttribute('name'), rows: parseSheetRows(sheetBytes, sharedStrings) };
+      console.info('[xlsx] '+match.getAttribute('name')+': descompactar '+Math.round(tB-tA)+' ms, ler linhas '+Math.round(performance.now()-tB)+' ms ('+result[key].rows.length+' linhas)');
     }
     return result;
   }
@@ -7141,8 +7148,11 @@ window.addEventListener('resize', ()=>{
       function ultimoMesExtrato(){ var best = null; RAW_EXTRATO.forEach(function(r){ if (!best || mesKey(r.mesano) > mesKey(best)) best = r.mesano; }); return best; }
       var mesAntes = ultimoMesExtrato();
       window.__mesFalhas = null;
+      var tIni = performance.now();
       var nd = await regenerateFromFile(file);
+      var tLido = performance.now();
       applyNewData(nd);
+      console.info('[xlsx] total: ler+calcular '+Math.round(tLido-tIni)+' ms, aplicar na tela '+Math.round(performance.now()-tLido)+' ms');
       dlBtn.style.display = 'inline-flex';
       var mesDepois = ultimoMesExtrato();
       var mf = window.__mesFalhas; window.__mesFalhas = null;
