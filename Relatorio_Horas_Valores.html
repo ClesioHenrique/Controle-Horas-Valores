@@ -4473,13 +4473,13 @@ const bmZero = it => it.k==='r' && Math.round(it.rs)===0;
 const BM_NOTE = 'Valores pendentes por mês de competência e BM (Jun/26 = BM-22), em R$ e em milhões de R$ (MR$): tudo o que ainda não virou FR — do cadastro até “Medido – Para emitir FR”.';
 function bmPeriodTxt(){ const m = DISPLAY_MONTHS.slice().sort((a,b)=>mesKey(a)-mesKey(b)); return m.length ? (m.length>1 ? m[0]+' a '+m[m.length-1] : m[0]) : ''; }
 // colunas de valores podem ser ocultadas (escolha guardada no navegador); vale para tela, imagem, tabela copiada e Excel
-const BM_H_D = 'Δ (BM − FR x 1.000) Saldo Pendente', BM_H_R = 'R$ Pendente';
+const BM_H_D = 'Δ (BM − FR) Saldo Pendente (R$ milhões)', BM_H_R = 'R$ Pendente';
 const BM_HIDE = (function(){ try { return JSON.parse(localStorage.getItem('bmHide')) || { d:false, r:false }; } catch(e){ return { d:false, r:false }; } })();
 function bmCols(){
   return [ { id:'a', h:'Período', al:'left' }, { id:'b', h:'N° BM', al:'left' }, { id:'d', h:BM_H_D, al:'right' }, { id:'r', h:BM_H_R, al:'right' } ]
     .filter(c=> !(c.id==='d' && BM_HIDE.d) && !(c.id==='r' && BM_HIDE.r));
 }
-const bmFmtK = v => (v/1e3).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});   // em milhares de R$ (x 1.000)
+const bmFmtK = v => (v/1e6).toLocaleString('pt-BR',{minimumFractionDigits:3,maximumFractionDigits:3});   // em milhoes de R$
 function bmCellTxt(it, id){
   const z = bmZero(it);
   return id==='a' ? it.a : id==='b' ? it.b : id==='d' ? (z ? '—' : bmFmtK(it.rs)) : (z ? '—' : bmFmt2(it.rs));
@@ -4501,11 +4501,11 @@ function renderBmResumo(){
   };
   const chip = (k, lbl) => '<button type="button" class="evol-quick'+(BM_HIDE[k]?' bm-off':'')+'" data-bm-hide="'+k+'" title="Mostrar / ocultar esta coluna de valores (vale também para imagem, tabela copiada e Excel)">'+(BM_HIDE[k]?'🚫 ':'👁 ')+lbl+'</button>';
   return '<div class="bm-head"><b>'+esc(BM_TITLE)+'</b><span class="bm-acts">'+
-    chip('d','Saldo Pendente (x 1.000)')+chip('r','R$ Pendente')+
+    chip('d','Saldo Pendente (milhões)')+chip('r','R$ Pendente')+
     '<button type="button" class="evol-quick" data-bm-img="1" title="Copia o resumo como imagem nítida: cole no e-mail, no Teams ou no WhatsApp" style="font-weight:800">📷 Copiar imagem (e-mail / Teams)</button>'+
     '<button type="button" class="evol-quick" data-bm-copy="1" title="Copia o resumo como tabela formatada (para colar no corpo do e-mail ou no Excel)">📋 Copiar tabela</button>'+
     '<button type="button" class="evol-quick" data-bm-xls="1" title="Baixa o resumo em Excel (.xlsx)">📊 Exportar Excel</button></span></div>'+
-    '<div class="bm-wrap">'+bmModel().map(box).join('')+'</div><div class="bm-note">'+esc(BM_NOTE)+' Saldo Pendente em milhares de R$ (x 1.000). Segue o filtro de Meses.</div>';
+    '<div class="bm-wrap">'+bmModel().map(box).join('')+'</div><div class="bm-note">'+esc(BM_NOTE)+' Saldo Pendente em milhões de R$. Segue o filtro de Meses.</div>';
 }
 // 📷 imagem nítida (canvas): as duas unidades lado a lado, mesmas cores da tela
 function bmRenderCanvas(model){
@@ -4536,7 +4536,7 @@ function bmRenderCanvas(model){
       x = x0; cols.forEach((c,i)=>{ cell(x, yy, cw[i], bg, (c.id==='a' && (it.k==='r'||it.k==='tr') ? '   ' : '')+bmCellTxt(it, c.id), col, wt, c.al); x += cw[i]; }); yy += RH;
     });
   });
-  cx.fillStyle = '#5b6b7c'; cx.font = font(11); cx.textAlign = 'left'; cx.fillText('BM = Jun/26 → BM-22.  Saldo Pendente = valor pendente do BM, em milhares de R$ (x 1.000).', M, height - M + 4);
+  cx.fillStyle = '#5b6b7c'; cx.font = font(11); cx.textAlign = 'left'; cx.fillText('BM = Jun/26 → BM-22.  Saldo Pendente = valor pendente do BM, em milhões de R$.', M, height - M + 4);
   return cv;
 }
 async function bmCopyImage(btn){
@@ -4596,7 +4596,7 @@ function bmExportXlsx(){
         if (c.id==='a') return t(it.a, it.k==='m' ? S.m : it.k==='t' ? S.tTxt : S.ind);
         if (c.id==='b') return t(it.b, it.k==='m' ? S.m : it.k==='t' ? S.tTxt : S.txt);
         if (z) return t('—', S.txt);
-        const v = c.id==='d' ? it.rs/1e3 : it.rs;
+        const v = c.id==='d' ? it.rs/1e6 : it.rs;
         return num(v, it.k==='m' ? S.mN : it.k==='t' ? S.tot : S.det);
       }));
     });
@@ -4604,7 +4604,7 @@ function bmExportXlsx(){
     return rows;
   });
   const nR = Math.max.apply(null, blocks.map(b=>b.length));
-  const rows = [[{ v:BM_TITLE, t:'s', h:true }], [t(BM_NOTE+' · '+bmPeriodTxt()+' · Saldo Pendente em milhares de R$ (x 1.000)',0)], []];
+  const rows = [[{ v:BM_TITLE, t:'s', h:true }], [t(BM_NOTE+' · '+bmPeriodTxt()+' · Saldo Pendente em milhões de R$',0)], []];
   for (let i=0;i<nR;i++){
     let row = [];
     blocks.forEach((b,bi)=>{ if (bi) row.push(t('',0)); row = row.concat(b[i] || cols.map(()=>t('',0))); });
