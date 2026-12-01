@@ -4479,7 +4479,7 @@ function bmCols(){
   return [ { id:'a', h:'Período', al:'left' }, { id:'b', h:'N° BM', al:'left' }, { id:'d', h:BM_H_D, al:'right' }, { id:'r', h:BM_H_R, al:'right' } ]
     .filter(c=> !(c.id==='d' && BM_HIDE.d) && !(c.id==='r' && BM_HIDE.r));
 }
-const bmFmtK = v => (v/1e6).toLocaleString('pt-BR',{minimumFractionDigits:3,maximumFractionDigits:3});   // em milhoes de R$
+const bmFmtK = v => (v/1e6).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});   // em milhoes de R$
 function bmCellTxt(it, id){
   const z = bmZero(it);
   return id==='a' ? it.a : id==='b' ? it.b : id==='d' ? (z ? '—' : bmFmtK(it.rs)) : (z ? '—' : bmFmt2(it.rs));
