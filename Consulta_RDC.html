@@ -6421,6 +6421,10 @@ window.addEventListener('resize', ()=>{
   }
 
   /* ---- regras de extracao (identicas ao script de geracao original) ---- */
+  // numeros de FR dentro de uma celula "Nº SAP Med.", qualquer que seja o separador (sem repetir)
+  function frNumeros(s){
+    return (String(s).match(/\d{8,}/g) || []).filter(function(n, i, a){ return a.indexOf(n) === i; });
+  }
   async function regenerateFromFile(file){
     var sheets = await loadWorkbookSheets(file, {
       rateio: ['fad','rateio'],
@@ -6467,8 +6471,9 @@ window.addEventListener('resize', ()=>{
       var sapKey = isBlankV(cellAt(row,C.sapmed)) ? '' : String(cellAt(row,C.sapmed)).trim();
       if (sapKey && sapKey!=='0'){
         var tipoLk = normTipoFR(tipo);
-        // celula com varias FR's juntas ("1013337102 / 1013337107 / ..."): cada numero classifica a sua FR
-        var sapKeys = sapKey.indexOf('/')!==-1 ? sapKey.split('/').map(function(s){ return s.trim(); }).filter(Boolean) : [sapKey];
+        // celula com varias FR's juntas ("1013337102 / 1013337107 / ..." ou "1013370322; 1013370325; ..."): cada numero classifica a sua FR
+        var numsSap = frNumeros(sapKey);
+        var sapKeys = numsSap.length>1 ? numsSap : [sapKey];
         sapKeys.forEach(function(sk){
           var lk = sapLookup[sk];
           if (!lk){ lk = sapLookup[sk] = {tipo:tipoLk, hh:0}; }
@@ -6494,13 +6499,13 @@ window.addEventListener('resize', ()=>{
       var sapmedS = isBlankV(cellAt(row,C.sapmed)) ? '' : String(cellAt(row,C.sapmed));
       var nmedS = isBlankV(cellAt(row,C.nmed)) ? '' : String(cellAt(row,C.nmed));
       var jaEmitida = !!(sapmedS && frEmitidaSet[String(sapmedS).trim()]);
-      // celula "Nº SAP Med." com VARIAS FR's juntas ("1013337108 / 1013337111 / ..."): FR emitida desconta o valor dela (col I da aba FR'S
+      // celula "Nº SAP Med." com VARIAS FR's juntas (separadas por "/", ";" etc.): FR emitida desconta o valor dela (col I da aba FR'S
       // emitidas) da linha; se todas ja foram emitidas a linha toda sai do "Para emitir FR". rsMed = o que ainda falta emitir.
       var rsMed = rs;
-      if (!jaEmitida && sapmedS.indexOf('/')!==-1){
-        var partsFR = sapmedS.split('/').map(function(s){ return s.trim(); }).filter(Boolean);
+      var partsFR = frNumeros(sapmedS);
+      if (!jaEmitida && partsFR.length>1){
         var emFR = partsFR.filter(function(p){ return frEmitidaSet[p]; });
-        if (partsFR.length && emFR.length===partsFR.length) jaEmitida = true;
+        if (emFR.length===partsFR.length) jaEmitida = true;
         else if (emFR.length){
           var ckC = tipoS+'|'+sapmedS;
           if (combinedLeft[ckC]===undefined) combinedLeft[ckC] = emFR.reduce(function(a,p){ return a + (frEmitValor[p]||0); }, 0);
