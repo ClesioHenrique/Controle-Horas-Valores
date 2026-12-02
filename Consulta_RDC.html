@@ -789,8 +789,11 @@ tr.medido-row td, tr.medido-row td *{font-weight:800 !important;}
 .bm-filters .evol-quick.bm-on{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:800;}
 .bm-per summary{cursor:pointer;list-style:none;}
 .bm-per summary::-webkit-details-marker{display:none;}
-.bm-per-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;max-width:760px;}
-.bm-per-list label{display:flex;align-items:center;gap:5px;font-size:12px;padding:4px 9px;border:1px solid var(--border);border-radius:999px;cursor:pointer;}
+.bm-per,.frsv-per{position:relative;}
+.bm-per-list{position:absolute;top:calc(100% + 4px);left:0;z-index:80;display:flex;flex-direction:column;width:250px;max-width:86vw;max-height:300px;overflow-y:auto;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.18);padding:0 0 4px;}
+.bm-per-btns{position:sticky;top:0;display:flex;gap:6px;padding:8px;background:var(--surface);border-bottom:1px solid var(--border);}
+.bm-per-list label{display:flex;align-items:center;gap:8px;flex:0 0 auto;font-size:12.5px;padding:5px 12px;cursor:pointer;}
+.bm-per-list label:hover{background:rgba(146,208,80,.18);}
 .bm-box tr[data-bm-tg]{cursor:pointer;user-select:none;}
 .bm-box tr[data-bm-tg]:hover td{filter:brightness(.96);}
 .bm-tw{display:inline-block;width:14px;font-size:9px;}
@@ -1879,13 +1882,13 @@ function renderFrsEmitidasHTML(proj){
     (geral ? '<div class="bm-fg"><span>Contratos</span>'+['MOA','PCI','GERAL'].map(u=>btn('data-frsv-unit="'+u+'"', FRSV.units[u], (FRSV.units[u]?'✔ ':'')+u, 'Mostrar / ocultar o quadro '+u)).join('')+'</div>' : '')+
     '<div class="bm-fg"><span>Níveis</span>'+niveis.map(l=>btn('data-frsv-level="'+l[0]+'"', FRSV.level===l[0], l[1], l[2])).join('')+'</div>'+
     '<details class="frsv-per"'+(FRSV_PER_OPEN?' open':'')+'><summary class="evol-quick" style="display:inline-block;font-weight:800">📅 Períodos × BM: '+(marc.length===bms.length ? 'todos ('+bms.length+')' : marc.length+' de '+bms.length)+' ▾</summary>'+
-      '<div class="bm-per-list">'+btn('data-frsv-all="1"', false, 'Marcar todos', 'Marcar todos os períodos')+btn('data-frsv-all="0"', false, 'Limpar', 'Desmarcar todos os períodos')+
+      '<div class="bm-per-list"><div class="bm-per-btns">'+btn('data-frsv-all="1"', false, 'Marcar todos', 'Marcar todos os períodos')+btn('data-frsv-all="0"', false, 'Limpar', 'Desmarcar todos os períodos')+'</div>'+
       bms.map(b=>'<label><input type="checkbox" data-frsv-bm="'+esc(b)+'"'+(FRSV.off.indexOf(b)===-1?' checked':'')+'> '+(b ? frsBmMonth(b)+' · '+esc(b) : 'Sem BM')+'</label>').join('')+'</div></details></div>';
   return '<div class="fiscal-block frs-resumo" data-frsv-proj="'+esc(proj)+'">'+
     '<h3>FR\'S Emitidas'+(frsEmissaoTxt(proj)?' em '+esc(frsEmissaoTxt(proj)):'')+'</h3>'+filtros+
     '<div class="bm-wrap">'+units.map(frsvBox).join('')+'</div></div>';
 }
-function frsvRerender(){ const el = document.querySelector('#content .frs-resumo'); if (el) el.outerHTML = renderFrsEmitidasHTML(el.dataset.frsvProj); }
+function frsvRerender(){ const el = document.querySelector('#content .frs-resumo'); if (!el) return; const l = el.querySelector('.bm-per-list'), y = l ? l.scrollTop : 0; el.outerHTML = renderFrsEmitidasHTML(el.dataset.frsvProj); const n = document.querySelector('#content .frs-resumo .bm-per-list'); if (n) n.scrollTop = y; }
 document.addEventListener('click', e=>{
   if (!e.target.closest('#content .frs-resumo')) return;
   const un = e.target.closest('[data-frsv-unit]');
@@ -4579,11 +4582,15 @@ function bmFiltersHTML(){
     '<div class="bm-fg"><span>Contratos</span>'+BM_UNITS.map(u=>btn('data-bm-unit="'+u+'"', BM_VIEW.units[u], (BM_VIEW.units[u]?'✔ ':'')+u, 'Mostrar / ocultar o quadro '+u)).join('')+'</div>'+
     '<div class="bm-fg"><span>Níveis</span>'+niveis.map(l=>btn('data-bm-level="'+l[0]+'"', BM_VIEW.level===l[0], l[1], l[2])).join('')+'</div>'+
     '<details class="bm-per"'+(BM_PER_OPEN?' open':'')+'><summary class="evol-quick" style="display:inline-block;font-weight:800">📅 Períodos × BM: '+(marc.length===meses.length ? 'todos ('+meses.length+')' : marc.length+' de '+meses.length)+' ▾</summary>'+
-      '<div class="bm-per-list">'+btn('data-bm-mesall="1"', false, 'Marcar todos', 'Marcar todos os períodos')+btn('data-bm-mesall="0"', false, 'Limpar', 'Desmarcar todos os períodos')+
+      '<div class="bm-per-list"><div class="bm-per-btns">'+btn('data-bm-mesall="1"', false, 'Marcar todos', 'Marcar todos os períodos')+btn('data-bm-mesall="0"', false, 'Limpar', 'Desmarcar todos os períodos')+'</div>'+
       meses.map(m=>'<label><input type="checkbox" data-bm-mes="'+m+'"'+(BM_VIEW.off.indexOf(m)===-1?' checked':'')+'> '+m.toLowerCase()+' · '+bmNum(m)+'</label>').join('')+'</div></details>'+
     '</div>';
 }
-function bmRerender(){ const b = document.querySelector('.tab-btn.active'); updateBmResumo(b ? b.dataset.proj : 'GERAL'); }
+function bmRerender(){ const b = document.querySelector('.tab-btn.active'), l = document.querySelector('#bm-resumo .bm-per-list'), y = l ? l.scrollTop : 0; updateBmResumo(b ? b.dataset.proj : 'GERAL'); const n = document.querySelector('#bm-resumo .bm-per-list'); if (n) n.scrollTop = y; }
+// as listas de periodos fecham ao clicar fora delas ou com Esc
+const perClose = keep => document.querySelectorAll('details.bm-per[open], details.frsv-per[open]').forEach(d=>{ if (d!==keep){ d.open = false; if (d.classList.contains('bm-per')) BM_PER_OPEN = false; else FRSV_PER_OPEN = false; } });
+document.addEventListener('click', e=>{ if (!e.target.isConnected) return; perClose(e.target.closest('details.bm-per, details.frsv-per')); }, true);
+document.addEventListener('keydown', e=>{ if (e.key==='Escape') perClose(null); });
 document.addEventListener('click', e=>{
   const un = e.target.closest('[data-bm-unit]');
   if (un){ const k = un.dataset.bmUnit; if (BM_VIEW.units[k] && BM_UNITS.filter(u=>BM_VIEW.units[u]).length===1) return; BM_VIEW.units[k] = !BM_VIEW.units[k]; bmSaveView(); bmRerender(); return; }
