@@ -724,8 +724,8 @@ table.fiscal-tbl tr.ft-total td{font-weight:800;}
 table.fiscal-tbl tr.ft-total td.ft-geral{background:#fffbe3;color:var(--danger);font-weight:800;}
 
 td.fa-detail{cursor:pointer;text-decoration:underline dotted var(--info-blue);text-underline-offset:2px;}
-tr.rdc-row{cursor:pointer;}
-tr.rdc-row:hover td{background:var(--navy-100);}
+tr.rdc-row,tr.sge-row{cursor:pointer;}
+tr.rdc-row:hover td,tr.sge-row:hover td{background:var(--navy-100);}
 td.pend-aprov-detail{cursor:pointer;text-decoration:underline dotted var(--danger);text-underline-offset:2px;}
 td.fa-detail:hover{background:#eaf3fb !important;}
 .fa-modal-backdrop{display:none;position:fixed;inset:0;background:rgba(13,27,42,.45);z-index:200;align-items:center;justify-content:center;}
@@ -1778,7 +1778,7 @@ function renderFiscalDetailHTML(proj){
     months.map(m=>'<th class="ft-band" colspan="2">'+esc(m)+'</th>').join('')+'<th class="ft-band" colspan="2">Total Geral</th></tr>';
   html += '<tr>'+months.map(()=>'<th class="ft-sub">HH</th><th class="ft-sub">R$</th>').join('')+'<th class="ft-sub">HH</th><th class="ft-sub">R$</th></tr>';
   list.forEach(g=>{
-    html += '<tr>'+(proj==='GERAL'?'<td>'+esc(g.projeto)+'</td>':'')+
+    html += '<tr class="sge-row" data-proj="'+esc(g.projeto)+'" data-fiscal="'+esc(g.fiscal)+'" title="Clique: extração por OS (visão macro) · Duplo clique: lista as linhas (OS, RDC, HH, R$)">'+(proj==='GERAL'?'<td>'+esc(g.projeto)+'</td>':'')+
       '<td class="ft-resp"><span class="os-name" data-proj="'+esc(g.projeto)+'" data-fiscal="'+esc(g.fiscal)+'" title="Clique para ver o resumo agrupado por OS desta pessoa">'+esc(g.fiscal)+'</span></td>'+
       months.map(m=>resCels(g.m[m])).join('')+resCels(g)+'</tr>';
   });
@@ -2624,6 +2624,7 @@ function openMobilePendenteByOSModal(proj, papel, aprovador){
 document.getElementById('content').addEventListener('click', e=>{
   const on = e.target.closest('.os-name');
   if (!on) return;
+  const linha = on.closest('tr.rdc-row, tr.sge-row'); if (linha && linha.dataset.papel===undefined) return;   // resumos abaixo da tabela: vale o clique da linha
   e.stopPropagation();
   if (on.dataset.lider!==undefined) openRdcByOSModal(on.dataset.proj, on.dataset.lider, on.dataset.fiscal);
   else if (on.dataset.papel!==undefined) openMobilePendenteByOSModal(on.dataset.proj, on.dataset.papel, on.dataset.aprovador);
@@ -5377,6 +5378,24 @@ function openRdcByOSModal(proj, lider, fiscal){
 // "(sem OS)". Soma os meses selecionados (nao so o mes atual, ao contrario da tabela resumida).
 // Nº RDC (col N do Extrato SGE) entra destacado em amarelo — pedido do usuario em 01/10/2026,
 // pra facilitar achar o RDC no SGE; fica em branco quando a linha ainda nao tem RDC gerado.
+function openFiscalModal(proj, fiscal){
+  const rows = RAW_FISCAL_PENDENTE_DETAIL.filter(r=>(proj==='GERAL' || r.projeto===proj) && r.fiscal===fiscal && DISPLAY_MONTHS.includes(r.mesano) && resLigado('sge', r.mesano))
+    .sort((a,b)=> mesKey(a.mesano)-mesKey(b.mesano) || b.rs-a.rs);
+  document.getElementById('fa-modal-title').textContent = 'Pendente de Aprovação por Fiscal — detalhe';
+  document.getElementById('fa-modal-sub').textContent = (proj==='GERAL'?'MOA & PCI':proj)+' — Responsável: '+fiscal;
+  let body = '<div class="fiscal-empty">Nenhuma linha encontrada.</div>';
+  if (rows.length){
+    let tHH = 0, tRS = 0;
+    body = '<table><tr><th>Mês</th><th>OS</th><th>Nº FAD</th><th>RDC</th><th class="num">HH</th><th class="num">R$</th></tr>';
+    rows.forEach(r=>{
+      tHH += r.hh; tRS += r.rs;
+      body += '<tr><td>'+esc(r.mesano)+'</td><td>'+esc(r.os)+'</td><td>'+esc(r.fad)+'</td><td class="hl-rdc">'+rdcLinksHTML(r.rdc ? [r.rdc] : [])+'</td><td class="num">'+fmtInt(r.hh)+'</td><td class="num">'+fmtBRL(r.rs)+'</td></tr>';
+    });
+    body += '<tr class="fa-total"><td>Total ('+rows.length+')</td><td></td><td></td><td></td><td class="num">'+fmtInt(tHH)+'</td><td class="num">'+fmtBRL(tRS)+'</td></tr></table>';
+  }
+  document.getElementById('fa-modal-body').innerHTML = body;
+  document.getElementById('fa-modal-backdrop').classList.add('open');
+}
 function openFiscalByOSModal(proj, fiscal){
   const rows = (proj==='GERAL' ? RAW_FISCAL_PENDENTE_DETAIL : RAW_FISCAL_PENDENTE_DETAIL.filter(r=>r.projeto===proj))
     .filter(r=>r.fiscal===fiscal && DISPLAY_MONTHS.includes(r.mesano) && resLigado('sge', r.mesano));
@@ -5518,6 +5537,7 @@ function openFaModal(kind, proj, col){
   document.getElementById('fa-modal-body').innerHTML = faMdHTML();
   document.getElementById('fa-modal-backdrop').classList.add('open');
 }
+let ROW_TIMER = null;
 function closeFaModal(){ document.getElementById('fa-modal-backdrop').classList.remove('open'); }
 // Detalhe do item 1.5 "RDC não está aprovada" do resumo (duplo clique na linha azul): agrupa as
 // linhas de RAW_RDC_DETAIL (mesma base da aba "RDC não aprovada") dos meses selecionados por
@@ -5562,10 +5582,6 @@ document.getElementById('content').addEventListener('dblclick', e=>{
     openMobilePendenteByOSModal(rdcTr.dataset.proj, rdcTr.dataset.papel, rdcTr.dataset.aprovador);
     return;
   }
-  if (rdcTr && rdcTr.dataset.lider!==undefined){
-    openRdcModal(rdcTr.dataset.proj, rdcTr.dataset.lider, rdcTr.dataset.fiscal);   // duplo clique = detalhe RDC a RDC
-    return;
-  }
   const td = e.target.closest('td.fa-detail');
   if (!td) return;
   if (td.dataset.frsTipo){ openFrsModal(td.dataset.frsProj, td.dataset.frsTipo, td.dataset.frsSub||'', td.dataset.frsView ? { bm:td.dataset.frsBm } : null); return; }
@@ -5574,10 +5590,16 @@ document.getElementById('content').addEventListener('dblclick', e=>{
 // Clique unico (nao duplo, como os outros detalhes acima) no valor amarelo de "2.3 Pendente de
 // aprovação" — pedido especificamente assim.
 document.getElementById('content').addEventListener('click', e=>{
-  const rdcTr = e.target.closest('tr.rdc-row');
-  if (rdcTr){
-    if (rdcTr.dataset.papel!==undefined) openMobilePendenteModal(rdcTr.dataset.proj, rdcTr.dataset.papel, rdcTr.dataset.aprovador);
-    else openRdcByOSModal(rdcTr.dataset.proj, rdcTr.dataset.lider, rdcTr.dataset.fiscal);   // clique = visao macro por OS (igual ao do fiscal)
+  const linha = e.target.closest('tr.rdc-row, tr.sge-row');
+  if (linha){
+    const d = linha.dataset;
+    if (d.papel!==undefined){ openMobilePendenteModal(d.proj, d.papel, d.aprovador); return; }
+    // resumos abaixo da tabela: clique = visao macro por OS; duplo clique = lista linha a linha. O macro espera um
+    // instante, senao a janela abre no 1o clique e o 2o nunca chega na linha
+    const sge = linha.classList.contains('sge-row');
+    clearTimeout(ROW_TIMER);
+    if (e.detail>=2){ if (sge) openFiscalModal(d.proj, d.fiscal); else openRdcModal(d.proj, d.lider, d.fiscal); return; }
+    ROW_TIMER = setTimeout(()=>{ if (sge) openFiscalByOSModal(d.proj, d.fiscal); else openRdcByOSModal(d.proj, d.lider, d.fiscal); }, 300);
     return;
   }
   const td = e.target.closest('td.pend-aprov-detail');
