@@ -791,7 +791,15 @@ tr.medido-row td, tr.medido-row td *{font-weight:800 !important;}
 .bm-filters .evol-quick.bm-on{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:800;}
 .bm-per summary{cursor:pointer;list-style:none;}
 .bm-per summary::-webkit-details-marker{display:none;}
-.bm-per,.frsv-per{position:relative;}
+.bm-per,.frsv-per,.res-per{position:relative;}
+.res-filtro{margin:0 0 8px;}
+.res-per{display:inline-block;}
+.res-per summary{display:inline-block;cursor:pointer;list-style:none;font-weight:800;}
+.res-per summary::-webkit-details-marker{display:none;}
+body.printing .res-filtro,.ps .res-filtro{display:none !important;}
+body.printing #print-content [data-res-block] .ranked-layout{flex-wrap:nowrap !important;align-items:flex-start;width:max-content;min-width:100%;padding-right:4px;}
+body.printing #print-content [data-res-block] .ranked-layout>:last-child{flex:0 0 260px !important;}
+body.printing #print-content [data-res-block] .ranked-layout>.table-wrap{flex:0 0 auto !important;}
 .bm-per-list{position:absolute;top:calc(100% + 4px);left:0;z-index:80;display:flex;flex-direction:column;width:250px;max-width:86vw;max-height:300px;overflow-y:auto;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.18);padding:0 0 4px;}
 .bm-per-btns{position:sticky;top:0;display:flex;gap:6px;padding:8px;background:var(--surface);border-bottom:1px solid var(--border);}
 .bm-per-list label{display:flex;align-items:center;gap:8px;flex:0 0 auto;font-size:12.5px;padding:5px 12px;cursor:pointer;}
@@ -1685,76 +1693,100 @@ function renderFreeNoteHTML(proj){
     '<textarea id="freenote" data-proj="'+esc(proj)+'" placeholder="Digite aqui observações sobre esta aba...">'+esc(saved)+'</textarea></div>';
 }
 
-function renderFiscalDetailHTML(proj){
-  const mesAtual = DISPLAY_MONTHS[DISPLAY_MONTHS.length-1];
-  const rows = filterProj(RAW_FISCAL_PENDENTE, proj).filter(r=>DISPLAY_MONTHS.includes(r.mesano));
-
-  let html = '<div class="fiscal-block">';
-  html += '<h3>Pendente de Aprovação - (Carregado no SGE)</h3>';
-  if (!rows.length){
-    html += '<div class="fiscal-empty">Nenhuma pendência de aprovação em aberto'+(proj==='GERAL'?'':' para '+esc(proj))+' no período selecionado.</div>';
-    html += '</div>';
-    return html;
-  }
-
-  // agrupa por fiscal (+projeto quando GERAL), separando Meses Anteriores x Mes Atual
-  const key = r => proj==='GERAL' ? (r.projeto+'|'+r.fiscal) : r.fiscal;
-  const groups = new Map();
-  rows.forEach(r=>{
-    const k = key(r);
-    let g = groups.get(k);
-    if (!g) { g = { projeto:r.projeto, fiscal:r.fiscal, ant:{hh:0,rs:0}, atual:{hh:0,rs:0} }; groups.set(k,g); }
-    const bucket = r.mesano===mesAtual ? g.atual : g.ant;
-    bucket.hh += r.hh; bucket.rs += r.rs;
+/* ---- resumos abaixo da tabela (RDC não aprovada / Pendente de Aprovação): filtro simples de meses, guardado neste navegador.
+   Meses sem dado nao viram coluna, celula zerada fica em branco e, sem dado nenhum, o resumo nao aparece. ---- */
+const RES_OFF = (function(){ const d = { rdc:[], sge:[] }; try { const s = JSON.parse(localStorage.getItem('resumosMesOff')); if (s){ if (Array.isArray(s.rdc)) d.rdc = s.rdc; if (Array.isArray(s.sge)) d.sge = s.sge; } } catch(e){} return d; })();
+let RES_OPEN = null;
+const resTem = r => Math.round(r.hh)!==0 || Math.round(r.rs)!==0;
+const resMesesComDado = rows => DISPLAY_MONTHS.filter(m=>rows.some(r=>r.mesano===m && resTem(r)));
+const resLigado = (kind, m) => RES_OFF[kind].indexOf(m)===-1;
+const resCels = (b, cls) => ['hh','rs'].map(k=>{ const v = b ? b[k] : 0; return '<td class="num'+(cls||'')+'">'+(Math.round(v)===0 ? '' : (k==='hh' ? fmtInt(v) : fmtBRL(v)))+'</td>'; }).join('');
+function resFiltroHTML(kind, meses, marc){
+  if (EXPORT_CONTEXT) return '';
+  const btn = (v, lbl) => '<button type="button" class="evol-quick" data-res-all="'+v+'" data-res-kind="'+kind+'">'+lbl+'</button>';
+  return '<div class="res-filtro"><details class="res-per" data-res="'+kind+'"'+(RES_OPEN===kind?' open':'')+'><summary class="evol-quick">📅 Meses: '+(marc.length===meses.length ? 'todos ('+meses.length+')' : marc.length+' de '+meses.length)+' ▾</summary>'+
+    '<div class="bm-per-list"><div class="bm-per-btns">'+btn(1,'Marcar todos')+btn(0,'Limpar')+'</div>'+
+    meses.map(m=>'<label><input type="checkbox" data-res-mes="'+m+'" data-res-kind="'+kind+'"'+(resLigado(kind,m)?' checked':'')+'> '+esc(m)+'</label>').join('')+'</div></details></div>';
+}
+// moldura comum: devolve null quando o resumo nao deve aparecer; senao { ini, marc, rows } (rows ja no filtro de meses)
+function resMoldura(kind, titulo, todas){
+  const meses = resMesesComDado(todas);
+  if (!meses.length) return null;
+  const marc = meses.filter(m=>resLigado(kind,m));
+  if (EXPORT_CONTEXT && !marc.length) return null;
+  const ini = '<div class="fiscal-block'+(kind==='rdc'?' rdc-block':'')+'" data-res-block="'+kind+'"><h3>'+titulo+(EXPORT_CONTEXT && marc.length<meses.length ? ' — meses: '+esc(marc.join(', ')) : '')+'</h3>'+resFiltroHTML(kind, meses, marc);
+  return { ini, marc, rows:todas.filter(r=>marc.indexOf(r.mesano)!==-1 && resTem(r)) };
+}
+function resEnableResize(proj){
+  [['rdc','rdc-tbl','rdc-tbl',['projeto','lider','fiscal'], rdcVisibleMonths(proj)],
+   ['sge','fiscal-detail-tbl-'+proj,'fiscal-detail-tbl-'+proj, proj==='GERAL' ? ['projeto','resp'] : ['resp'], sgeVisibleMonths(proj)]].forEach(c=>{
+    const t = document.querySelector('#content #'+c[1]); if (!t || t.querySelector('.col-resize-handle')) return;
+    const roles = c[3].slice(); c[4].forEach(()=>roles.push('monthHH','monthRS')); roles.push('totalHH','totalRS');
+    enableColResize(t, c[2], roles);
   });
-  const list = Array.from(groups.values()).sort((a,b)=> (a.ant.rs+a.atual.rs) < (b.ant.rs+b.atual.rs) ? 1 : -1);
+}
+function resRerender(kind){
+  const tab = document.querySelector('.tab-btn.active'), el = document.querySelector('#content [data-res-block="'+kind+'"]'); if (!tab || !el) return;
+  const l = el.querySelector('.bm-per-list'), y = l ? l.scrollTop : 0;
+  el.outerHTML = kind==='rdc' ? renderRdcHTML(tab.dataset.proj) : renderFiscalDetailHTML(tab.dataset.proj);
+  const n = document.querySelector('#content [data-res-block="'+kind+'"] .bm-per-list'); if (n) n.scrollTop = y;
+  resEnableResize(tab.dataset.proj);
+}
+function resSalva(kind){ try { localStorage.setItem('resumosMesOff', JSON.stringify(RES_OFF)); } catch(e){} RES_OPEN = kind; resRerender(kind); }
+document.addEventListener('click', e=>{
+  const all = e.target.closest('[data-res-all]'); if (!all) return;
+  const kind = all.dataset.resKind, box = all.closest('.res-per');
+  RES_OFF[kind] = all.dataset.resAll==='1' ? [] : Array.from(box.querySelectorAll('[data-res-mes]')).map(c=>c.dataset.resMes);
+  resSalva(kind);
+});
+document.addEventListener('change', e=>{
+  const c = e.target.closest && e.target.closest('input[data-res-mes]'); if (!c) return;
+  const kind = c.dataset.resKind, m = c.dataset.resMes;
+  RES_OFF[kind] = RES_OFF[kind].filter(x=>x!==m); if (!c.checked) RES_OFF[kind].push(m);
+  resSalva(kind);
+});
+document.addEventListener('toggle', e=>{ if (e.target.classList && e.target.classList.contains('res-per')){ if (e.target.open) RES_OPEN = e.target.dataset.res; else if (RES_OPEN===e.target.dataset.res) RES_OPEN = null; } }, true);
+const sgeRows = proj => filterProj(RAW_FISCAL_PENDENTE, proj).filter(r=>DISPLAY_MONTHS.includes(r.mesano));
+function sgeVisibleMonths(proj){ return resMesesComDado(sgeRows(proj)).filter(m=>resLigado('sge',m)); }
 
-  const totAnt = {hh:0,rs:0}, totAtual = {hh:0,rs:0};
-  list.forEach(g=>{ totAnt.hh+=g.ant.hh; totAnt.rs+=g.ant.rs; totAtual.hh+=g.atual.hh; totAtual.rs+=g.atual.rs; });
+function renderFiscalDetailHTML(proj){
+  const M = resMoldura('sge', 'Pendente de Aprovação - (Carregado no SGE)', sgeRows(proj));
+  if (!M) return '';
+  let html = M.ini;
+  const months = M.marc, rows = M.rows;
+  if (!rows.length) return html + '<div class="fiscal-empty">Nenhum mês selecionado.</div></div>';
 
-  // mesma condicao das tabelas RDC não aprovada / Pendente Aprovação Fiscalização: colunas
-  // ajustaveis na mao (largura salva por papel) — pedido do usuario em 01/10/2026. Tabela de
-  // GERAL e a de MOA/PCI tem numero de colunas diferente (com/sem "Projeto"), entao cada uma
-  // guarda sua propria largura salva (chave inclui o proj).
+  // agrupa por fiscal (+projeto quando GERAL), uma coluna HH / R$ por mes
+  const groups = new Map(), tot = { m:{}, hh:0, rs:0 };
+  rows.forEach(r=>{
+    const k = proj==='GERAL' ? (r.projeto+'|'+r.fiscal) : r.fiscal;
+    let g = groups.get(k);
+    if (!g) { g = { projeto:r.projeto, fiscal:r.fiscal, m:{}, hh:0, rs:0 }; groups.set(k,g); }
+    [g, tot].forEach(x=>{ const b = x.m[r.mesano] || (x.m[r.mesano] = {hh:0,rs:0}); b.hh += r.hh; b.rs += r.rs; x.hh += r.hh; x.rs += r.rs; });
+  });
+  const list = Array.from(groups.values()).sort((a,b)=> b.rs - a.rs);
+
+  // colunas ajustaveis na mao (largura salva por papel). GERAL e MOA/PCI tem numero de colunas diferente
+  // (com/sem "Projeto"), entao cada uma guarda sua propria largura (chave inclui o proj).
   const tblKey = 'fiscal-detail-tbl-'+proj;
-  const fdW = {
-    projeto: getSavedColWidth(tblKey,'projeto')||90, resp: getSavedColWidth(tblKey,'resp')||220,
-    antHH: getSavedColWidth(tblKey,'antHH')||90, antRS: getSavedColWidth(tblKey,'antRS')||110,
-    atualHH: getSavedColWidth(tblKey,'atualHH')||90, atualRS: getSavedColWidth(tblKey,'atualRS')||110,
-    totalHH: getSavedColWidth(tblKey,'totalHH')||90, totalRS: getSavedColWidth(tblKey,'totalRS')||110
-  };
+  const w = (role, d) => getSavedColWidth(tblKey, role) || d;
+  const col = px => '<col style="width:'+px+'px">';
   const includeRanking = !(EXPORT_CONTEXT && !SHOW_RANKING_IN_EXPORT);
   html += (includeRanking?'<div class="ranked-layout">':'')+'<div class="table-wrap"><table class="rep fiscal-tbl resizable-tbl" id="'+tblKey+'">';
-  html += '<colgroup>'+(proj==='GERAL'?'<col style="width:'+fdW.projeto+'px">':'')+'<col style="width:'+fdW.resp+'px">'+
-    '<col style="width:'+fdW.antHH+'px"><col style="width:'+fdW.antRS+'px"><col style="width:'+fdW.atualHH+'px"><col style="width:'+fdW.atualRS+'px"><col style="width:'+fdW.totalHH+'px"><col style="width:'+fdW.totalRS+'px"></colgroup>';
-  html += '<tr>'+(proj==='GERAL'?'<th class="ft-band" rowspan="2">Projeto</th>':'')+
-    '<th class="ft-band" rowspan="2">Responsável</th>'+
-    '<th class="ft-band" colspan="2">Meses Anteriores</th>'+
-    '<th class="ft-band" colspan="2">Total '+esc(mesAtual)+'</th>'+
-    '<th class="ft-band" colspan="2">Total Geral</th></tr>';
-  html += '<tr><th class="ft-sub">HH</th><th class="ft-sub">R$</th><th class="ft-sub">HH</th><th class="ft-sub">R$</th><th class="ft-sub">HH</th><th class="ft-sub">R$</th></tr>';
+  html += '<colgroup>'+(proj==='GERAL'?col(w('projeto',60)):'')+col(w('resp',220))+months.map(()=>col(w('monthHH',70))+col(w('monthRS',100))).join('')+col(w('totalHH',80))+col(w('totalRS',110))+'</colgroup>';
+  html += '<tr>'+(proj==='GERAL'?'<th class="ft-band" rowspan="2">Projeto</th>':'')+'<th class="ft-band" rowspan="2">Responsável</th>'+
+    months.map(m=>'<th class="ft-band" colspan="2">'+esc(m)+'</th>').join('')+'<th class="ft-band" colspan="2">Total Geral</th></tr>';
+  html += '<tr>'+months.map(()=>'<th class="ft-sub">HH</th><th class="ft-sub">R$</th>').join('')+'<th class="ft-sub">HH</th><th class="ft-sub">R$</th></tr>';
   list.forEach(g=>{
-    const gerHH = g.ant.hh+g.atual.hh, gerRS = g.ant.rs+g.atual.rs;
     html += '<tr>'+(proj==='GERAL'?'<td>'+esc(g.projeto)+'</td>':'')+
       '<td class="ft-resp"><span class="os-name" data-proj="'+esc(g.projeto)+'" data-fiscal="'+esc(g.fiscal)+'" title="Clique para ver o resumo agrupado por OS desta pessoa">'+esc(g.fiscal)+'</span></td>'+
-      '<td class="num">'+fmtInt(g.ant.hh)+'</td><td class="num">'+fmtBRL(g.ant.rs)+'</td>'+
-      '<td class="num">'+fmtInt(g.atual.hh)+'</td><td class="num">'+fmtBRL(g.atual.rs)+'</td>'+
-      '<td class="num">'+fmtInt(gerHH)+'</td><td class="num">'+fmtBRL(gerRS)+'</td></tr>';
+      months.map(m=>resCels(g.m[m])).join('')+resCels(g)+'</tr>';
   });
-  const totGerHH = totAnt.hh+totAtual.hh, totGerRS = totAnt.rs+totAtual.rs;
-  html += '<tr class="ft-total">'+(proj==='GERAL'?'<td></td>':'')+
-    '<td class="ft-resp">Total Geral</td>'+
-    '<td class="num">'+fmtInt(totAnt.hh)+'</td><td class="num">'+fmtBRL(totAnt.rs)+'</td>'+
-    '<td class="num">'+fmtInt(totAtual.hh)+'</td><td class="num">'+fmtBRL(totAtual.rs)+'</td>'+
-    '<td class="num ft-geral">'+fmtInt(totGerHH)+'</td><td class="num ft-geral">'+fmtBRL(totGerRS)+'</td></tr>';
+  html += '<tr class="ft-total">'+(proj==='GERAL'?'<td></td>':'')+'<td class="ft-resp">Total Geral</td>'+
+    months.map(m=>resCels(tot.m[m])).join('')+resCels(tot, ' ft-geral')+'</tr>';
   html += '</table></div>';
-  // Ranking por Responsável (R$ total, antes+mes atual) — mesma condicao (barras coloridas por
-  // % do total) ja usada em "Pendente Aprovação Fiscalização" e "RDC não aprovada", pedido do
-  // usuario em 01/10/2026.
-  const ranking = list.map(g=>({
-    label: proj==='GERAL' ? g.fiscal+' ('+g.projeto+')' : g.fiscal,
-    value: g.ant.rs+g.atual.rs
-  }));
+  // Ranking por Responsável (R$ total dos meses marcados)
+  const ranking = list.map(g=>({ label: proj==='GERAL' ? g.fiscal+' ('+g.projeto+')' : g.fiscal, value:g.rs }));
   if (includeRanking) html += renderRankingCardHTML('Ranking', ranking, v=>'R$ '+fmtBRL(v));
   html += (includeRanking?'</div>':'')+'</div>';
   return html;
@@ -2285,15 +2317,13 @@ function projLabelPk(proj){ return proj==='GERAL' ? 'MOA + PCI' : proj; }
 // Resumo "RDC nao esta aprovada" (abaixo da tabela nas abas Geral / MOA / PCI): consulta da aba Pendencias MOA_PCI
 // (RESUMO = RDC nao esta aprovada), linhas = Projeto / Lider / Fiscal, colunas = cada mes selecionado (HH e R$) + total.
 function rdcRowsSelected(proj){ return RAW_RDC_NAO_APROVADA.filter(r=>DISPLAY_MONTHS.includes(r.mesano) && (!proj || proj==='GERAL' || r.projeto===proj)); }
-function rdcVisibleMonths(proj){ const rs = rdcRowsSelected(proj); return DISPLAY_MONTHS.filter(m=>rs.some(r=>r.mesano===m && (r.hh||r.rs))); }
+function rdcVisibleMonths(proj){ return resMesesComDado(rdcRowsSelected(proj)).filter(m=>resLigado('rdc',m)); }
 function renderRdcHTML(proj){
-  const months = rdcVisibleMonths(proj);   // so os meses com valor (mes zerado nao ganha colunas)
-  const rows = rdcRowsSelected(proj);
-  let html = '<div class="fiscal-block rdc-block">';
-  html += '<h3>RDC não está aprovada - (Plan. Pendência)</h3>';
-  if (!rows.length){
-    return html + '<div class="fiscal-empty">Nenhuma pendência de RDC não aprovada no período selecionado.</div></div>';
-  }
+  const M = resMoldura('rdc', 'RDC não está aprovada - (Plan. Pendência)', rdcRowsSelected(proj));
+  if (!M) return '';
+  let html = M.ini;
+  const months = M.marc, rows = M.rows;
+  if (!rows.length) return html + '<div class="fiscal-empty">Nenhum mês selecionado.</div></div>';
   const groups = new Map();
   rows.forEach(r=>{
     const k = r.projeto+'|'+r.lider+'|'+r.fiscal;
@@ -2326,12 +2356,10 @@ function renderRdcHTML(proj){
   list.forEach(g=>{
     html += '<tr class="rdc-row" data-proj="'+esc(g.projeto)+'" data-lider="'+esc(g.lider)+'" data-fiscal="'+esc(g.fiscal)+'" title="Clique: extração por OS (visão macro) · Duplo clique: lista as linhas (OS, RDC, HH, R$)"><td>'+esc(g.projeto)+'</td><td class="ft-resp">'+esc(g.lider)+'</td><td class="ft-resp">'+
       '<span class="os-name" data-proj="'+esc(g.projeto)+'" data-lider="'+esc(g.lider)+'" data-fiscal="'+esc(g.fiscal)+'" title="Clique para ver o resumo agrupado por OS desta pessoa">'+esc(g.fiscal)+'</span></td>'+
-      months.map(m=>{ const b=g.m[m]||{hh:0,rs:0}; return '<td class="num">'+fmtInt(b.hh)+'</td><td class="num">'+fmtBRL(b.rs)+'</td>'; }).join('')+
-      '<td class="num">'+fmtInt(g.hh)+'</td><td class="num">'+fmtBRL(g.rs)+'</td></tr>';
+      months.map(m=>resCels(g.m[m])).join('')+resCels(g)+'</tr>';
   });
   html += '<tr class="ft-total"><td></td><td class="ft-resp">Total Geral</td><td></td>'+
-    months.map(m=>'<td class="num">'+fmtInt(tot.m[m].hh)+'</td><td class="num">'+fmtBRL(tot.m[m].rs)+'</td>').join('')+
-    '<td class="num ft-geral">'+fmtInt(tot.hh)+'</td><td class="num ft-geral">'+fmtBRL(tot.rs)+'</td></tr>';
+    months.map(m=>resCels(tot.m[m])).join('')+resCels(tot, ' ft-geral')+'</tr>';
   html += '</table></div>';
   // Ranking por Fiscal (soma R$ de todos os lideres/meses selecionados) — mesma condicao visual
   // (barras coloridas por % do total) ja usada em "Pendente Aprovação Fiscalização", pedido do
@@ -2359,7 +2387,7 @@ function kpiTotalGroupHTML(hhText, rsText){
     card('⏱️','kpi-blue',hhText)+'<div class="kpi-eq">=</div>'+card('💰','kpi-navy',rsText)+'</div></div>';
 }
 function renderRdcKpiStrip(){
-  const rows = rdcRowsSelected();   // MOA + PCI
+  const rows = rdcRowsSelected().filter(r=>resLigado('rdc', r.mesano));   // MOA + PCI, meses marcados no resumo
   const hh = rows.reduce((a,r)=>a+r.hh,0), rs = rows.reduce((a,r)=>a+r.rs,0);
   const fiscais = new Set(rows.map(r=>r.projeto+'|'+r.fiscal)).size;
   return pkPanel('RDC NÃO APROVADA', rdcVisibleMonths().join(' · '), [
@@ -4592,8 +4620,8 @@ function bmFiltersHTML(){
 }
 function bmRerender(){ const b = document.querySelector('.tab-btn.active'), l = document.querySelector('#bm-resumo .bm-per-list'), y = l ? l.scrollTop : 0; updateBmResumo(b ? b.dataset.proj : 'GERAL'); const n = document.querySelector('#bm-resumo .bm-per-list'); if (n) n.scrollTop = y; }
 // as listas de periodos fecham ao clicar fora delas ou com Esc
-const perClose = keep => document.querySelectorAll('details.bm-per[open], details.frsv-per[open]').forEach(d=>{ if (d!==keep){ d.open = false; if (d.classList.contains('bm-per')) BM_PER_OPEN = false; else FRSV_PER_OPEN = false; } });
-document.addEventListener('click', e=>{ if (!e.target.isConnected) return; perClose(e.target.closest('details.bm-per, details.frsv-per')); }, true);
+const perClose = keep => document.querySelectorAll('details.bm-per[open], details.frsv-per[open], details.res-per[open]').forEach(d=>{ if (d!==keep){ d.open = false; if (d.classList.contains('bm-per')) BM_PER_OPEN = false; else if (d.classList.contains('res-per')) RES_OPEN = null; else FRSV_PER_OPEN = false; } });
+document.addEventListener('click', e=>{ if (!e.target.isConnected) return; perClose(e.target.closest('details.bm-per, details.frsv-per, details.res-per')); }, true);
 document.addEventListener('keydown', e=>{ if (e.key==='Escape') perClose(null); });
 document.addEventListener('click', e=>{
   const un = e.target.closest('[data-bm-unit]');
@@ -4875,19 +4903,7 @@ function render(){
   document.getElementById('kpi-strip').innerHTML = renderKpiStrip(active, data);
   updateMonthFilterSummary();
   updateItemFilterSummary();
-  const fdTbl = document.getElementById('fiscal-detail-tbl-'+active);
-  if (fdTbl){
-    const fdRoles = active==='GERAL' ? ['projeto','resp','antHH','antRS','atualHH','atualRS','totalHH','totalRS']
-                                      : ['resp','antHH','antRS','atualHH','atualRS','totalHH','totalRS'];
-    enableColResize(fdTbl, 'fiscal-detail-tbl-'+active, fdRoles);
-  }
-  const rdcTbl = document.getElementById('rdc-tbl');
-  if (rdcTbl){
-    const rdcRoles = ['projeto','lider','fiscal'];
-    rdcVisibleMonths(active).forEach(()=>{ rdcRoles.push('monthHH','monthRS'); });
-    rdcRoles.push('totalHH','totalRS');
-    enableColResize(rdcTbl, 'rdc-tbl', rdcRoles);
-  }
+  resEnableResize(active);
   renderChartsPanel(active, data);
   lastChartData = data;
   if (chartDetailsOpen) renderStatusChart(data);
@@ -5304,7 +5320,7 @@ function pendAprovRowsFor(proj, col){
   return rows.filter(inMonth);
 }
 function openRdcModal(proj, lider, fiscal){
-  const rows = RAW_RDC_DETAIL.filter(r=>r.projeto===proj && r.lider===lider && r.fiscal===fiscal && DISPLAY_MONTHS.includes(r.mesano))
+  const rows = RAW_RDC_DETAIL.filter(r=>r.projeto===proj && r.lider===lider && r.fiscal===fiscal && DISPLAY_MONTHS.includes(r.mesano) && resLigado('rdc', r.mesano))
     .sort((a,b)=> mesKey(a.mesano)-mesKey(b.mesano) || b.rs-a.rs);
   document.getElementById('fa-modal-title').textContent = 'RDC não aprovada — detalhe';
   document.getElementById('fa-modal-sub').textContent = proj+' — Líder: '+lider+' | Fiscal: '+fiscal;
@@ -5328,7 +5344,7 @@ function openRdcModal(proj, lider, fiscal){
 // não aprovada" — pedido do usuario em 01/10/2026. Agrupa por "COD OS" (coluna J da Pendências
 // MOA_PCI; a coluna "OS" em si costuma vir vazia, por isso usa COD OS, que sempre tem valor).
 function openRdcByOSModal(proj, lider, fiscal){
-  const rows = RAW_RDC_DETAIL.filter(r=>r.projeto===proj && r.lider===lider && r.fiscal===fiscal && DISPLAY_MONTHS.includes(r.mesano));
+  const rows = RAW_RDC_DETAIL.filter(r=>r.projeto===proj && r.lider===lider && r.fiscal===fiscal && DISPLAY_MONTHS.includes(r.mesano) && resLigado('rdc', r.mesano));
   document.getElementById('fa-modal-title').textContent = 'RDC não aprovada — extração por OS';
   document.getElementById('fa-modal-sub').textContent = proj+' — Líder: '+lider+' | Fiscal: '+fiscal;
   let body = '';
@@ -5363,7 +5379,7 @@ function openRdcByOSModal(proj, lider, fiscal){
 // pra facilitar achar o RDC no SGE; fica em branco quando a linha ainda nao tem RDC gerado.
 function openFiscalByOSModal(proj, fiscal){
   const rows = (proj==='GERAL' ? RAW_FISCAL_PENDENTE_DETAIL : RAW_FISCAL_PENDENTE_DETAIL.filter(r=>r.projeto===proj))
-    .filter(r=>r.fiscal===fiscal && DISPLAY_MONTHS.includes(r.mesano));
+    .filter(r=>r.fiscal===fiscal && DISPLAY_MONTHS.includes(r.mesano) && resLigado('sge', r.mesano));
   document.getElementById('fa-modal-title').textContent = 'Pendente de Aprovação por Fiscal — extração por OS';
   document.getElementById('fa-modal-sub').textContent = (proj==='GERAL'?'MOA & PCI':proj)+' — Responsável: '+fiscal;
   let body = '';
@@ -5984,7 +6000,7 @@ document.addEventListener('keydown', e=>{ if (e.key === 'Escape') closeFaModal()
 const PROJ_TITLES = { MOA:'MOA', PCI:'PCI', GERAL:'MOA & PCI - Resumo Geral', MOBILE_PENDENTE:'Pendente Aprovação Fiscalização', EVOL:'Evolução aprovadores (TCT ou USM)', PEND:'Resumo de Pendências' };
 // os dois resumos que ficam abaixo da tabela (Geral / MOA / PCI): na impressao / PDF saem numa pagina propria
 function resumosPendHTML(p){ return renderRdcHTML(p) + renderFiscalDetailHTML(p); }
-function resumosPendTem(p){ return rdcRowsSelected(p).length>0 || filterProj(RAW_FISCAL_PENDENTE, p).some(r=>DISPLAY_MONTHS.includes(r.mesano)); }   // sem nenhum dos dois, nao gera pagina vazia
+function resumosPendTem(p){ const antes = EXPORT_CONTEXT; EXPORT_CONTEXT = true; const h = resumosPendHTML(p); EXPORT_CONTEXT = antes; return h!==''; }   // sem dado nenhum, nao gera pagina vazia
 function exportPDF(){
   const projs = ['GERAL','MOA','PCI'];
   const container = document.getElementById('print-content');
