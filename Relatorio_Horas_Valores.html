@@ -804,7 +804,7 @@ tr.medido-row td, tr.medido-row td *{font-weight:800 !important;}
 .res-per summary::-webkit-details-marker{display:none;}
 body.printing .res-filtro,.ps .res-filtro{display:none !important;}
 body.printing #print-content [data-res-block] .ranked-layout{flex-wrap:nowrap !important;align-items:flex-start;width:max-content;min-width:100%;padding-right:4px;}
-body.printing #print-content [data-res-block] .ranked-layout>:last-child{flex:0 0 260px !important;}
+body.printing #print-content [data-res-block] .ranked-layout>:last-child{flex:0 0 350px !important;}
 body.printing #print-content [data-res-block] .ranked-layout>.table-wrap{flex:0 0 auto !important;}
 .bm-per-list{position:absolute;top:calc(100% + 4px);left:0;z-index:80;display:flex;flex-direction:column;width:250px;max-width:86vw;max-height:300px;overflow-y:auto;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.18);padding:0 0 4px;}
 .bm-per-btns{position:sticky;top:0;display:flex;gap:6px;padding:8px;background:var(--surface);border-bottom:1px solid var(--border);}
@@ -879,6 +879,17 @@ body.printing #print-content .print-proj-title{font-size:13px !important;margin:
 body.printing #print-content .title-band{font-size:10.5px !important;padding:3px 6px !important;}
 body.printing #print-content .title-band-lg{font-size:11.5px !important;padding:3px 6px !important;}
 body.printing #print-content .fiscal-block h3{font-size:10.5px !important;margin:0 0 3px !important;}
+/* resumos RDC nao aprovada / Pendente de Aprovacao (PDF e imagem do e-mail): letra grande e colunas
+   justas ao texto — com as larguras da tela a folha ficava larga demais e tudo encolhia na hora de ler */
+body.printing #print-content [data-res-block] *{font-size:14px !important;}
+body.printing #print-content .fiscal-block[data-res-block] h3{font-size:20px !important;margin:2px 0 8px !important;}
+body.printing #print-content [data-res-block] table.rep{table-layout:auto !important;}
+body.printing #print-content [data-res-block] table.rep col{width:auto !important;}
+body.printing #print-content [data-res-block] table.rep th, body.printing #print-content [data-res-block] table.rep td{padding:4px 7px !important;white-space:nowrap !important;}
+body.printing #print-content [data-res-block] table.rep td.num{width:64px;}
+body.printing #print-content [data-res-block] .mobile-pend-ranking h4{font-size:15px !important;}
+body.printing #print-content [data-res-block] .mpr-legend *{font-size:11px !important;}
+body.printing #print-content [data-res-block] .mpr-rank{flex:0 0 24px !important;}
 body.printing #print-content th.grp-head{white-space:nowrap !important;}
 body.printing table.rep{min-width:0 !important;width:auto !important;}
 body.printing table.rep thead{display:table-header-group;}
@@ -6181,7 +6192,7 @@ async function exportPDFHiRes(){
   const origLabel = btn.innerHTML;
   btn.disabled = true;
   const container = document.getElementById('print-content');
-  const keys = ['GERAL','GERAL#2','MOA','MOA#2','PCI','PCI#2','MOBILE_PENDENTE'].filter(k=>k.slice(-2)!=='#2' || resumosPendTem(k.slice(0,-2)));   // '#2' = pagina dos resumos RDC / Pendente de Aprovacao
+  const keys = ['GERAL','GERAL#2','MOA','PCI','MOBILE_PENDENTE'].filter(k=>k.slice(-2)!=='#2' || resumosPendTem(k.slice(0,-2)));   // '#2' = pagina dos resumos RDC / Pendente de Aprovacao, so depois do resumo GERAL (ja traz o projeto em cada linha)
   const images = [];
   const prevTheme = document.body.style.zoom;
   try {
