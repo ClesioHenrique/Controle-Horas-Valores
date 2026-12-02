@@ -6208,7 +6208,7 @@ async function copyCurrentTabAsImage(){
       (proj==='MOBILE_PENDENTE' ? renderMobilePendenteHTML() + renderFreeNoteHTML(proj) :
         proj==='EVOL' ? renderEvolHTML(true) + renderFreeNoteHTML(proj) :
         proj==='PEND' ? renderPendHTML(true) + renderFreeNoteHTML(proj) :
-        renderTableHTML(buildTable(proj), true) + renderFreeNoteHTML(proj) + resumosPendHTML(proj) + renderFrsEmitidasHTML(proj)) +
+        renderTableHTML(buildTable(proj), true) + renderFreeNoteHTML(proj) + resumosPendHTML(proj)) +
       '</div></div>';
     EXPORT_CONTEXT = false;
     document.body.classList.add('printing');
