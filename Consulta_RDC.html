@@ -622,6 +622,8 @@ tr.hl-yellow-row td{background:#fffbe3 !important;color:#1b2733 !important;}
 tr.rdc-link-row td.hl-blue{color:#b3261e !important;font-weight:800;}
 tr.hl-yellow-row td.hl-yellow, tr.hl-yellow-row td.hl-yellow-lbl{color:#b3261e !important;}
 #rdc-tbl tr.ft-total td.ft-geral{background:#e9f5fd;color:#042341;}
+td.hh-sem::after{content:' ⚠';color:#c0392b;font-weight:800;}
+.hh-sem-nota{margin:4px 0 0;font-size:11px;font-weight:700;color:#c0392b;}
 tr.fads-row td{background:#9aa7b4;color:#0d1b2a;font-weight:800;font-size:12.5px;}
 tr.fads-row td.fads-total{background:var(--green);color:var(--navy);}
 td.item-idx{text-align:center;color:var(--text-muted);font-size:11.5px;}
@@ -1017,7 +1019,6 @@ try { if (localStorage.getItem('darkTheme') === '1') document.documentElement.cl
           <button class="tab-btn active" data-proj="GERAL">MOA &amp; PCI - Geral</button>
           <button class="tab-btn" data-proj="MOA">MOA</button>
           <button class="tab-btn" data-proj="PCI">PCI</button>
-          <button class="tab-btn" data-proj="RDC">RDC não aprovada</button>
         </div>
       </div>
       <div class="tabs-group">
@@ -1512,7 +1513,9 @@ function renderTableHTML(data, printMode){
         : canDetail
           ? ' class="num'+hl+' fa-detail" data-detail="'+opts.detail+'" data-proj="'+esc(proj)+'" data-col="'+esc(c)+'" title="Duplo clique para ver o(s) numero(s) de '+detailLabel+'"'
           : ' class="num'+hl+'"';
-      out += '<td class="num'+hl+'">'+hhText+'</td><td'+detailAttrs+'>'+fmtBRL(v.rs)+'</td><td class="num">'+fmtPct(pctOf(v, base[c]))+'</td>';
+      // sinal de "sem dados correspondentes": ha R$ mas nenhuma hora na base (o ⚠ vem do CSS, nao entra no Excel)
+      const semHH = !opts.noHH && !opts.semSinal && Math.round(v.hh)===0 && Math.round(v.rs)!==0;
+      out += '<td class="num'+hl+(semHH?' hh-sem" title="Sem HH correspondente na base: há R$ e nenhuma hora':'')+'">'+hhText+'</td><td'+detailAttrs+'>'+fmtBRL(v.rs)+'</td><td class="num">'+fmtPct(pctOf(v, base[c]))+'</td>';
     });
     return out;
   }
@@ -1596,19 +1599,20 @@ function renderTableHTML(data, printMode){
     // Total Global (FADS + FIA + RATEIO)
     {
       const vals = {}; data.cols.forEach(c=>vals[c]=data.totalGlobal[c]);
-      html += '<tr class="total-global"><td class="item-idx">&nbsp;</td><td class="desc">Total Global (FADS FIA &amp; RATEIO)</td>'+rowCellsX(vals, data.totalGlobal)+obsCell(null)+'</tr>';
+      html += '<tr class="total-global"><td class="item-idx">&nbsp;</td><td class="desc">Total Global (FADS FIA &amp; RATEIO)</td>'+rowCellsX(vals, data.totalGlobal, {semSinal:true})+obsCell(null)+'</tr>';
     }
 
     // Total Medido - Para emitir FR (soma de todas as linhas "Medido - Para emitir FR - SAP": 3.3 + 1.5 + 2.5)
     {
       const vals = {}; data.cols.forEach(c=>vals[c]=data.totalMedidoFR[c]);
-      html += '<tr class="total-medido"><td class="item-idx">'+(aribaPlus || '&nbsp;')+'</td><td class="desc">Total Medido - Para emitir FR (FADS FIA &amp; RATEIO)</td>'+rowCellsX(vals, data.totalGlobal)+obsCell(null)+'</tr>';
+      html += '<tr class="total-medido"><td class="item-idx">'+(aribaPlus || '&nbsp;')+'</td><td class="desc">Total Medido - Para emitir FR (FADS FIA &amp; RATEIO)</td>'+rowCellsX(vals, data.totalGlobal, {semSinal:true})+obsCell(null)+'</tr>';
     }
   }
 
   html += aribaTableRowsHTML(data, nCols);
 
   html += '</tbody></table></div>';
+  if (html.indexOf(' hh-sem"')!==-1) html += '<div class="hh-sem-nota">⚠ HH: há valor em R$ sem horas correspondentes na base</div>';
   return html;
 }
 
@@ -1686,7 +1690,7 @@ function renderFiscalDetailHTML(proj){
   const rows = filterProj(RAW_FISCAL_PENDENTE, proj).filter(r=>DISPLAY_MONTHS.includes(r.mesano));
 
   let html = '<div class="fiscal-block">';
-  html += '<h3>Detalhamento &mdash; Pendente de Aprovação por Fiscal</h3>';
+  html += '<h3>Pendente de Aprovação - (Carregado no SGE)</h3>';
   if (!rows.length){
     html += '<div class="fiscal-empty">Nenhuma pendência de aprovação em aberto'+(proj==='GERAL'?'':' para '+esc(proj))+' no período selecionado.</div>';
     html += '</div>';
@@ -2278,15 +2282,15 @@ function openDifModal(proj){
   document.getElementById('fa-modal-backdrop').classList.add('open');
 }
 function projLabelPk(proj){ return proj==='GERAL' ? 'MOA + PCI' : proj; }
-// Aba "RDC nao aprovada": consulta da aba Pendencias MOA_PCI (RESUMO = RDC nao esta aprovada),
-// linhas = Projeto / Lider / Fiscal, colunas = cada mes selecionado (HH e R$) + total.
-function rdcVisibleMonths(){ const rs = rdcRowsSelected(); return DISPLAY_MONTHS.filter(m=>rs.some(r=>r.mesano===m && (r.hh||r.rs))); }
-function rdcRowsSelected(){ return RAW_RDC_NAO_APROVADA.filter(r=>DISPLAY_MONTHS.includes(r.mesano) && RDC_PROJ_SELECTED.includes(r.projeto)); }
-function renderRdcHTML(){
-  const months = rdcVisibleMonths();   // so os meses com valor (mes zerado nao ganha colunas)
-  const rows = rdcRowsSelected();
-  let html = '<div class="fiscal-block rdc-block" style="border-top:none;margin-top:0;padding-top:0;">';
-  html += '<h3>Pendências &mdash; RDC não está aprovada, por Líder e Fiscal</h3>';
+// Resumo "RDC nao esta aprovada" (abaixo da tabela nas abas Geral / MOA / PCI): consulta da aba Pendencias MOA_PCI
+// (RESUMO = RDC nao esta aprovada), linhas = Projeto / Lider / Fiscal, colunas = cada mes selecionado (HH e R$) + total.
+function rdcRowsSelected(proj){ return RAW_RDC_NAO_APROVADA.filter(r=>DISPLAY_MONTHS.includes(r.mesano) && (!proj || proj==='GERAL' || r.projeto===proj)); }
+function rdcVisibleMonths(proj){ const rs = rdcRowsSelected(proj); return DISPLAY_MONTHS.filter(m=>rs.some(r=>r.mesano===m && (r.hh||r.rs))); }
+function renderRdcHTML(proj){
+  const months = rdcVisibleMonths(proj);   // so os meses com valor (mes zerado nao ganha colunas)
+  const rows = rdcRowsSelected(proj);
+  let html = '<div class="fiscal-block rdc-block">';
+  html += '<h3>RDC não está aprovada - (Plan. Pendência)</h3>';
   if (!rows.length){
     return html + '<div class="fiscal-empty">Nenhuma pendência de RDC não aprovada no período selecionado.</div></div>';
   }
@@ -2355,7 +2359,7 @@ function kpiTotalGroupHTML(hhText, rsText){
     card('⏱️','kpi-blue',hhText)+'<div class="kpi-eq">=</div>'+card('💰','kpi-navy',rsText)+'</div></div>';
 }
 function renderRdcKpiStrip(){
-  const rows = rdcRowsSelected();
+  const rows = rdcRowsSelected();   // MOA + PCI
   const hh = rows.reduce((a,r)=>a+r.hh,0), rs = rows.reduce((a,r)=>a+r.rs,0);
   const fiscais = new Set(rows.map(r=>r.projeto+'|'+r.fiscal)).size;
   return pkPanel('RDC NÃO APROVADA', rdcVisibleMonths().join(' · '), [
@@ -3150,8 +3154,8 @@ function pendPrintPrepare(d){
   const fia = Array.from(pz.querySelectorAll('tr.pn-sec')).find(r=>/^\W*FIA/i.test((r.cells[1] ? r.cells[1].textContent : '').trim()));
   if (fia){ fia.style.breakBefore = 'page'; fia.style.pageBreakBefore = 'always'; }
 }
-/* ---------- Impressão única de várias abas (Geral / MOA / PCI / RDC não aprovada / Resumo de Pendências), com número de página ---------- */
-const PRINT_TABS = [['GERAL','MOA & PCI - Geral'],['MOA','MOA'],['PCI','PCI'],['RDC','RDC não aprovada'],['PEND','Resumo de Pendências']];
+/* ---------- Impressão única de várias abas (Geral / MOA / PCI / RDC + Pendente de Aprovação / Resumo de Pendências), com número de página ---------- */
+const PRINT_TABS = [['GERAL','MOA & PCI - Geral'],['MOA','MOA'],['PCI','PCI'],['RDC','RDC não aprovada + Pendente de Aprovação'],['PEND','Resumo de Pendências']];
 let PEND_PRINT_SEL = ['GERAL','MOA','PCI','RDC','PEND'];
 let PEND_PRINT_OPEN = false;
 function pendPrintDropHTML(){
@@ -3179,7 +3183,7 @@ function pendPrintAllDoc(keys){
   const secs = keys.map(key=>{
     let body = '', head = '';
     if (key==='GERAL' || key==='MOA' || key==='PCI'){ const data = buildTable(key); head = names[key]; body = renderKpiStrip(key, data)+renderTableHTML(data, true); }
-    else if (key==='RDC'){ head = names[key]; body = renderRdcKpiStrip()+renderRdcHTML(); }
+    else if (key==='RDC'){ head = names[key]; body = renderRdcKpiStrip()+renderRdcHTML('GERAL')+renderFiscalDetailHTML('GERAL'); }
     else body = pendPrintBodyHTML();
     const hdr = key==='PEND' ? '' : '<div class="ph"><h1>'+esc(head)+' — Medição (Techint)</h1><small>'+esc(DISPLAY_MONTHS.join(' · '))+'<br>'+stamp+'</small></div>';
     return '<section class="ps" data-key="'+key+'">'+hdr+'<div class="pw">'+body+'</div></section>';
@@ -4799,7 +4803,7 @@ function render(){
   updateBmResumo(active);
   // filtros de Itens e de FR'S nao se aplicam as abas RDC / Pendente Aprovação Fiscalização
   // (so o filtro de Meses vale nelas): escondidos la
-  const hideItemFrsFilters = active==='RDC' || active==='MOBILE_PENDENTE';
+  const hideItemFrsFilters = active==='MOBILE_PENDENTE';
   ['item-filter','btn-toggle-frs','frs-date-filter','frs-forn-filter'].forEach(id=>{
     document.getElementById(id).style.display = hideItemFrsFilters ? 'none' : '';
   });
@@ -4848,22 +4852,6 @@ function render(){
     if (noteE) noteE.addEventListener('input', ()=>{ try { localStorage.setItem('freenote_'+noteE.dataset.proj, noteE.value); } catch(e){} });
     return;
   }
-  if (active === 'RDC'){
-    document.getElementById('content').innerHTML = renderRdcHTML() + renderFreeNoteHTML('RDC');
-    document.getElementById('kpi-strip').innerHTML = renderRdcKpiStrip();
-    updateMonthFilterSummary();
-    updateItemFilterSummary();
-    const rdcTbl = document.getElementById('rdc-tbl');
-    if (rdcTbl){
-      const rdcRoles = ['projeto','lider','fiscal'];
-      rdcVisibleMonths().forEach(()=>{ rdcRoles.push('monthHH','monthRS'); });
-      rdcRoles.push('totalHH','totalRS');
-      enableColResize(rdcTbl, 'rdc-tbl', rdcRoles);
-    }
-    const noteR = document.getElementById('freenote');
-    if (noteR) noteR.addEventListener('input', ()=>{ try { localStorage.setItem('freenote_'+noteR.dataset.proj, noteR.value); } catch(e){} });
-    return;
-  }
   if (active === 'MOBILE_PENDENTE'){
     document.getElementById('content').innerHTML = renderMobilePendenteHTML() + renderFreeNoteHTML('MOBILE_PENDENTE');
     document.getElementById('kpi-strip').innerHTML = renderMobilePendenteKpiStrip();
@@ -4883,7 +4871,7 @@ function render(){
   const data = buildTable(active);
   const existingDetails = document.getElementById('chart-details');
   if (existingDetails) chartDetailsOpen = existingDetails.open;
-  document.getElementById('content').innerHTML = chartsPanelHTML() + renderTableHTML(data) + renderFiscalDetailHTML(active) + renderFreeNoteHTML(active) + renderFrsEmitidasHTML(active) + statusChartHTML();
+  document.getElementById('content').innerHTML = chartsPanelHTML() + renderTableHTML(data) + renderFreeNoteHTML(active) + renderRdcHTML(active) + renderFiscalDetailHTML(active) + renderFrsEmitidasHTML(active) + statusChartHTML();
   document.getElementById('kpi-strip').innerHTML = renderKpiStrip(active, data);
   updateMonthFilterSummary();
   updateItemFilterSummary();
@@ -4892,6 +4880,13 @@ function render(){
     const fdRoles = active==='GERAL' ? ['projeto','resp','antHH','antRS','atualHH','atualRS','totalHH','totalRS']
                                       : ['resp','antHH','antRS','atualHH','atualRS','totalHH','totalRS'];
     enableColResize(fdTbl, 'fiscal-detail-tbl-'+active, fdRoles);
+  }
+  const rdcTbl = document.getElementById('rdc-tbl');
+  if (rdcTbl){
+    const rdcRoles = ['projeto','lider','fiscal'];
+    rdcVisibleMonths(active).forEach(()=>{ rdcRoles.push('monthHH','monthRS'); });
+    rdcRoles.push('totalHH','totalRS');
+    enableColResize(rdcTbl, 'rdc-tbl', rdcRoles);
   }
   renderChartsPanel(active, data);
   lastChartData = data;
@@ -5986,14 +5981,15 @@ document.getElementById('fa-modal-backdrop').addEventListener('click', e=>{
 document.addEventListener('keydown', e=>{ if (e.key === 'Escape') closeFaModal(); });
 
 /* ---------------- Exportar PDF (todas as abas) ---------------- */
-const PROJ_TITLES = { MOA:'MOA', PCI:'PCI', GERAL:'MOA & PCI - Resumo Geral', RDC:'Pendências - RDC não aprovada', MOBILE_PENDENTE:'Pendente Aprovação Fiscalização', EVOL:'Evolução aprovadores (TCT ou USM)', PEND:'Resumo de Pendências' };
+const PROJ_TITLES = { MOA:'MOA', PCI:'PCI', GERAL:'MOA & PCI - Resumo Geral', MOBILE_PENDENTE:'Pendente Aprovação Fiscalização', EVOL:'Evolução aprovadores (TCT ou USM)', PEND:'Resumo de Pendências' };
+// os dois resumos que ficam abaixo da tabela (Geral / MOA / PCI): na impressao / PDF saem numa pagina propria
+function resumosPendHTML(p){ return renderRdcHTML(p) + renderFiscalDetailHTML(p); }
+function resumosPendTem(p){ return rdcRowsSelected(p).length>0 || filterProj(RAW_FISCAL_PENDENTE, p).some(r=>DISPLAY_MONTHS.includes(r.mesano)); }   // sem nenhum dos dois, nao gera pagina vazia
 function exportPDF(){
   const projs = ['GERAL','MOA','PCI'];
   const container = document.getElementById('print-content');
   const pageData = {};
   EXPORT_CONTEXT = true;
-  // sem o titulo amarelo (print-proj-title): a propria tabela ja traz o cabecalho "Pendencias — RDC nao esta aprovada"
-  const rdcPage = '<div class="print-page"><div class="print-page-fit">'+renderRdcHTML()+renderFreeNoteHTML('RDC')+'</div></div>';
   const mobilePage = '<div class="print-page"><div class="print-page-fit">'+renderMobilePendenteHTML()+renderFreeNoteHTML('MOBILE_PENDENTE')+'</div></div>';
   container.innerHTML = projs.map(p => {
     pageData[p] = buildTable(p);
@@ -6003,9 +5999,9 @@ function exportPDF(){
     // sem titulo amarelo (print-proj-title) em nenhuma pagina: a propria tabela ja identifica o resumo
     return '<div class="print-page"><div class="print-page-fit">' +
       charts +
-      renderTableHTML(pageData[p], true) + renderFiscalDetailHTML(p) + renderFreeNoteHTML(p) + renderFrsEmitidasHTML(p) +
-      '</div></div>';
-  }).join('') + rdcPage + mobilePage;
+      renderTableHTML(pageData[p], true) + renderFreeNoteHTML(p) + renderFrsEmitidasHTML(p) +
+      '</div></div>' + (resumosPendTem(p) ? '<div class="print-page"><div class="print-page-fit">' + resumosPendHTML(p) + '</div></div>' : '');
+  }).join('') + mobilePage;
   EXPORT_CONTEXT = false;
   if (INCLUDE_CHARTS_IN_PRINT){
     projs.forEach(p => renderChartsPanel(p, pageData[p], 'print-'+p+'-'));
@@ -6108,7 +6104,7 @@ async function exportPDFHiRes(){
   const origLabel = btn.innerHTML;
   btn.disabled = true;
   const container = document.getElementById('print-content');
-  const keys = ['GERAL','MOA','PCI','RDC','MOBILE_PENDENTE','PEND'];
+  const keys = ['GERAL','GERAL#2','MOA','MOA#2','PCI','PCI#2','MOBILE_PENDENTE','PEND'].filter(k=>k.slice(-2)!=='#2' || resumosPendTem(k.slice(0,-2)));   // '#2' = pagina dos resumos RDC / Pendente de Aprovacao
   const images = [];
   const prevTheme = document.body.style.zoom;
   try {
@@ -6118,12 +6114,12 @@ async function exportPDFHiRes(){
       await new Promise(r=>setTimeout(r,30));   // deixa o botao repintar
       EXPORT_CONTEXT = true;
       let inner, data = null;
-      if (k==='RDC') inner = renderRdcHTML() + renderFreeNoteHTML('RDC');
+      if (k.slice(-2)==='#2') inner = resumosPendHTML(k.slice(0,-2));
       else if (k==='MOBILE_PENDENTE') inner = renderMobilePendenteHTML() + renderFreeNoteHTML('MOBILE_PENDENTE');
       else if (k==='PEND') inner = renderPendHTML(true) + renderFreeNoteHTML('PEND');
       else {
         data = buildTable(k);
-        inner = (INCLUDE_CHARTS_IN_PRINT ? chartsPanelHTML('print-'+k+'-') : '') + renderTableHTML(data, true) + renderFiscalDetailHTML(k) + renderFreeNoteHTML(k) + renderFrsEmitidasHTML(k);
+        inner = (INCLUDE_CHARTS_IN_PRINT ? chartsPanelHTML('print-'+k+'-') : '') + renderTableHTML(data, true) + renderFreeNoteHTML(k) + renderFrsEmitidasHTML(k);
       }
       container.innerHTML = '<div class="print-page"><div class="print-page-fit">'+inner+'</div></div>';
       EXPORT_CONTEXT = false;
@@ -6172,11 +6168,10 @@ async function copyCurrentTabAsImage(){
   try {
     EXPORT_CONTEXT = true;
     container.innerHTML = '<div class="print-page"><div class="print-page-fit"> ' +
-      (proj==='RDC' ? renderRdcHTML() + renderFreeNoteHTML(proj) :
-        proj==='MOBILE_PENDENTE' ? renderMobilePendenteHTML() + renderFreeNoteHTML(proj) :
+      (proj==='MOBILE_PENDENTE' ? renderMobilePendenteHTML() + renderFreeNoteHTML(proj) :
         proj==='EVOL' ? renderEvolHTML(true) + renderFreeNoteHTML(proj) :
         proj==='PEND' ? renderPendHTML(true) + renderFreeNoteHTML(proj) :
-        renderTableHTML(buildTable(proj), true) + renderFiscalDetailHTML(proj) + renderFreeNoteHTML(proj) + renderFrsEmitidasHTML(proj)) +
+        renderTableHTML(buildTable(proj), true) + renderFreeNoteHTML(proj) + resumosPendHTML(proj) + renderFrsEmitidasHTML(proj)) +
       '</div></div>';
     EXPORT_CONTEXT = false;
     document.body.classList.add('printing');
@@ -6572,6 +6567,13 @@ window.addEventListener('resize', ()=>{
 
   /* ---- regras de extracao (identicas ao script de geracao original) ---- */
   // numeros de FR dentro de uma celula "Nº SAP Med.", qualquer que seja o separador (sem repetir)
+  // horas do Extrato SGE (col L "Avanço"): a base ora traz numero, ora texto "hh:mm" (as horas passam de 24, ex.: "31:27")
+  function horasDec(v){
+    if (typeof v==='number') return v;
+    var s = String(v==null ? '' : v).trim(), m = /^(-?)(\d+):([0-5]?\d)(?::([0-5]?\d))?$/.exec(s);
+    if (m) return (m[1] ? -1 : 1) * (Number(m[2]) + Number(m[3])/60 + Number(m[4]||0)/3600);
+    return /^-?\d+([.,]\d+)?$/.test(s) ? Number(s.replace(',','.')) : 0;
+  }
   function frNumeros(s){
     return (String(s).match(/\d{8,}/g) || []).filter(function(n, i, a){ return a.indexOf(n) === i; });
   }
@@ -6774,7 +6776,7 @@ window.addEventListener('resize', ()=>{
       if (isBlankV(contrato) || !mesES) continue;
       var ct=String(contrato).trim(), projE=CONTRATO_PROJ[ct]; if(!projE) continue;
       var situES=isBlankV(cellAt(row2,E.sit))?'':String(cellAt(row2,E.sit)).trim();
-      var hhv=cellAt(row2,E.hh); var hhE=typeof hhv==='number'?hhv:0;
+      var hhE=horasDec(cellAt(row2,E.hh));
       var rsv=cellAt(row2,E.rs); var rsE=typeof rsv==='number'?rsv:0;
       // Evolucao dos aprovadores: soma por Projeto | Situacao | Usuario (col R) | DIA de "Atualizado em" (col Q)
       var diaAt = evolDiaFrom(cellAt(row2,E.atualEm));
@@ -7022,7 +7024,7 @@ window.addEventListener('resize', ()=>{
         if (!biSet[kE]) continue;
         var inf = biInfo[kE]; if (!inf){ inf = biInfo[kE] = { r:kE, f:titleCaseName(txtOrBlank(cellAt(rowE,E.fiscal))), os:txtOrBlank(cellAt(rowE,E.numOS)), sit:txtOrBlank(cellAt(rowE,E.sit)), mes:'', hh:0, rs:0 }; var mE = dataReferenciaToMesAno(cellAt(rowE,E.dataRef)); inf.mes = mE || ''; }
         var hv = cellAt(rowE,E.hh), rv = cellAt(rowE,E.rs);
-        if (typeof hv==='number') inf.hh += hv; if (typeof rv==='number') inf.rs += rv;
+        inf.hh += horasDec(hv); if (typeof rv==='number') inf.rs += rv;
       }
       Object.keys(biSet).forEach(function(k){ var o = biInfo[k] || { r:k, f:'', os:'', sit:'', mes:'', hh:0, rs:0 }; o.hh = Math.round(o.hh*100)/100; o.rs = Math.round(o.rs*100)/100; o.p = biPpl[k] ? biPpl[k].n : 0; if (biPpl[k] && biPpl[k].nm) o.n = biPpl[k].nm; biRdc.push(o); });
     }
