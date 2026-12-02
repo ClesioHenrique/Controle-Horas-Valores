@@ -794,6 +794,19 @@ tr.medido-row td, tr.medido-row td *{font-weight:800 !important;}
 .bm-box tr[data-bm-tg]{cursor:pointer;user-select:none;}
 .bm-box tr[data-bm-tg]:hover td{filter:brightness(.96);}
 .bm-tw{display:inline-block;width:14px;font-size:9px;}
+.frsv-per summary{cursor:pointer;list-style:none;}
+.frsv-per summary::-webkit-details-marker{display:none;}
+.bm-box table.frsv-tbl{width:474px;table-layout:fixed;font-size:12px;}
+.bm-box table.frsv-tbl td{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+.bm-box table.frsv-tbl th,.bm-box table.frsv-tbl td{padding-left:7px;padding-right:7px;}
+.bm-box table.frsv-tbl tr.bm-r td:first-child{padding-left:20px;}
+.bm-box table.frsv-tbl td.frsv-nf{font-size:11px;}
+.frsv-tbl tr[data-frsv-tg]{cursor:pointer;user-select:none;}
+.frsv-tbl tr[data-frsv-tg]:hover td{filter:brightness(.96);}
+.frsv-tbl tr[data-frsv-tg] td:first-child::before{content:'\25B6';font-size:8px;display:inline-block;width:13px;}
+.frsv-tbl tr[data-frsv-tg][data-open="1"] td:first-child::before{content:'\25BC';}
+body.printing .frsv-filters{display:none !important;}
+@media print{.frsv-filters{display:none !important;}}
 .notes{margin-top:14px;background:var(--navy-100);border-left:4px solid var(--info-blue);border-radius:6px;padding:10px 14px;font-size:12px;color:var(--text);}
 .notes b{color:var(--navy);}
 .notes ul{margin:6px 0 0;padding-left:18px;}
@@ -1812,27 +1825,87 @@ function frsEmissaoTxt(proj){
   if (ds.length===1) return ds[0];
   return ds.length<=3 ? ds.join(', ') : ds[0]+' a '+ds[ds.length-1]+' ('+ds.length+' datas)';
 }
+/* ---- resumo "FR'S Emitidas": um quadro por contrato (MOA / PCI / GERAL), periodos x BM e agrupamento em niveis ----
+   mesmos filtros do BM x Recebimento: contratos, periodos x BM e nivel (1 totais, 2 periodos, 3 detalhado). */
+const FRSV = (function(){ const d = { units:{ MOA:true, PCI:true, GERAL:true }, off:[], level:2 }; try { const s = JSON.parse(localStorage.getItem('frsView')); if (s){ Object.assign(d.units, s.units||{}); if (Array.isArray(s.off)) d.off = s.off; if (s.level) d.level = s.level; } } catch(e){} return d; })();
+const FRSV_OPEN = {};
+let FRSV_PER_OPEN = false;
+const frsvSave = () => { try { localStorage.setItem('frsView', JSON.stringify(FRSV)); } catch(e){} };
+function frsBmNumber(bm){ const m = /^BM[-_ ]?(\d+)$/i.exec(String(bm||'').trim()); return m ? parseInt(m[1],10) : null; }
+// "BM_07", "BM 010" e "BM-07" sao o mesmo BM
+const frsBmKey = r => { const s = String(r.bm||'').trim(), n = frsBmNumber(s); return n===null ? s : 'BM-'+String(n).padStart(2,'0'); };
+// periodo (competencia) a partir do numero do BM: Jun/26 = BM-22
+function frsBmMonth(bm){ const n = frsBmNumber(bm); if (n===null) return '—'; const k = n-17, i = ((k%12)+12)%12; return ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][i]+'/'+String(2026+Math.floor(k/12)).slice(2); }
+function frsBmList(rows){ return Array.from(new Set(rows.map(frsBmKey))).sort((a,b)=>{ const x = frsBmNumber(a), y = frsBmNumber(b); return (x===null)-(y===null) || (x||0)-(y||0) || a.localeCompare(b); }); }
+function frsvSum(rows){
+  const nfs = new Set(); let rs = 0, hh = null;
+  rows.forEach(r=>{ rs += r.valor; if (r.hh!=null) hh = (hh||0)+r.hh; (r.nfs||[]).forEach(n=>nfs.add(n)); });
+  return { rs, hh, nfs:Array.from(nfs).sort((a,b)=>String(a).localeCompare(String(b),'pt-BR',{numeric:true})) };
+}
+function frsvByTipo(rows){
+  const keyOf = r => (FRS_TIPO_LABEL[r.tipo]!==undefined ? r.tipo : '');
+  return Object.keys(FRS_TIPO_LABEL).map(k=>({ tipo:FRS_TIPO_LABEL[k], list:rows.filter(r=>keyOf(r)===k) })).filter(g=>g.list.length).map(g=>Object.assign({ tipo:g.tipo }, frsvSum(g.list)));
+}
+function frsvBox(unit){
+  const rows = filterFrsRows(unit).filter(r=>FRSV.off.indexOf(frsBmKey(r))===-1);
+  const line = (cls, a, b, s, attrs, tipo, bm) => {
+    const det = tipo ? ' class="num fa-detail" data-frs-view="1" data-frs-tipo="'+esc(tipo)+'" data-frs-proj="'+unit+'" data-frs-sub=""'+(bm!==undefined ? ' data-frs-bm="'+esc(bm)+'"' : '')+' title="Duplo clique para ver Nº FR, NF e período"' : ' class="num"';
+    return '<tr class="'+cls+'"'+(attrs||'')+'><td>'+esc(a)+'</td><td>'+esc(b)+'</td><td class="num">'+(s.hh==null?'n/a':fmtInt(s.hh))+'</td><td'+det+'>'+fmtBRL(s.rs)+'</td><td class="frsv-nf" title="'+esc(s.nfs.join(', '))+'">'+esc(frsNfText(s.nfs,2))+'</td></tr>';
+  };
+  const tgl = (key, open) => ' data-frsv-tg="'+esc(key)+'" data-open="'+(open?1:0)+'" title="Clique para '+(open?'fechar':'abrir')+' FAD / FIA / RATEIO"';
+  let body = '';
+  if (FRSV.level >= 2) frsBmList(rows).forEach(bm=>{
+    const list = rows.filter(r=>frsBmKey(r)===bm), key = unit+'|'+bm, open = FRSV_OPEN[key]!==undefined ? FRSV_OPEN[key] : FRSV.level>=3, label = bm || 'Sem BM';
+    body += line('bm-m', frsBmMonth(bm), label, frsvSum(list), tgl(key, open));
+    if (open) frsvByTipo(list).forEach(g=>{ body += line('bm-r', g.tipo, label, g, '', g.tipo, bm); });
+  });
+  if (rows.length){
+    const key = unit+'|total', open = FRSV_OPEN[key]!==undefined ? FRSV_OPEN[key] : FRSV.level!==2;
+    body += line('bm-t', 'Total', '', frsvSum(rows), tgl(key, open));
+    if (open) frsvByTipo(rows).forEach(g=>{ body += line('bm-r', g.tipo, '', g, '', g.tipo); });
+  } else body = '<tr class="bm-r"><td colspan="5">Sem FR\'s nos filtros selecionados.</td></tr>';
+  return '<div class="bm-box frs-block"><h3 style="display:none">FR\'S Emitidas '+unit+'</h3><table class="bm-tbl frsv-tbl"><colgroup><col style="width:106px"><col style="width:62px"><col style="width:82px"><col style="width:122px"><col style="width:102px"></colgroup>'+
+    '<tr class="bm-ttl"><th colspan="4">FR\'S Emitidas</th><th class="bm-unit">'+unit+'</th></tr><tr><th>Período</th><th>N° BM</th><th class="num">HH</th><th class="num">R$</th><th>NF</th></tr>'+body+'</table></div>';
+}
 function renderFrsEmitidasHTML(proj){
   if (HIDE_FRS_EMITIDAS) return '';
-  const groups = frsSummaryRows(proj);
-  if (!groups.length) return '';
-  const geral = proj==='GERAL';
-  let html = '<div class="fiscal-block">';
-  html += '<h3>FR\'S Emitidas'+(frsEmissaoTxt(proj)?' em '+esc(frsEmissaoTxt(proj)):'')+'</h3>';
-  html += '<div class="table-wrap"><table class="rep fiscal-tbl">';
-  html += '<colgroup>'+(geral?'<col style="width:80px">':'')+'<col style="width:150px"><col style="width:110px"><col style="width:130px"><col style="width:220px"></colgroup>';
-  html += '<tr>'+(geral?'<th class="ft-band">Projeto</th>':'')+'<th class="ft-band">FAD / FIA / RATEIO</th><th class="ft-band">HH</th><th class="ft-band">R$</th><th class="ft-band">NF</th></tr>';
-  groups.forEach(g=>{
-    const rsAttrs = ' class="num fa-detail" data-frs-tipo="'+esc(g.tipo)+'" data-frs-proj="'+esc(proj)+'" data-frs-sub="'+esc(g.proj)+'" title="Duplo clique para ver o(s) BM/mes"';
-    html += '<tr>'+(geral?'<td class="ft-resp" style="text-align:center">'+esc(g.proj||'—')+'</td>':'')+'<td class="ft-resp">'+esc(g.tipo)+'</td><td class="num">'+(g.hh==null?'n/a':fmtInt(g.hh))+'</td><td'+rsAttrs+'>'+fmtBRL(g.rs)+'</td>'+
-      '<td title="'+esc(g.nfs.join(', '))+'" style="text-align:center">'+esc(frsNfText(g.nfs,3))+'</td></tr>';
-  });
-  html += '<tr class="ft-total">'+(geral?'<td class="ft-resp"></td>':'')+'<td class="ft-resp">Total Geral</td><td class="num"></td><td class="num ft-geral">'+fmtBRL(frsTotalGeralFor(proj))+'</td><td></td></tr>';
-  html += '</table></div></div>';
-  return html;
+  const all = filterFrsRows(proj);
+  if (!all.length || Math.round(frsTotalGeralFor(proj))===0) return '';
+  const geral = proj==='GERAL', units = geral ? ['MOA','PCI','GERAL'].filter(u=>FRSV.units[u]) : [proj];
+  const bms = frsBmList(all), marc = bms.filter(b=>FRSV.off.indexOf(b)===-1);
+  const btn = (attr, on, lbl, tit) => '<button type="button" class="evol-quick'+(on?' bm-on':'')+'" '+attr+' title="'+tit+'">'+lbl+'</button>';
+  const niveis = [[1,'1 · Totais','Só o total, com FAD / FIA / RATEIO'],[2,'2 · Períodos','Uma linha por período (BM); clique na linha para abrir'],[3,'3 · Detalhado','Todos os períodos abertos em FAD / FIA / RATEIO']];
+  const filtros = '<div class="bm-filters frsv-filters">'+
+    (geral ? '<div class="bm-fg"><span>Contratos</span>'+['MOA','PCI','GERAL'].map(u=>btn('data-frsv-unit="'+u+'"', FRSV.units[u], (FRSV.units[u]?'✔ ':'')+u, 'Mostrar / ocultar o quadro '+u)).join('')+'</div>' : '')+
+    '<div class="bm-fg"><span>Níveis</span>'+niveis.map(l=>btn('data-frsv-level="'+l[0]+'"', FRSV.level===l[0], l[1], l[2])).join('')+'</div>'+
+    '<details class="frsv-per"'+(FRSV_PER_OPEN?' open':'')+'><summary class="evol-quick" style="display:inline-block;font-weight:800">📅 Períodos × BM: '+(marc.length===bms.length ? 'todos ('+bms.length+')' : marc.length+' de '+bms.length)+' ▾</summary>'+
+      '<div class="bm-per-list">'+btn('data-frsv-all="1"', false, 'Marcar todos', 'Marcar todos os períodos')+btn('data-frsv-all="0"', false, 'Limpar', 'Desmarcar todos os períodos')+
+      bms.map(b=>'<label><input type="checkbox" data-frsv-bm="'+esc(b)+'"'+(FRSV.off.indexOf(b)===-1?' checked':'')+'> '+(b ? frsBmMonth(b)+' · '+esc(b) : 'Sem BM')+'</label>').join('')+'</div></details></div>';
+  return '<div class="fiscal-block frs-resumo" data-frsv-proj="'+esc(proj)+'">'+
+    '<h3>FR\'S Emitidas'+(frsEmissaoTxt(proj)?' em '+esc(frsEmissaoTxt(proj)):'')+'</h3>'+filtros+
+    '<div class="bm-wrap">'+units.map(frsvBox).join('')+'</div></div>';
 }
-function openFrsModal(proj, tipo, subProj){
-  const rows = frsItemsFor(proj, tipo, subProj);
+function frsvRerender(){ const el = document.querySelector('#content .frs-resumo'); if (el) el.outerHTML = renderFrsEmitidasHTML(el.dataset.frsvProj); }
+document.addEventListener('click', e=>{
+  if (!e.target.closest('#content .frs-resumo')) return;
+  const un = e.target.closest('[data-frsv-unit]');
+  if (un){ const k = un.dataset.frsvUnit; if (FRSV.units[k] && ['MOA','PCI','GERAL'].filter(u=>FRSV.units[u]).length===1) return; FRSV.units[k] = !FRSV.units[k]; frsvSave(); frsvRerender(); return; }
+  const lv = e.target.closest('[data-frsv-level]');
+  if (lv){ FRSV.level = +lv.dataset.frsvLevel; Object.keys(FRSV_OPEN).forEach(k=>delete FRSV_OPEN[k]); frsvSave(); frsvRerender(); return; }
+  const all = e.target.closest('[data-frsv-all]');
+  if (all){ const el = e.target.closest('.frs-resumo'); FRSV.off = all.dataset.frsvAll==='1' ? [] : frsBmList(filterFrsRows(el.dataset.frsvProj)); FRSV_PER_OPEN = true; frsvSave(); frsvRerender(); return; }
+  const tg = e.target.closest('tr[data-frsv-tg]');
+  if (tg){ FRSV_OPEN[tg.dataset.frsvTg] = tg.dataset.open!=='1'; frsvRerender(); }
+});
+document.addEventListener('change', e=>{
+  const c = e.target.closest && e.target.closest('[data-frsv-bm]'); if (!c) return;
+  const b = c.dataset.frsvBm; FRSV.off = FRSV.off.filter(x=>x!==b); if (!c.checked) FRSV.off.push(b);
+  FRSV_PER_OPEN = true; frsvSave(); frsvRerender();
+});
+document.addEventListener('toggle', e=>{ if (e.target.classList && e.target.classList.contains('frsv-per')) FRSV_PER_OPEN = e.target.open; }, true);
+function openFrsModal(proj, tipo, subProj, view){
+  // view (resumo FR'S Emitidas): respeita o BM da linha clicada e os periodos desmarcados no resumo
+  const rows = frsItemsFor(proj, tipo, subProj).filter(r=>{ if (!view) return true; const b = frsBmKey(r); return view.bm!==undefined ? b===view.bm : FRSV.off.indexOf(b)===-1; });
   const projTxt = subProj || proj;
   document.getElementById('fa-modal-title').textContent = tipo+' — '+projTxt;
   document.getElementById('fa-modal-sub').textContent = 'FR\'S Emitidas — BM, período e nota fiscal';
@@ -5477,7 +5550,7 @@ document.getElementById('content').addEventListener('dblclick', e=>{
   }
   const td = e.target.closest('td.fa-detail');
   if (!td) return;
-  if (td.dataset.frsTipo){ openFrsModal(td.dataset.frsProj, td.dataset.frsTipo, td.dataset.frsSub||''); return; }
+  if (td.dataset.frsTipo){ openFrsModal(td.dataset.frsProj, td.dataset.frsTipo, td.dataset.frsSub||'', td.dataset.frsView ? { bm:td.dataset.frsBm } : null); return; }
   openFaModal(td.dataset.detail, td.dataset.proj, td.dataset.col);
 });
 // Clique unico (nao duplo, como os outros detalhes acima) no valor amarelo de "2.3 Pendente de
