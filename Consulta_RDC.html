@@ -797,6 +797,8 @@ tr.medido-row td, tr.medido-row td *{font-weight:800 !important;}
 .res-filtro{margin:0 0 8px;}
 .res-copy{margin:12px 0 -4px;display:flex;justify-content:flex-end;}
 .res-copy button{font-weight:800;}
+.pdf-rev{display:inline-flex;align-items:center;gap:6px;cursor:default;}
+.pdf-rev input{width:52px;font:inherit;font-weight:800;text-align:center;color:var(--navy);background:#fff;border:1px solid var(--border);border-radius:6px;padding:1px 4px;}
 .res-per{display:inline-block;}
 .res-per summary{display:inline-block;cursor:pointer;list-style:none;font-weight:800;}
 .res-per summary::-webkit-details-marker{display:none;}
@@ -1015,6 +1017,7 @@ try { if (localStorage.getItem('darkTheme') === '1') document.documentElement.cl
     </div>
     <button type="button" class="if-toggle" id="btn-toggle-print-charts">📊 Gráficos na impressão: <span id="print-charts-label">não</span></button>
     <button type="button" class="if-toggle" id="btn-export-pdf">🖨 Exportar PDF (todas as abas)</button>
+    <label class="if-toggle pdf-rev" title="Revisão que vai no nome do PDF (Status_SGE_DD_MM_AA_revNN). Volta para 00 quando a data muda">Rev. do PDF: <input type="number" id="pdf-rev" min="0" max="99" step="1" value="00"></label>
     <button type="button" class="if-toggle" id="btn-copy-image" title="Copia o resumo da aba atual como imagem nítida (pra colar em e-mail/WhatsApp). Em Geral / MOA / PCI copia só o resumo geral; os resumos de baixo têm botão próprio">📷 Copiar imagem (aba atual)</button>
     <button type="button" class="if-toggle" id="btn-export-excel" title="Exporta as tabelas da aba atual para Excel (.xlsx)">📊 Exportar Excel (aba atual)</button>
     <button type="button" class="if-toggle" id="btn-close-filters">✓ Aplicar e fechar filtros</button>
@@ -6150,10 +6153,27 @@ function pdfBuild(images){
   str('trailer\n<</Size '+total+'/Root 1 0 R>>\nstartxref\n'+xrefPos+'\n%%EOF');
   return new Blob(chunks, {type:'application/pdf'});
 }
-// nome do anexo do e-mail: Status_SGE_DD_MM_AA_rev00, com a data "Atualizado em" do dashboard
+// nome do anexo do e-mail: Status_SGE_DD_MM_AA_revNN, com a data "Atualizado em" do dashboard e a revisao do campo
+function pdfRev(){
+  const el = document.getElementById('pdf-rev');
+  const n = Math.min(99, Math.max(0, parseInt(el && el.value, 10) || 0));
+  return String(n).padStart(2,'0');
+}
+// a revisao escolhida fica guardada neste navegador so para a mesma data; data nova comeca em 00
+function pdfRevRestaura(){
+  const el = document.getElementById('pdf-rev'); if (!el) return;
+  let s = null; try { s = JSON.parse(localStorage.getItem('pdfRev')); } catch(e){}
+  el.value = (s && s.d === getUpdateDateStr()) ? s.r : '00';
+}
+document.addEventListener('change', e=>{
+  if (e.target.id === 'update-date'){ pdfRevRestaura(); return; }
+  if (e.target.id !== 'pdf-rev') return;
+  e.target.value = pdfRev();
+  try { localStorage.setItem('pdfRev', JSON.stringify({ d:getUpdateDateStr(), r:pdfRev() })); } catch(err){}
+});
 function nomePdfStatus(){
   const p = getUpdateDateStr().split('/');
-  return 'Status_SGE_'+p[0]+'_'+p[1]+'_'+p[2].slice(-2)+'_rev00.pdf';
+  return 'Status_SGE_'+p[0]+'_'+p[1]+'_'+p[2].slice(-2)+'_rev'+pdfRev()+'.pdf';
 }
 async function exportPDFHiRes(){
   const btn = document.getElementById('btn-export-pdf');
@@ -6369,6 +6389,7 @@ window.addEventListener('resize', ()=>{
   const today = new Date();
   el.value = today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
   el.addEventListener('change', render);
+  pdfRevRestaura();
 }
 
 /* ==================================================================================
