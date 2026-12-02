@@ -597,6 +597,12 @@ tr.medido-row td{background:#fffbe3 !important;}
 table.rep{border-collapse:collapse;width:100%;min-width:1400px;font-size:12.5px;table-layout:fixed;}
 table.rep th, table.rep td{border:1px solid var(--border);padding:5px 8px;white-space:nowrap;}
 table.rep td.desc{white-space:normal;}
+/* tabela principal: a coluna Descricao se ajusta ao maior texto e cada item fica sempre em uma linha
+   (as linhas de FR'S Emitidas continuam podendo quebrar) */
+table.rep.main-rep{table-layout:auto;}
+table.rep.main-rep th, table.rep.main-rep td{padding-left:4px;padding-right:4px;}   /* compensa a coluna Descricao mais larga */
+table.rep.main-rep td.desc{padding-left:8px;}
+table.rep.main-rep tr:not([class*="ariba"]) td.desc{white-space:nowrap;}
 .title-band{background:var(--green);font-weight:800;font-size:14px;color:var(--navy);text-align:left;padding:8px 10px;}
 .title-band-lg{font-size:16.5px;padding:10px 10px;}
 .title-band .gen{float:right;font-weight:600;font-size:11px;color:var(--navy-700);}
@@ -896,8 +902,7 @@ body.printing #print-content [data-res-block] .mobile-pend-ranking h4{font-size:
 body.printing #print-content [data-res-block] .mpr-legend *{font-size:11px !important;}
 body.printing #print-content [data-res-block] .mpr-rank{flex:0 0 24px !important;}
 body.printing #print-content th.grp-head{white-space:nowrap !important;}
-/* tabela principal (GERAL / MOA / PCI) no PDF e na imagem do e-mail: letra maior e colunas justas ao texto. No PDF a
-   descricao fica em uma linha (a folha e limitada pela altura); na imagem ela pode quebrar, o que deixa a letra maior */
+/* tabela principal (GERAL / MOA / PCI) no PDF e na imagem do e-mail: letra maior e colunas justas ao texto */
 body.printing #print-content .pg-main table.rep, body.printing #print-content .pg-main table.rep *{font-size:12px !important;line-height:1.25 !important;}
 body.printing #print-content .pg-main .title-band, body.printing #print-content .pg-main .title-band *{font-size:14px !important;}
 body.printing #print-content .pg-main .freenote-block *{font-size:12px !important;}
@@ -906,8 +911,6 @@ body.printing #print-content .pg-main table.rep col{width:auto !important;}
 body.printing #print-content .pg-main table.rep th, body.printing #print-content .pg-main table.rep td{padding:2px 3px !important;}
 body.printing #print-content .pg-main table.rep td.num{white-space:nowrap !important;}
 body.printing #print-content .pg-main table.rep td.desc{width:270px;}
-body.printing #print-content .pg-main.pg-img table.rep{width:1220px !important;}
-body.printing #print-content .pg-main.pg-img table.rep td.desc{width:170px;}
 body.printing table.rep{min-width:0 !important;width:auto !important;}
 body.printing table.rep thead{display:table-header-group;}
 body.printing table.rep th, body.printing table.rep td{padding:2px 4px !important;}
@@ -1486,7 +1489,7 @@ function renderTableHTML(data, printMode){
   // caber com folga na largura util da pagina paisagem (evita o navegador "encolher" a
   // pagina inteira pra caber, o que deixa as letras borradas).
   const W = printMode ? printColWidths(cols.length) : {item:40, desc:195, hh:56, rs:84, pct:50, obs:66};
-  let html = '<div class="table-wrap"><table class="rep">';
+  let html = '<div class="table-wrap"><table class="rep main-rep">';
 
   // colgroup fixo: garante que as colunas fiquem com a mesma largura em todas as abas,
   // independente do tamanho do conteudo (nomes, numeros, observacoes) de cada uma.
@@ -6280,7 +6283,7 @@ async function copyCurrentTabAsImage(opt){
   try {
     EXPORT_CONTEXT = true;
     const principal = !resumos && ['MOBILE_PENDENTE','EVOL','PEND'].indexOf(proj)===-1;
-    container.innerHTML = '<div class="print-page'+(principal ? ' pg-main pg-img' : '')+'"><div class="print-page-fit"> ' +
+    container.innerHTML = '<div class="print-page'+(principal ? ' pg-main' : '')+'"><div class="print-page-fit"> ' +
       (proj==='MOBILE_PENDENTE' ? renderMobilePendenteHTML() + renderFreeNoteHTML(proj) :
         proj==='EVOL' ? renderEvolHTML(true) + renderFreeNoteHTML(proj) :
         proj==='PEND' ? renderPendHTML(true) + renderFreeNoteHTML(proj) :
