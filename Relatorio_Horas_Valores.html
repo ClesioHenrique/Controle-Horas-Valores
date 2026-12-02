@@ -783,6 +783,17 @@ tr.medido-row td, tr.medido-row td *{font-weight:800 !important;}
 .bm-box tr.bm-r td.num{padding-left:10px;}
 .bm-box tr.bm-t td{background:var(--navy);color:#fff;font-weight:800;padding:6px 10px;}
 .bm-note{font-size:11.5px;color:var(--text-muted);margin:6px 2px 0;}
+.bm-filters{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 22px;margin:0 0 10px;padding:8px 12px;background:var(--surface);border:1px solid var(--border);border-radius:10px;}
+.bm-fg{display:flex;flex-wrap:wrap;align-items:center;gap:6px;}
+.bm-fg>span{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--text-muted);margin-right:2px;}
+.bm-filters .evol-quick.bm-on{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:800;}
+.bm-per summary{cursor:pointer;list-style:none;}
+.bm-per summary::-webkit-details-marker{display:none;}
+.bm-per-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;max-width:760px;}
+.bm-per-list label{display:flex;align-items:center;gap:5px;font-size:12px;padding:4px 9px;border:1px solid var(--border);border-radius:999px;cursor:pointer;}
+.bm-box tr[data-bm-tg]{cursor:pointer;user-select:none;}
+.bm-box tr[data-bm-tg]:hover td{filter:brightness(.96);}
+.bm-tw{display:inline-block;width:14px;font-size:9px;}
 .notes{margin-top:14px;background:var(--navy-100);border-left:4px solid var(--info-blue);border-radius:6px;padding:10px 14px;font-size:12px;color:var(--text);}
 .notes b{color:var(--navy);}
 .notes ul{margin:6px 0 0;padding-left:18px;}
@@ -4452,26 +4463,75 @@ function bmNum(mes){
   return n>0 ? 'BM-'+String(n).padStart(2,'0') : '';
 }
 const BM_TITLE = 'BM x Recebimento';
+// filtros do resumo (guardados neste navegador): contratos exibidos, periodos x BM desmarcados e nivel de agrupamento
+// nivel 1 = so os totais; 2 = periodos (BM) fechados; 3 = detalhado. BM_OPEN: linhas abertas/fechadas com um clique
+const BM_UNITS = ['MOA','PCI','GERAL'];
+const BM_VIEW = (function(){ const d = { units:{ MOA:true, PCI:true, GERAL:true }, off:[], level:2 }; try { const s = JSON.parse(localStorage.getItem('bmView')); if (s){ Object.assign(d.units, s.units||{}); if (Array.isArray(s.off)) d.off = s.off; if (s.level) d.level = s.level; } } catch(e){} return d; })();
+const BM_OPEN = {};
+let BM_PER_OPEN = false;
+const bmSaveView = () => { try { localStorage.setItem('bmView', JSON.stringify(BM_VIEW)); } catch(e){} };
+const bmAllMonths = () => DISPLAY_MONTHS.slice().sort((a,b)=>mesKey(a)-mesKey(b));
+const bmMonths = () => bmAllMonths().filter(m=>BM_VIEW.off.indexOf(m)===-1);
+function bmValues(d, mes){ return { RATEIO:(d.rateioTotal[mes]||{rs:0}).rs, FAD:(d.totalGeral[mes]||{rs:0}).rs, FIA:(d.fiaTotal[mes]||{rs:0}).rs }; }
 // modelo unico (tela, imagem, tabela copiada e Excel usam o mesmo): por unidade, itens {k: m (mes) | r (modalidade) | t (total) | tr (total da modalidade), a, b, rs}
 function bmModel(){
-  const meses = DISPLAY_MONTHS.slice().sort((a,b)=>mesKey(a)-mesKey(b));
-  return ['MOA','PCI','GERAL'].map(proj=>{   // GERAL = MOA + PCI somados (visao geral, tambem na aba Resumo de Pendencias da reuniao)
+  const meses = bmMonths();
+  return BM_UNITS.filter(u=>BM_VIEW.units[u]).map(proj=>{   // GERAL = MOA + PCI somados (visao geral, tambem na aba Resumo de Pendencias da reuniao)
     const d = buildTable(proj), items = []; let tot = 0, nM = 0; const tm = { RATEIO:0, FAD:0, FIA:0 };
     meses.forEach(mes=>{
-      const v = { RATEIO:(d.rateioTotal[mes]||{rs:0}).rs, FAD:(d.totalGeral[mes]||{rs:0}).rs, FIA:(d.fiaTotal[mes]||{rs:0}).rs };
+      const v = bmValues(d, mes);
       const t = v.RATEIO + v.FAD + v.FIA; if (Math.round(t)===0) return;
-      nM++; tot += t; items.push({ k:'m', a:mes.toLowerCase(), b:bmNum(mes), rs:t });
-      ['RATEIO','FAD','FIA'].forEach(k=>{ tm[k] += v[k]; items.push({ k:'r', a:k, b:bmNum(mes), mes, rs:v[k] }); });
+      nM++; tot += t;
+      ['RATEIO','FAD','FIA'].forEach(k=>{ tm[k] += v[k]; });
+      if (BM_VIEW.level < 2) return;
+      const key = proj+'|'+mes, open = BM_OPEN[key]!==undefined ? BM_OPEN[key] : BM_VIEW.level>=3;
+      items.push({ k:'m', a:mes.toLowerCase(), b:bmNum(mes), rs:t, key, open });
+      if (open) ['RATEIO','FAD','FIA'].forEach(k=>items.push({ k:'r', a:k, b:bmNum(mes), mes, rs:v[k] }));
     });
-    if (nM){ items.push({ k:'t', a:'Total', b:'', rs:tot }); ['RATEIO','FAD','FIA'].forEach(k=>items.push({ k:'tr', a:k, b:'', rs:tm[k] })); }
+    if (nM){
+      const key = proj+'|total', open = BM_OPEN[key]!==undefined ? BM_OPEN[key] : BM_VIEW.level!==2;
+      items.push({ k:'t', a:'Total', b:'', rs:tot, key, open });
+      if (open) ['RATEIO','FAD','FIA'].forEach(k=>items.push({ k:'tr', a:k, b:'', rs:tm[k] }));
+    }
     return { proj, items, empty:!nM };
   });
 }
+function bmFiltersHTML(){
+  const d = buildTable('GERAL');
+  const meses = bmAllMonths().filter(m=>{ const v = bmValues(d, m); return Math.round(v.RATEIO+v.FAD+v.FIA)!==0; });
+  const marc = meses.filter(m=>BM_VIEW.off.indexOf(m)===-1);
+  const btn = (attr, on, lbl, tit) => '<button type="button" class="evol-quick'+(on?' bm-on':'')+'" '+attr+' title="'+tit+'">'+lbl+'</button>';
+  const niveis = [[1,'1 · Totais','Só o total de cada contrato, com RATEIO / FAD / FIA'],[2,'2 · Períodos','Uma linha por período (BM); clique na linha para abrir'],[3,'3 · Detalhado','Todos os períodos abertos em RATEIO / FAD / FIA']];
+  return '<div class="bm-filters">'+
+    '<div class="bm-fg"><span>Contratos</span>'+BM_UNITS.map(u=>btn('data-bm-unit="'+u+'"', BM_VIEW.units[u], (BM_VIEW.units[u]?'✔ ':'')+u, 'Mostrar / ocultar o quadro '+u)).join('')+'</div>'+
+    '<div class="bm-fg"><span>Níveis</span>'+niveis.map(l=>btn('data-bm-level="'+l[0]+'"', BM_VIEW.level===l[0], l[1], l[2])).join('')+'</div>'+
+    '<details class="bm-per"'+(BM_PER_OPEN?' open':'')+'><summary class="evol-quick" style="display:inline-block;font-weight:800">📅 Períodos × BM: '+(marc.length===meses.length ? 'todos ('+meses.length+')' : marc.length+' de '+meses.length)+' ▾</summary>'+
+      '<div class="bm-per-list">'+btn('data-bm-mesall="1"', false, 'Marcar todos', 'Marcar todos os períodos')+btn('data-bm-mesall="0"', false, 'Limpar', 'Desmarcar todos os períodos')+
+      meses.map(m=>'<label><input type="checkbox" data-bm-mes="'+m+'"'+(BM_VIEW.off.indexOf(m)===-1?' checked':'')+'> '+m.toLowerCase()+' · '+bmNum(m)+'</label>').join('')+'</div></details>'+
+    '</div>';
+}
+function bmRerender(){ const b = document.querySelector('.tab-btn.active'); updateBmResumo(b ? b.dataset.proj : 'GERAL'); }
+document.addEventListener('click', e=>{
+  const un = e.target.closest('[data-bm-unit]');
+  if (un){ const k = un.dataset.bmUnit; if (BM_VIEW.units[k] && BM_UNITS.filter(u=>BM_VIEW.units[u]).length===1) return; BM_VIEW.units[k] = !BM_VIEW.units[k]; bmSaveView(); bmRerender(); return; }
+  const lv = e.target.closest('[data-bm-level]');
+  if (lv){ BM_VIEW.level = +lv.dataset.bmLevel; Object.keys(BM_OPEN).forEach(k=>delete BM_OPEN[k]); bmSaveView(); bmRerender(); return; }
+  const all = e.target.closest('[data-bm-mesall]');
+  if (all){ BM_VIEW.off = all.dataset.bmMesall==='1' ? [] : bmAllMonths(); BM_PER_OPEN = true; bmSaveView(); bmRerender(); return; }
+  const tg = e.target.closest('tr[data-bm-tg]');
+  if (tg){ BM_OPEN[tg.dataset.bmTg] = tg.dataset.bmOpen!=='1'; bmRerender(); }
+});
+document.addEventListener('change', e=>{
+  const c = e.target.closest && e.target.closest('[data-bm-mes]'); if (!c) return;
+  const m = c.dataset.bmMes; BM_VIEW.off = BM_VIEW.off.filter(x=>x!==m); if (!c.checked) BM_VIEW.off.push(m);
+  BM_PER_OPEN = true; bmSaveView(); bmRerender();
+});
+document.addEventListener('toggle', e=>{ if (e.target.classList && e.target.classList.contains('bm-per')) BM_PER_OPEN = e.target.open; }, true);
 const bmFmtM = v => (v/1e6).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const bmFmt2 = v => v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const bmZero = it => it.k==='r' && Math.round(it.rs)===0;
 const BM_NOTE = 'Valores pendentes por mês de competência e BM (Jun/26 = BM-22), em R$ e em milhões de R$ (MR$): tudo o que ainda não virou FR — do cadastro até “Medido – Para emitir FR”.';
-function bmPeriodTxt(){ const m = DISPLAY_MONTHS.slice().sort((a,b)=>mesKey(a)-mesKey(b)); return m.length ? (m.length>1 ? m[0]+' a '+m[m.length-1] : m[0]) : ''; }
+function bmPeriodTxt(){ const m = bmMonths(); if (!m.length) return 'nenhum período marcado'; if (BM_VIEW.off.length && m.length<=8) return m.join(', '); return m.length>1 ? m[0]+' a '+m[m.length-1] : m[0]; }
 // colunas de valores podem ser ocultadas (escolha guardada no navegador); vale para tela, imagem, tabela copiada e Excel
 const BM_H_D = 'Δ (BM − FR) Saldo Pendente (R$ milhões)', BM_H_R = 'R$ Pendente';
 const BM_HIDE = (function(){ try { return JSON.parse(localStorage.getItem('bmHide')) || { d:false, r:false }; } catch(e){ return { d:false, r:false }; } })();
@@ -4494,7 +4554,8 @@ function renderBmResumo(){
     b.items.forEach(it=>{
       const cls = it.k==='m' ? 'bm-m' : it.k==='t' ? 'bm-t' : 'bm-r';
       const dbl = (it.k==='r' || it.k==='tr') ? ' data-bm-dbl="'+it.a+'|'+(it.mes||'')+'|'+b.proj+'" title="Duplo clique: extrato por Fiscal (FA, descrição, quantidades e R$)"' : '';
-      h += '<tr class="'+cls+'"'+dbl+'>'+cols.map(c=>'<td'+(c.al==='right'?' class="num"':'')+'>'+esc(bmCellTxt(it, c.id))+'</td>').join('')+'</tr>';
+      const tg = it.key ? ' data-bm-tg="'+it.key+'" data-bm-open="'+(it.open?1:0)+'" title="Clique para '+(it.open?'fechar':'abrir')+' RATEIO / FAD / FIA"' : '';
+      h += '<tr class="'+cls+'"'+dbl+tg+'>'+cols.map(c=>'<td'+(c.al==='right'?' class="num"':'')+'>'+(it.key && c.id==='a' ? '<span class="bm-tw">'+(it.open?'▼':'▶')+'</span>' : '')+esc(bmCellTxt(it, c.id))+'</td>').join('')+'</tr>';
     });
     if (b.empty) h += '<tr class="bm-r"><td colspan="'+cols.length+'">Sem pendências nos meses selecionados.</td></tr>';
     return h+'</tbody></table></div>';
@@ -4505,7 +4566,8 @@ function renderBmResumo(){
     '<button type="button" class="evol-quick" data-bm-img="1" title="Copia o resumo como imagem nítida: cole no e-mail, no Teams ou no WhatsApp" style="font-weight:800">📷 Copiar imagem (e-mail / Teams)</button>'+
     '<button type="button" class="evol-quick" data-bm-copy="1" title="Copia o resumo como tabela formatada (para colar no corpo do e-mail ou no Excel)">📋 Copiar tabela</button>'+
     '<button type="button" class="evol-quick" data-bm-xls="1" title="Baixa o resumo em Excel (.xlsx)">📊 Exportar Excel</button></span></div>'+
-    '<div class="bm-wrap">'+bmModel().map(box).join('')+'</div><div class="bm-note">'+esc(BM_NOTE)+' Saldo Pendente em milhões de R$. Segue o filtro de Meses.</div>';
+    bmFiltersHTML()+
+    '<div class="bm-wrap">'+bmModel().map(box).join('')+'</div><div class="bm-note">'+esc(BM_NOTE)+' Saldo Pendente em milhões de R$. Segue o filtro de Meses do topo e os filtros acima; imagem, tabela copiada e Excel saem como está na tela.</div>';
 }
 // 📷 imagem nítida (canvas): as duas unidades lado a lado, mesmas cores da tela
 function bmRenderCanvas(model){
@@ -4640,11 +4702,12 @@ function updateBmResumo(active){
   el.querySelectorAll('table.bm-tbl').forEach(t=>enableColResize(t, 'bm', ids));
 }
 // larguras das colunas do resumo (padrão ou as que você arrastou, guardadas no navegador); MOA e PCI sempre iguais
-const BM_W0 = { a:112, b:84, d:250, r:150 };
+const BM_W0 = { a:112, b:70, d:138, r:136 };   // MOA, PCI e GERAL cabem lado a lado numa tela de ~1500 px
+const BM_WMIN = { a:112, b:62, r:135 };   // largura minima (valores grandes nao saem cortados mesmo com coluna estreitada)
 function bmApplyWidths(){
   document.querySelectorAll('#bm-resumo table.bm-tbl').forEach(t=>{
     let sum = 0;
-    t.querySelectorAll(':scope > colgroup > col').forEach(c=>{ const w = getSavedColWidth('bm', c.dataset.role) || BM_W0[c.dataset.role] || 100; c.style.width = w+'px'; sum += w; });
+    t.querySelectorAll(':scope > colgroup > col').forEach(c=>{ const w = Math.max(getSavedColWidth('bm', c.dataset.role) || BM_W0[c.dataset.role] || 100, BM_WMIN[c.dataset.role] || 0); c.style.width = w+'px'; sum += w; });
     t.style.width = sum+'px';
   });
 }
