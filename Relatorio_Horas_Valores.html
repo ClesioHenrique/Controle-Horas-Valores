@@ -4626,8 +4626,11 @@ function bmValues(d, mes){ return { RATEIO:(d.rateioTotal[mes]||{rs:0}).rs, FAD:
 // modelo unico (tela, imagem, tabela copiada e Excel usam o mesmo): por unidade, itens {k: m (mes) | r (modalidade) | t (total) | tr (total da modalidade), a, b, rs}
 function bmModel(){
   const meses = bmMonths();
-  return BM_UNITS.filter(u=>BM_VIEW.units[u]).map(proj=>{   // GERAL = MOA + PCI somados (visao geral, tambem na aba Resumo de Pendencias da reuniao)
-    const d = buildTable(proj), items = []; let tot = 0, nM = 0; const tm = { RATEIO:0, FAD:0, FIA:0 };
+  // GERAL segue o filtro de Contratos: so MOA ou so PCI marcado = GERAL soma so ele; os dois (ou nenhum) = MOA + PCI
+  const marcados = ['MOA','PCI'].filter(u=>BM_VIEW.units[u]), srcGeral = marcados.length===1 ? marcados[0] : 'GERAL';
+  return BM_UNITS.filter(u=>BM_VIEW.units[u]).map(proj=>{
+    const src = proj==='GERAL' ? srcGeral : proj, label = src===proj ? proj : 'GERAL ('+src+')';
+    const d = buildTable(src), items = []; let tot = 0, nM = 0; const tm = { RATEIO:0, FAD:0, FIA:0 };
     meses.forEach(mes=>{
       const v = bmValues(d, mes);
       const t = v.RATEIO + v.FAD + v.FIA; if (Math.round(t)===0) return;
@@ -4643,7 +4646,7 @@ function bmModel(){
       items.push({ k:'t', a:'Total', b:'', rs:tot, key, open });
       if (open) ['RATEIO','FAD','FIA'].forEach(k=>items.push({ k:'tr', a:k, b:'', rs:tm[k] }));
     }
-    return { proj, items, empty:!nM };
+    return { proj, src, label, items, empty:!nM };
   });
 }
 function bmFiltersHTML(){
@@ -4682,7 +4685,7 @@ document.addEventListener('change', e=>{
 });
 document.addEventListener('toggle', e=>{ if (e.target.classList && e.target.classList.contains('bm-per')) BM_PER_OPEN = e.target.open; }, true);
 const bmFmtM = v => (v/1e6).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
-const bmFmt2 = v => v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const bmFmtRS = v => v.toLocaleString('pt-BR',{maximumFractionDigits:0});   // R$ Pendente sem centavos
 const bmZero = it => (it.k==='r' || it.k==='tr') && Math.round(it.rs)===0;
 const bmUnitTitle = () => BM_HIDE.d ? 'Valores em R$' : 'Valores em MR$';   // MR$ so quando a coluna em milhoes esta visivel
 const BM_NOTE = 'Valores pendentes por mês de competência e BM (Jun/26 = BM-22), em R$ e em milhões de R$ (MR$): tudo o que ainda não virou FR — do cadastro até “Medido – Para emitir FR”.';
@@ -4697,18 +4700,18 @@ function bmCols(){
 const bmFmtK = v => (v/1e6).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});   // em milhoes de R$
 function bmCellTxt(it, id){
   const z = bmZero(it);
-  return id==='a' ? it.a : id==='b' ? it.b : id==='d' ? (z ? '—' : bmFmtK(it.rs)) : (z ? '—' : bmFmt2(it.rs));
+  return id==='a' ? it.a : id==='b' ? it.b : id==='d' ? (z ? '—' : bmFmtK(it.rs)) : (z ? '—' : bmFmtRS(it.rs));
 }
 function renderBmResumo(){
   const cols = bmCols();
   const box = b => {
     // colgroup + thead: as larguras das colunas se ajustam arrastando a beirada do cabeçalho (enableColResize), valem para MOA e PCI juntos
     let h = '<div class="bm-box"><table class="bm-tbl resizable-tbl" id="bm-tbl-'+esc(b.proj)+'"><colgroup>'+cols.map(c=>'<col data-role="'+c.id+'">').join('')+'</colgroup><thead>'+
-      '<tr class="bm-ttl"><th colspan="'+Math.max(1,cols.length-1)+'">'+bmUnitTitle()+'</th><th class="bm-unit">'+esc(b.proj)+'</th></tr>'+
+      '<tr class="bm-ttl"><th colspan="'+Math.max(1,cols.length-1)+'">'+bmUnitTitle()+'</th><th class="bm-unit">'+esc(b.label)+'</th></tr>'+
       '<tr>'+cols.map(c=>'<th'+(c.al==='right'?' class="num"':'')+'>'+esc(c.h)+'</th>').join('')+'</tr></thead><tbody>';
     b.items.forEach(it=>{
       const cls = it.k==='m' ? 'bm-m' : it.k==='t' ? 'bm-t' : 'bm-r';
-      const dbl = (it.k==='r' || it.k==='tr') ? ' data-bm-dbl="'+it.a+'|'+(it.mes||'')+'|'+b.proj+'" title="Duplo clique: extrato por Fiscal (FA, descrição, quantidades e R$)"' : '';
+      const dbl = (it.k==='r' || it.k==='tr') ? ' data-bm-dbl="'+it.a+'|'+(it.mes||'')+'|'+b.src+'" title="Duplo clique: extrato por Fiscal (FA, descrição, quantidades e R$)"' : '';
       const tg = it.key ? ' data-bm-tg="'+it.key+'" data-bm-open="'+(it.open?1:0)+'" title="Clique para '+(it.open?'fechar':'abrir')+' RATEIO / FAD / FIA"' : '';
       h += '<tr class="'+cls+'"'+dbl+tg+'>'+cols.map(c=>'<td'+(c.al==='right'?' class="num"':'')+'>'+(it.key && c.id==='a' ? '<span class="bm-tw">'+(it.open?'▼':'▶')+'</span>' : '')+esc(bmCellTxt(it, c.id))+'</td>').join('')+'</tr>';
     });
@@ -4746,8 +4749,8 @@ function bmRenderCanvas(model){
     const x0 = M + bi*(BW+GAP); let yy = y, x;
     // linha-titulo: o titulo ocupa (mesclado) todas as colunas menos a ultima, onde fica a unidade (MOA / PCI / GERAL)
     const wU = cw[cw.length-1];
-    if (cw.length>1){ cell(x0, yy, BW-wU, '#ffffff', bmUnitTitle(), NAVY, '700', 'center'); cell(x0+BW-wU, yy, wU, '#FFF2CC', b.proj, NAVY, '700', 'center'); }
-    else cell(x0, yy, BW, '#FFF2CC', b.proj, NAVY, '700', 'center');
+    if (cw.length>1){ cell(x0, yy, BW-wU, '#ffffff', bmUnitTitle(), NAVY, '700', 'center'); cell(x0+BW-wU, yy, wU, '#FFF2CC', b.label, NAVY, '700', 'center'); }
+    else cell(x0, yy, BW, '#FFF2CC', b.label, NAVY, '700', 'center');
     yy += RH;
     x = x0; cols.forEach((c,i)=>{ cell(x, yy, cw[i], GREEN, c.h, '#042341', '700', c.al); x += cw[i]; }); yy += RH;
     if (b.empty){ cell(x0, yy, BW, '#ffffff', 'Sem pendências nos meses selecionados.', '#5b6b7c', '400', 'center'); yy += RH; }
@@ -4782,9 +4785,9 @@ function bmMailBuild(){
     '<tr><td colspan="'+n+'" style="'+ft+'font-size:10pt;color:#5b6b7c;padding:0 0 8px;">'+esc(BM_NOTE)+' · '+esc(bmPeriodTxt())+' · gerado em '+new Date().toLocaleDateString('pt-BR')+'</td></tr>';
   let tsv = BM_TITLE+'\n';
   model.forEach(b=>{
-    h += '<tr>'+(n>1 ? td(bmUnitTitle(),'center','#ffffff','#12305a',true).replace('<td ','<td colspan="'+(n-1)+'" align="center" ') : '')+td(esc(b.proj),'center','#FFF2CC','#12305a',true)+'</tr>'+
+    h += '<tr>'+(n>1 ? td(bmUnitTitle(),'center','#ffffff','#12305a',true).replace('<td ','<td colspan="'+(n-1)+'" align="center" ') : '')+td(esc(b.label),'center','#FFF2CC','#12305a',true)+'</tr>'+
       '<tr>'+cols.map(c=>td(esc(c.h), c.al, '#92D050', '#042341', true).replace('<td ','<td align="center" ')).join('')+'</tr>';
-    tsv += '\n'+cols.map((c,i)=> i===n-1 ? b.proj : (i===0?bmUnitTitle():'')).join('\t')+'\n'+cols.map(c=>c.h).join('\t')+'\n';
+    tsv += '\n'+cols.map((c,i)=> i===n-1 ? b.label : (i===0?bmUnitTitle():'')).join('\t')+'\n'+cols.map(c=>c.h).join('\t')+'\n';
     b.items.forEach(it=>{
       const isM = it.k==='m', isT = it.k==='t', bg = isM ? '#d9d9d9' : isT ? '#12305a' : '#ffffff', col = isT ? '#ffffff' : '#1b2a3a', bold = isM || isT;
       h += '<tr>'+cols.map(c=>td(esc(bmCellTxt(it, c.id)), c.al, bg, col, bold).replace('<td ','<td align="center" ')).join('')+'</tr>';
@@ -4809,7 +4812,7 @@ function bmExportXlsx(){
   const model = bmModel(), cols = bmCols(), n = cols.length, S = { hd:25, hdR:26, m:27, mN:28, det:29, tot:30, txt:17, ind:13, tTxt:18 };
   const t = (v,s) => ({ v:v, t:'s', s:s }), num = (v,s) => ({ v:v, t:'d', s:s });
   const blocks = model.map(b=>{
-    const rows = [ cols.map((c,i)=> t(i===0 ? bmUnitTitle() : (i===n-1 ? b.proj : ''), S.hd)), cols.map(c=>t(c.h, (c.id==='d' || c.id==='r') ? S.hdR : S.hd)) ];
+    const rows = [ cols.map((c,i)=> t(i===0 ? bmUnitTitle() : (i===n-1 ? b.label : ''), S.hd)), cols.map(c=>t(c.h, (c.id==='d' || c.id==='r') ? S.hdR : S.hd)) ];
     b.items.forEach(it=>{
       const z = bmZero(it);
       rows.push(cols.map(c=>{
@@ -4817,6 +4820,7 @@ function bmExportXlsx(){
         if (c.id==='b') return t(it.b, it.k==='m' ? S.m : it.k==='t' ? S.tTxt : S.txt);
         if (z) return t('—', S.txt);
         const v = c.id==='d' ? it.rs/1e6 : it.rs;
+        if (c.id==='r') return num(v, it.k==='m' ? 31 : it.k==='t' ? 33 : 32);   // sem casas decimais
         return num(v, it.k==='m' ? S.mN : it.k==='t' ? S.tot : S.det);
       }));
     });
@@ -5756,7 +5760,7 @@ function xlsxBuild(sheets){
     '<fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FF12305A"/><name val="Calibri"/></font></fonts>'+
     '<fills count="9"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE6EDF4"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF3CD"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF002B5C"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDFE8F2"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFEE00"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF92D050"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9D9D9"/><bgColor indexed="64"/></patternFill></fill></fills>'+
     '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FF9FB2C6"/></left><right style="thin"><color rgb="FF9FB2C6"/></right><top style="thin"><color rgb="FF9FB2C6"/></top><bottom style="thin"><color rgb="FF9FB2C6"/></bottom><diagonal/></border></borders>'+
-    '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="31">'+
+    '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="34">'+
     '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'+                                                                            // 0
     '<xf numFmtId="10" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'+                                                     // 1
     '<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'+                                                    // 2
@@ -5788,6 +5792,9 @@ function xlsxBuild(sheets){
     '<xf numFmtId="164" fontId="1" fillId="8" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>'+       // 28 mes (cinza) numero 2 casas
     '<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>'+                                    // 29 detalhe numero 2 casas
     '<xf numFmtId="164" fontId="2" fillId="4" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>'+       // 30 total numero 2 casas
+    '<xf numFmtId="165" fontId="1" fillId="8" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>'+       // 31 mes (cinza) inteiro
+    '<xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>'+                                    // 32 detalhe inteiro
+    '<xf numFmtId="165" fontId="2" fillId="4" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>'+       // 33 total inteiro
     '</cellXfs></styleSheet>'});
   sheets.forEach((s,i)=>{
     const widths = [];
