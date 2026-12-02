@@ -707,7 +707,7 @@ body.rank-side.printing .mobile-pend-layout .table-wrap, body.rank-side.printing
 td .os-name{color:inherit;}
 .mpr-more{font-size:11px;color:var(--text-muted);margin-top:4px;font-style:italic;}
 body.printing .mobile-pend-layout, body.printing .ranked-layout{display:flex !important;}
-body.printing .mobile-pend-ranking{flex:0 0 190px !important;padding:8px 10px !important;}
+body.printing .mobile-pend-ranking{flex:0 0 190px !important;padding:8px 10px !important;box-shadow:none !important;}
 body.printing .mobile-pend-ranking h4{margin:-8px -10px 8px !important;}
 /* Colunas ajustaveis a mao (arrasta a beirada direita do cabecalho) nas tabelas "RDC não
    aprovada" e "Pendente Aprovação Fiscalização" — pedido do usuario em 28/09/2026. */
@@ -795,6 +795,8 @@ tr.medido-row td, tr.medido-row td *{font-weight:800 !important;}
 .bm-per summary::-webkit-details-marker{display:none;}
 .bm-per,.frsv-per,.res-per{position:relative;}
 .res-filtro{margin:0 0 8px;}
+.res-copy{margin:12px 0 -4px;display:flex;justify-content:flex-end;}
+.res-copy button{font-weight:800;}
 .res-per{display:inline-block;}
 .res-per summary{display:inline-block;cursor:pointer;list-style:none;font-weight:800;}
 .res-per summary::-webkit-details-marker{display:none;}
@@ -1013,7 +1015,7 @@ try { if (localStorage.getItem('darkTheme') === '1') document.documentElement.cl
     </div>
     <button type="button" class="if-toggle" id="btn-toggle-print-charts">📊 Gráficos na impressão: <span id="print-charts-label">não</span></button>
     <button type="button" class="if-toggle" id="btn-export-pdf">🖨 Exportar PDF (todas as abas)</button>
-    <button type="button" class="if-toggle" id="btn-copy-image" title="Copia o resumo da aba atual como imagem nítida (pra colar em e-mail/WhatsApp)">📷 Copiar imagem (aba atual)</button>
+    <button type="button" class="if-toggle" id="btn-copy-image" title="Copia o resumo da aba atual como imagem nítida (pra colar em e-mail/WhatsApp). Em Geral / MOA / PCI copia só o resumo geral; os resumos de baixo têm botão próprio">📷 Copiar imagem (aba atual)</button>
     <button type="button" class="if-toggle" id="btn-export-excel" title="Exporta as tabelas da aba atual para Excel (.xlsx)">📊 Exportar Excel (aba atual)</button>
     <button type="button" class="if-toggle" id="btn-close-filters">✓ Aplicar e fechar filtros</button>
   </div>
@@ -1719,6 +1721,12 @@ function resMoldura(kind, titulo, todas){
   const ini = '<div class="fiscal-block'+(kind==='rdc'?' rdc-block':'')+'" data-res-block="'+kind+'"><h3>'+titulo+(EXPORT_CONTEXT && marc.length<meses.length ? ' — meses: '+esc(marc.join(', ')) : '')+'</h3>'+resFiltroHTML(kind, meses, marc);
   return { ini, marc, rows:todas.filter(r=>marc.indexOf(r.mesano)!==-1 && resTem(r)) };
 }
+// e-mail: o botao do topo copia so o resumo geral; este copia so os dois resumos de baixo
+function resCopyBtnHTML(proj){
+  if (!resMesesComDado(rdcRowsSelected(proj)).length && !resMesesComDado(sgeRows(proj)).length) return '';
+  return '<div class="res-copy"><button type="button" class="evol-quick" data-res-copy="1" title="Copia como imagem só os resumos RDC não aprovada e Pendente de Aprovação (para colar no e-mail)">📷 Copiar imagem (RDC + Pendente de Aprovação)</button></div>';
+}
+document.addEventListener('click', e=>{ const b = e.target.closest('[data-res-copy]'); if (b && !b.disabled) copyCurrentTabAsImage({ resumos:true, btn:b }); });
 function resEnableResize(proj){
   [['rdc','rdc-tbl','rdc-tbl',['projeto','lider','fiscal'], rdcVisibleMonths(proj)],
    ['sge','fiscal-detail-tbl-'+proj,'fiscal-detail-tbl-'+proj, proj==='GERAL' ? ['projeto','resp'] : ['resp'], sgeVisibleMonths(proj)]].forEach(c=>{
@@ -4906,7 +4914,7 @@ function render(){
   const data = buildTable(active);
   const existingDetails = document.getElementById('chart-details');
   if (existingDetails) chartDetailsOpen = existingDetails.open;
-  document.getElementById('content').innerHTML = chartsPanelHTML() + renderTableHTML(data) + renderFreeNoteHTML(active) + renderRdcHTML(active) + renderFiscalDetailHTML(active) + renderFrsEmitidasHTML(active) + statusChartHTML();
+  document.getElementById('content').innerHTML = chartsPanelHTML() + renderTableHTML(data) + renderFreeNoteHTML(active) + resCopyBtnHTML(active) + renderRdcHTML(active) + renderFiscalDetailHTML(active) + renderFrsEmitidasHTML(active) + statusChartHTML();
   document.getElementById('kpi-strip').innerHTML = renderKpiStrip(active, data);
   updateMonthFilterSummary();
   updateItemFilterSummary();
@@ -6142,6 +6150,11 @@ function pdfBuild(images){
   str('trailer\n<</Size '+total+'/Root 1 0 R>>\nstartxref\n'+xrefPos+'\n%%EOF');
   return new Blob(chunks, {type:'application/pdf'});
 }
+// nome do anexo do e-mail: Status_SGE_DD_MM_AA_rev00, com a data "Atualizado em" do dashboard
+function nomePdfStatus(){
+  const p = getUpdateDateStr().split('/');
+  return 'Status_SGE_'+p[0]+'_'+p[1]+'_'+p[2].slice(-2)+'_rev00.pdf';
+}
 async function exportPDFHiRes(){
   const btn = document.getElementById('btn-export-pdf');
   if (btn.disabled) return;
@@ -6181,7 +6194,7 @@ async function exportPDFHiRes(){
     btn.textContent = '⏳ Montando PDF...';
     const blob = pdfBuild(images);
     const url = URL.createObjectURL(blob), a = document.createElement('a');
-    a.href = url; a.download = 'Relatorio_Horas_Valores.pdf'; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    a.href = url; a.download = nomePdfStatus(); document.body.appendChild(a); a.click(); document.body.removeChild(a);
     setTimeout(function(){ URL.revokeObjectURL(url); }, 8000);
     btn.textContent = '✅ PDF gerado';
   } catch(err){
@@ -6201,8 +6214,9 @@ document.getElementById('btn-export-pdf').addEventListener('click', exportPDFHiR
 // tela, que sai borrado por causa do zoom/DPI da captura. Usa o mesmo HTML de impressao
 // (renderTableHTML em modo impressao + fitPrintPagesToOnePage) e rasteriza com html2canvas
 // numa escala 3x, o que da nitidez de sobra mesmo colando num e-mail.
-async function copyCurrentTabAsImage(){
-  const btn = document.getElementById('btn-copy-image');
+async function copyCurrentTabAsImage(opt){
+  const resumos = !!(opt && opt.resumos);   // true = so os dois resumos abaixo da tabela
+  const btn = (opt && opt.btn) || document.getElementById('btn-copy-image');
   const proj = document.querySelector('.tab-btn.active').dataset.proj;
   const origLabel = btn.textContent;
   btn.disabled = true;
@@ -6214,9 +6228,11 @@ async function copyCurrentTabAsImage(){
       (proj==='MOBILE_PENDENTE' ? renderMobilePendenteHTML() + renderFreeNoteHTML(proj) :
         proj==='EVOL' ? renderEvolHTML(true) + renderFreeNoteHTML(proj) :
         proj==='PEND' ? renderPendHTML(true) + renderFreeNoteHTML(proj) :
-        renderTableHTML(buildTable(proj), true) + renderFreeNoteHTML(proj) + resumosPendHTML(proj)) +
+        resumos ? resumosPendHTML(proj) :
+        renderTableHTML(buildTable(proj), true)) +   // so o resumo geral (a tabela)
       '</div></div>';
     EXPORT_CONTEXT = false;
+    if (resumos && !container.querySelector('.fiscal-block')) throw new Error('nenhum mes marcado nos resumos');
     document.body.classList.add('printing');
     // Nao usa fitPrintPagesToOnePage() aqui: essa funcao usa "zoom" (necessario pra impressao
     // real respeitar o encaixe numa pagina), mas o html2canvas nao interpreta "zoom" direito —
@@ -6255,7 +6271,7 @@ async function copyCurrentTabAsImage(){
     } catch(clipErr){
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = url; a.download = 'Resumo_' + proj + '.png';
+      a.href = url; a.download = 'Resumo_' + proj + (resumos ? '_RDC_Pendentes' : '') + '.png';
       document.body.appendChild(a); a.click(); document.body.removeChild(a);
       setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
       btn.textContent = '💾 Sem permissão p/ copiar — baixei o PNG';
@@ -6269,7 +6285,7 @@ async function copyCurrentTabAsImage(){
     setTimeout(function(){ btn.textContent = origLabel; btn.disabled = false; }, 4000);
   }
 }
-document.getElementById('btn-copy-image').addEventListener('click', copyCurrentTabAsImage);
+document.getElementById('btn-copy-image').addEventListener('click', ()=>copyCurrentTabAsImage());
 document.getElementById('btn-toggle-frs').addEventListener('click', ()=>{
   HIDE_FRS_EMITIDAS = !HIDE_FRS_EMITIDAS;
   document.getElementById('frs-toggle-label').textContent = HIDE_FRS_EMITIDAS ? 'ocultas' : 'mostrando';
@@ -6351,7 +6367,7 @@ window.addEventListener('resize', ()=>{
 {
   const el = document.getElementById('update-date');
   const today = new Date();
-  el.value = today.toISOString().slice(0,10);
+  el.value = today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
   el.addEventListener('change', render);
 }
 
