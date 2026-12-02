@@ -784,6 +784,8 @@ tr.medido-row td, tr.medido-row td *{font-weight:800 !important;}
 .bm-box tr.bm-r td{padding:4px 10px 4px 22px;border-bottom:1px solid var(--border);}
 .bm-box tr.bm-r td.num{padding-left:10px;}
 .bm-box tr.bm-t td{background:var(--navy);color:#fff;font-weight:800;padding:6px 10px;}
+#bm-resumo table.bm-tbl th,#bm-resumo table.bm-tbl td{text-align:center;}
+#bm-resumo table.bm-tbl tr.bm-r td{padding-left:10px;}
 .bm-note{font-size:11.5px;color:var(--text-muted);margin:6px 2px 0;}
 .bm-filters{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 22px;margin:0 0 10px;padding:8px 12px;background:var(--surface);border:1px solid var(--border);border-radius:10px;}
 .bm-fg{display:flex;flex-wrap:wrap;align-items:center;gap:6px;}
@@ -4642,14 +4644,15 @@ document.addEventListener('change', e=>{
 document.addEventListener('toggle', e=>{ if (e.target.classList && e.target.classList.contains('bm-per')) BM_PER_OPEN = e.target.open; }, true);
 const bmFmtM = v => (v/1e6).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const bmFmt2 = v => v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
-const bmZero = it => it.k==='r' && Math.round(it.rs)===0;
+const bmZero = it => (it.k==='r' || it.k==='tr') && Math.round(it.rs)===0;
+const bmUnitTitle = () => BM_HIDE.d ? 'Valores em R$' : 'Valores em MR$';   // MR$ so quando a coluna em milhoes esta visivel
 const BM_NOTE = 'Valores pendentes por mês de competência e BM (Jun/26 = BM-22), em R$ e em milhões de R$ (MR$): tudo o que ainda não virou FR — do cadastro até “Medido – Para emitir FR”.';
 function bmPeriodTxt(){ const m = bmMonths(); if (!m.length) return 'nenhum período marcado'; if (BM_VIEW.off.length && m.length<=8) return m.join(', '); return m.length>1 ? m[0]+' a '+m[m.length-1] : m[0]; }
 // colunas de valores podem ser ocultadas (escolha guardada no navegador); vale para tela, imagem, tabela copiada e Excel
 const BM_H_D = 'Δ (BM − FR) Saldo Pendente (R$ milhões)', BM_H_R = 'R$ Pendente';
 const BM_HIDE = (function(){ try { return JSON.parse(localStorage.getItem('bmHide')) || { d:false, r:false }; } catch(e){ return { d:false, r:false }; } })();
 function bmCols(){
-  return [ { id:'a', h:'Período', al:'left' }, { id:'b', h:'N° BM', al:'left' }, { id:'d', h:BM_H_D, al:'right' }, { id:'r', h:BM_H_R, al:'right' } ]
+  return [ { id:'a', h:'Período', al:'center' }, { id:'b', h:'N° BM', al:'center' }, { id:'d', h:BM_H_D, al:'center' }, { id:'r', h:BM_H_R, al:'center' } ]
     .filter(c=> !(c.id==='d' && BM_HIDE.d) && !(c.id==='r' && BM_HIDE.r));
 }
 const bmFmtK = v => (v/1e6).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});   // em milhoes de R$
@@ -4662,7 +4665,7 @@ function renderBmResumo(){
   const box = b => {
     // colgroup + thead: as larguras das colunas se ajustam arrastando a beirada do cabeçalho (enableColResize), valem para MOA e PCI juntos
     let h = '<div class="bm-box"><table class="bm-tbl resizable-tbl" id="bm-tbl-'+esc(b.proj)+'"><colgroup>'+cols.map(c=>'<col data-role="'+c.id+'">').join('')+'</colgroup><thead>'+
-      '<tr class="bm-ttl"><th colspan="'+Math.max(1,cols.length-1)+'">Valores em MR$</th><th class="bm-unit">'+esc(b.proj)+'</th></tr>'+
+      '<tr class="bm-ttl"><th colspan="'+Math.max(1,cols.length-1)+'">'+bmUnitTitle()+'</th><th class="bm-unit">'+esc(b.proj)+'</th></tr>'+
       '<tr>'+cols.map(c=>'<th'+(c.al==='right'?' class="num"':'')+'>'+esc(c.h)+'</th>').join('')+'</tr></thead><tbody>';
     b.items.forEach(it=>{
       const cls = it.k==='m' ? 'bm-m' : it.k==='t' ? 'bm-t' : 'bm-r';
@@ -4695,23 +4698,26 @@ function bmRenderCanvas(model){
   let y = M;
   cx.fillStyle = NAVY; cx.font = font(22,'700'); cx.fillText(BM_TITLE, M, y+17); y += 34;
   cx.fillStyle = '#5b6b7c'; cx.font = font(13); cx.fillText('Pendências por mês de competência e BM · '+bmPeriodTxt()+' · gerado em '+new Date().toLocaleDateString('pt-BR'), M, y+11); y += 22;
-  cx.fillStyle = '#5b6b7c'; cx.font = font(12); cx.fillText('Valores em MR$ (milhares de R$) — tudo o que ainda não virou FR', M, y+11); y += 22 + 10;
+  cx.fillStyle = '#5b6b7c'; cx.font = font(12); cx.fillText(bmUnitTitle()+(BM_HIDE.d ? '' : ' (milhões de R$)')+' — tudo o que ainda não virou FR', M, y+11); y += 22 + 10;
   const cell = (x, yy, w, bg, txt, color, weight, align) => {
     cx.fillStyle = bg; cx.fillRect(x, yy, w, RH); cx.strokeStyle = LINE; cx.lineWidth = 1; cx.strokeRect(x+.5, yy+.5, w-1, RH-1);
-    cx.fillStyle = color; cx.font = font(13, weight); cx.textAlign = align; cx.fillText(txt, align==='right' ? x+w-PADX : x+PADX, yy+RH/2+1); cx.textAlign = 'left';
+    cx.fillStyle = color; cx.font = font(13, weight); cx.textAlign = align; cx.fillText(txt, align==='right' ? x+w-PADX : align==='center' ? x+w/2 : x+PADX, yy+RH/2+1, w-8); cx.textAlign = 'left';
   };
   model.forEach((b, bi)=>{
     const x0 = M + bi*(BW+GAP); let yy = y, x;
-    // linha-titulo: "Valores em MR$" ocupa as colunas, a unidade (MOA / PCI) fica na ultima
-    x = x0; cols.forEach((c,i)=>{ const last = i===cols.length-1; cell(x, yy, cw[i], last ? '#FFF2CC' : '#ffffff', last ? b.proj : (i===0 ? 'Valores em MR$' : ''), NAVY, '700', last ? 'center' : 'left'); x += cw[i]; }); yy += RH;
+    // linha-titulo: o titulo ocupa (mesclado) todas as colunas menos a ultima, onde fica a unidade (MOA / PCI / GERAL)
+    const wU = cw[cw.length-1];
+    if (cw.length>1){ cell(x0, yy, BW-wU, '#ffffff', bmUnitTitle(), NAVY, '700', 'center'); cell(x0+BW-wU, yy, wU, '#FFF2CC', b.proj, NAVY, '700', 'center'); }
+    else cell(x0, yy, BW, '#FFF2CC', b.proj, NAVY, '700', 'center');
+    yy += RH;
     x = x0; cols.forEach((c,i)=>{ cell(x, yy, cw[i], GREEN, c.h, '#042341', '700', c.al); x += cw[i]; }); yy += RH;
-    if (b.empty){ cell(x0, yy, BW, '#ffffff', 'Sem pendências nos meses selecionados.', '#5b6b7c', '400', 'left'); yy += RH; }
+    if (b.empty){ cell(x0, yy, BW, '#ffffff', 'Sem pendências nos meses selecionados.', '#5b6b7c', '400', 'center'); yy += RH; }
     b.items.forEach(it=>{
       const isM = it.k==='m', isT = it.k==='t', bg = isM ? GREY : isT ? NAVY : '#ffffff', col = isT ? '#ffffff' : '#1b2a3a', wt = (isM||isT) ? '700' : '400';
-      x = x0; cols.forEach((c,i)=>{ cell(x, yy, cw[i], bg, (c.id==='a' && (it.k==='r'||it.k==='tr') ? '   ' : '')+bmCellTxt(it, c.id), col, wt, c.al); x += cw[i]; }); yy += RH;
+      x = x0; cols.forEach((c,i)=>{ cell(x, yy, cw[i], bg, bmCellTxt(it, c.id), col, wt, c.al); x += cw[i]; }); yy += RH;
     });
   });
-  cx.fillStyle = '#5b6b7c'; cx.font = font(11); cx.textAlign = 'left'; cx.fillText('BM = Jun/26 → BM-22.  Saldo Pendente = valor pendente do BM, em milhões de R$.', M, height - M + 4);
+  cx.fillStyle = '#5b6b7c'; cx.font = font(11); cx.textAlign = 'left'; cx.fillText('BM = Jun/26 → BM-22.'+(BM_HIDE.d ? '' : '  Saldo Pendente = valor pendente do BM, em milhões de R$.'), M, height - M + 4);
   return cv;
 }
 async function bmCopyImage(btn){
@@ -4737,12 +4743,12 @@ function bmMailBuild(){
     '<tr><td colspan="'+n+'" style="'+ft+'font-size:10pt;color:#5b6b7c;padding:0 0 8px;">'+esc(BM_NOTE)+' · '+esc(bmPeriodTxt())+' · gerado em '+new Date().toLocaleDateString('pt-BR')+'</td></tr>';
   let tsv = BM_TITLE+'\n';
   model.forEach(b=>{
-    h += '<tr>'+cols.map((c,i)=> i===n-1 ? td(esc(b.proj),'center','#FFF2CC','#12305a',true) : td(i===0?'Valores em MR$':'','left','#ffffff','#12305a',true)).join('')+'</tr>'+
-      '<tr>'+cols.map(c=>td(esc(c.h), c.al, '#92D050', '#042341', true)).join('')+'</tr>';
-    tsv += '\n'+cols.map((c,i)=> i===n-1 ? b.proj : (i===0?'Valores em MR$':'')).join('\t')+'\n'+cols.map(c=>c.h).join('\t')+'\n';
+    h += '<tr>'+(n>1 ? td(bmUnitTitle(),'center','#ffffff','#12305a',true).replace('<td ','<td colspan="'+(n-1)+'" align="center" ') : '')+td(esc(b.proj),'center','#FFF2CC','#12305a',true)+'</tr>'+
+      '<tr>'+cols.map(c=>td(esc(c.h), c.al, '#92D050', '#042341', true).replace('<td ','<td align="center" ')).join('')+'</tr>';
+    tsv += '\n'+cols.map((c,i)=> i===n-1 ? b.proj : (i===0?bmUnitTitle():'')).join('\t')+'\n'+cols.map(c=>c.h).join('\t')+'\n';
     b.items.forEach(it=>{
-      const isM = it.k==='m', isT = it.k==='t', bg = isM ? '#d9d9d9' : isT ? '#12305a' : '#ffffff', col = isT ? '#ffffff' : '#1b2a3a', bold = isM || isT, ind = (it.k==='r'||it.k==='tr') ? '&nbsp;&nbsp;&nbsp;' : '';
-      h += '<tr>'+cols.map(c=>td((c.id==='a'?ind:'')+esc(bmCellTxt(it, c.id)), c.al, bg, col, bold)).join('')+'</tr>';
+      const isM = it.k==='m', isT = it.k==='t', bg = isM ? '#d9d9d9' : isT ? '#12305a' : '#ffffff', col = isT ? '#ffffff' : '#1b2a3a', bold = isM || isT;
+      h += '<tr>'+cols.map(c=>td(esc(bmCellTxt(it, c.id)), c.al, bg, col, bold).replace('<td ','<td align="center" ')).join('')+'</tr>';
       tsv += cols.map(c=>{ const z = bmZero(it); return (z && (c.id==='d'||c.id==='r')) ? '' : bmCellTxt(it, c.id); }).join('\t')+'\n';
     });
     h += '<tr><td colspan="'+n+'" style="padding:6px"></td></tr>';
@@ -4764,7 +4770,7 @@ function bmExportXlsx(){
   const model = bmModel(), cols = bmCols(), n = cols.length, S = { hd:25, hdR:26, m:27, mN:28, det:29, tot:30, txt:17, ind:13, tTxt:18 };
   const t = (v,s) => ({ v:v, t:'s', s:s }), num = (v,s) => ({ v:v, t:'d', s:s });
   const blocks = model.map(b=>{
-    const rows = [ cols.map((c,i)=> t(i===0 ? 'Valores em MR$' : (i===n-1 ? b.proj : ''), S.hd)), cols.map(c=>t(c.h, c.al==='right' ? S.hdR : S.hd)) ];
+    const rows = [ cols.map((c,i)=> t(i===0 ? bmUnitTitle() : (i===n-1 ? b.proj : ''), S.hd)), cols.map(c=>t(c.h, (c.id==='d' || c.id==='r') ? S.hdR : S.hd)) ];
     b.items.forEach(it=>{
       const z = bmZero(it);
       rows.push(cols.map(c=>{
