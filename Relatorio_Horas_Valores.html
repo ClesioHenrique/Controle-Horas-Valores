@@ -859,7 +859,7 @@ body.printing *{-webkit-print-color-adjust:exact !important;print-color-adjust:e
   -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;}
 body.printing html, body.printing, body.printing .app, body.printing .update-date-box{background:#fff !important;}
 body.printing .update-date-box{border-color:#fff !important;box-shadow:none !important;}
-body.printing #bm-resumo, body.printing .confronto-banner, body.printing .toolbar, body.printing .notes, body.printing .header, body.printing .update-date-box, body.printing .kpi-strip{display:none !important;}
+body.printing #bm-resumo, body.printing #status-chart, body.printing .confronto-banner, body.printing .toolbar, body.printing .notes, body.printing .header, body.printing .update-date-box, body.printing .kpi-strip{display:none !important;}
 body.printing .sticky-topbar{position:static !important;box-shadow:none !important;}
 body.printing #content{display:none !important;}
 body.printing #print-content{display:block !important;}
@@ -1108,6 +1108,7 @@ try { if (localStorage.getItem('darkTheme') === '1') document.documentElement.cl
   </div>
 
   <div id="bm-resumo"></div>
+  <div id="status-chart"></div>
 
   <details class="notes">
     <summary><b>Notas metodologicas</b></summary>
@@ -4882,6 +4883,11 @@ document.addEventListener('mouseup', ()=>{ if (BM_DRAG){ BM_DRAG = false; setTim
 function render(){
   const active = document.querySelector('.tab-btn.active').dataset.proj;
   updateBmResumo(active);
+  // grafico de percentual fica depois do BM x Recebimento (so em Geral / MOA / PCI): guarda se estava aberto e limpa
+  const chartHost = document.getElementById('status-chart');
+  const existingDetails = document.getElementById('chart-details');
+  if (existingDetails) chartDetailsOpen = existingDetails.open;
+  chartHost.innerHTML = '';
   // filtros de Itens e de FR'S nao se aplicam as abas RDC / Pendente Aprovação Fiscalização
   // (so o filtro de Meses vale nelas): escondidos la
   const hideItemFrsFilters = active==='MOBILE_PENDENTE';
@@ -4950,9 +4956,8 @@ function render(){
     return;
   }
   const data = buildTable(active);
-  const existingDetails = document.getElementById('chart-details');
-  if (existingDetails) chartDetailsOpen = existingDetails.open;
-  document.getElementById('content').innerHTML = chartsPanelHTML() + renderTableHTML(data) + renderFreeNoteHTML(active) + resCopyBtnHTML(active) + renderRdcHTML(active) + renderFiscalDetailHTML(active) + renderFrsEmitidasHTML(active) + statusChartHTML();
+  document.getElementById('content').innerHTML = chartsPanelHTML() + renderTableHTML(data) + renderFreeNoteHTML(active) + resCopyBtnHTML(active) + renderRdcHTML(active) + renderFiscalDetailHTML(active) + renderFrsEmitidasHTML(active);
+  chartHost.innerHTML = statusChartHTML();
   document.getElementById('kpi-strip').innerHTML = renderKpiStrip(active, data);
   updateMonthFilterSummary();
   updateItemFilterSummary();
