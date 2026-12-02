@@ -806,6 +806,11 @@ body.printing .res-filtro,.ps .res-filtro{display:none !important;}
 body.printing #print-content [data-res-block] .ranked-layout{flex-wrap:nowrap !important;align-items:flex-start;width:max-content;min-width:100%;padding-right:4px;}
 body.printing #print-content [data-res-block] .ranked-layout>:last-child{flex:0 0 350px !important;}
 body.printing #print-content [data-res-block] .ranked-layout>.table-wrap{flex:0 0 auto !important;}
+body.printing #print-content [data-res-block] .mobile-pend-layout{flex-wrap:nowrap !important;align-items:flex-start;width:max-content;min-width:100%;padding-right:4px;}
+body.printing #print-content [data-res-block] .mobile-pend-layout>.table-wrap{flex:0 0 auto !important;}
+body.printing #print-content [data-res-block] .mobile-pend-layout>.mobile-pend-ranking{flex:0 0 370px !important;}
+body.printing #print-content [data-res-block] .mpr-os{font-size:12px !important;white-space:normal !important;}
+body.printing #print-content [data-res-block] ~ .freenote-block *{font-size:14px !important;}
 .bm-per-list{position:absolute;top:calc(100% + 4px);left:0;z-index:80;display:flex;flex-direction:column;width:250px;max-width:86vw;max-height:300px;overflow-y:auto;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.18);padding:0 0 4px;}
 .bm-per-btns{position:sticky;top:0;display:flex;gap:6px;padding:8px;background:var(--surface);border-bottom:1px solid var(--border);}
 .bm-per-list label{display:flex;align-items:center;gap:8px;flex:0 0 auto;font-size:12.5px;padding:5px 12px;cursor:pointer;}
@@ -891,6 +896,18 @@ body.printing #print-content [data-res-block] .mobile-pend-ranking h4{font-size:
 body.printing #print-content [data-res-block] .mpr-legend *{font-size:11px !important;}
 body.printing #print-content [data-res-block] .mpr-rank{flex:0 0 24px !important;}
 body.printing #print-content th.grp-head{white-space:nowrap !important;}
+/* tabela principal (GERAL / MOA / PCI) no PDF e na imagem do e-mail: letra maior e colunas justas ao texto. No PDF a
+   descricao fica em uma linha (a folha e limitada pela altura); na imagem ela pode quebrar, o que deixa a letra maior */
+body.printing #print-content .pg-main table.rep, body.printing #print-content .pg-main table.rep *{font-size:12px !important;line-height:1.25 !important;}
+body.printing #print-content .pg-main .title-band, body.printing #print-content .pg-main .title-band *{font-size:14px !important;}
+body.printing #print-content .pg-main .freenote-block *{font-size:12px !important;}
+body.printing #print-content .pg-main table.rep{table-layout:auto !important;width:1340px !important;}
+body.printing #print-content .pg-main table.rep col{width:auto !important;}
+body.printing #print-content .pg-main table.rep th, body.printing #print-content .pg-main table.rep td{padding:2px 3px !important;}
+body.printing #print-content .pg-main table.rep td.num{white-space:nowrap !important;}
+body.printing #print-content .pg-main table.rep td.desc{width:270px;}
+body.printing #print-content .pg-main.pg-img table.rep{width:1220px !important;}
+body.printing #print-content .pg-main.pg-img table.rep td.desc{width:170px;}
 body.printing table.rep{min-width:0 !important;width:auto !important;}
 body.printing table.rep thead{display:table-header-group;}
 body.printing table.rep th, body.printing table.rep td{padding:2px 4px !important;}
@@ -2439,7 +2456,7 @@ function mobilePendRowsSelected(){ const ms = mobileMonths(); return RAW_RDC_MOB
 function renderMobilePendenteHTML(){
   const months = mobileVisibleMonths();   // so os meses com valor
   const rows = mobilePendRowsSelected();
-  let html = '<div class="fiscal-block rdc-block" style="border-top:none;margin-top:0;padding-top:0;">';
+  let html = '<div class="fiscal-block rdc-block" data-res-block="mobile" style="border-top:none;margin-top:0;padding-top:0;">';
   html += '<h3>Pendente Aprovação Fiscalização &mdash; RDC_Mobile</h3>';
   if (!rows.length){
     return html + '<div class="fiscal-empty">Nenhuma pendência de aprovação no período selecionado.</div></div>';
@@ -6208,7 +6225,7 @@ async function exportPDFHiRes(){
         data = buildTable(k);
         inner = (INCLUDE_CHARTS_IN_PRINT ? chartsPanelHTML('print-'+k+'-') : '') + renderTableHTML(data, true) + renderFreeNoteHTML(k);   // FR'S Emitidas e Resumo de Pendencias ficam fora do PDF
       }
-      container.innerHTML = '<div class="print-page"><div class="print-page-fit">'+inner+'</div></div>';
+      container.innerHTML = '<div class="print-page'+(data ? ' pg-main' : '')+'"><div class="print-page-fit">'+inner+'</div></div>';
       EXPORT_CONTEXT = false;
       if (data && INCLUDE_CHARTS_IN_PRINT) renderChartsPanel(k, data, 'print-'+k+'-');
       document.body.classList.add('printing');
@@ -6255,7 +6272,8 @@ async function copyCurrentTabAsImage(opt){
   const container = document.getElementById('print-content');
   try {
     EXPORT_CONTEXT = true;
-    container.innerHTML = '<div class="print-page"><div class="print-page-fit"> ' +
+    const principal = !resumos && ['MOBILE_PENDENTE','EVOL','PEND'].indexOf(proj)===-1;
+    container.innerHTML = '<div class="print-page'+(principal ? ' pg-main pg-img' : '')+'"><div class="print-page-fit"> ' +
       (proj==='MOBILE_PENDENTE' ? renderMobilePendenteHTML() + renderFreeNoteHTML(proj) :
         proj==='EVOL' ? renderEvolHTML(true) + renderFreeNoteHTML(proj) :
         proj==='PEND' ? renderPendHTML(true) + renderFreeNoteHTML(proj) :
