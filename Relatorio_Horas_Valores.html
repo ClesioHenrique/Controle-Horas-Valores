@@ -162,6 +162,8 @@ table.pend-tbl tr.pn-grand td{background:#e1e5ea;font-weight:800;font-size:13px;
 table.pend-tbl tr.pn-sub1 td, table.pend-tbl tr.pn-sub2 td{background:#f2f4f7;font-weight:700;}
 table.pend-tbl tr.pn-band td{background:var(--green);color:#042341;font-weight:800;padding:5px 10px;}
 table.pend-tbl tr.pn-res td{font-weight:700;background:var(--surface);}
+table.pend-tbl tr.pn-res.pn-res-tot td{background:#e1e5ea;font-weight:800;font-size:13px;border-top:2px solid var(--navy);}
+html.dark-theme body:not(.printing) table.pend-tbl tr.pn-res.pn-res-tot td{background:#33404f;}
 table.pend-tbl tr.pn-sec td{background:var(--green);color:#042341;font-weight:800;font-size:13px;}
 table.pend-tbl tr.pn-grp td{background:var(--navy-100);color:var(--navy);font-weight:800;}
 table.pend-tbl tr.pn-it td{background:var(--surface);}
@@ -3150,7 +3152,7 @@ function pendTableHTML(){
     if (r.hdr) return '<tr class="'+r.cls+(hidden?' pn-hidden':'')+'"><td class="pn-item"></td><td class="pn-desc" colspan="'+(V.n-1)+'">'+tg+'<span class="pn-hdr-t">'+esc(r.desc)+'</span> <span class="pn-note">(clique em '+(PEND_COLLAPSED.has(r.k)?'▸':'▾')+' para '+(PEND_COLLAPSED.has(r.k)?'mostrar':'agrupar')+' os meses)</span></td></tr>';
     return '<tr class="'+r.cls+(hidden?' pn-hidden':'')+(r.sc?' pn-click':'')+'"'+scAttr(r.sc)+'><td class="pn-item">'+r.item+'</td><td class="pn-desc">'+tg+r.desc+'</td>'+V.cols.map(c=>cell(r.v,c)).join('')+tail(r, r.k)+'</tr>';
   };
-  const topRow = (cls, desc, v, obs, pctTxt, sc) => { if (!SH[cls==='pn-res' ? 'res' : 'top']) return ''; return '<tr class="'+cls+(sc?' pn-click':'')+'"'+scAttr(sc)+'><td class="pn-item"></td><td class="pn-desc">'+desc+'</td>'+V.cols.map(c=>cell(v,c)).join('')+tail({pctTxt, obs}, 'top:'+desc)+'</tr>'; };
+  const topRow = (cls, desc, v, obs, pctTxt, sc) => { if (!SH[cls.indexOf('pn-res')===0 ? 'res' : 'top']) return ''; return '<tr class="'+cls+(sc?' pn-click':'')+'"'+scAttr(sc)+'><td class="pn-item"></td><td class="pn-desc">'+desc+'</td>'+V.cols.map(c=>cell(v,c)).join('')+tail({pctTxt, obs}, 'top:'+desc)+'</tr>'; };
   // cabecalho em dois niveis: MOA / PCI / TOTAL com HH e R$ embaixo
   const nm = {moa:'MOA', pci:'PCI', tot:'TOTAL'};
   const groupsHdr = ['moa','pci','tot'].filter(pr=>V.cols.some(c=>c.pr===pr));
@@ -3171,6 +3173,8 @@ function pendTableHTML(){
   if (SH.res) h += '<tr class="pn-band"><td colspan="'+V.n+'">FAD / FIA &amp; RATEIO</td></tr>';
   const names = ['FADS — horas','FIA — equipamentos auxiliares','RATEIO'];
   B.secs.forEach((s,i)=>{ const v = B.secTot(s,T); h += topRow('pn-res', names[s.idx], v, (s.idx===0 ? 'TCT: suplementar / ajustar / concluir elaboração · USM: realizar RDC / aprovar / liberar FR' : s.groups.map(g=>g.obs).filter((x,k,a)=>a.indexOf(x)===k).join(' | ')), pct(v.tot), newSc(names[s.idx], itemsOfSec(s))); });
+  // soma do resuminho (segue o filtro de modalidades)
+  h += topRow('pn-res pn-res-tot', 'Total ('+B.secs.map(s=>['FADS','FIA','RATEIO'][s.idx]).join(' + ')+')', g0, 'Soma das linhas acima', pct(g0.tot), newSc('Total do resumo', allItems));
   if (SH.band) h += '<tr class="pn-band"><td colspan="'+V.n+'">Detalhamento por nível (use ▾ ▸ ou os botões de nível acima) · clique num valor para ver os fiscais</td></tr>';
   h += rows.map(tr).join('');
   h += '</tbody></table></div>';
