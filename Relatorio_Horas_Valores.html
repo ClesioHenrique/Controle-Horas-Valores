@@ -801,8 +801,10 @@ tr.medido-row td, tr.medido-row td *{font-weight:800 !important;}
 .bm-per summary::-webkit-details-marker{display:none;}
 .bm-per,.frsv-per,.res-per{position:relative;}
 .res-filtro{margin:0 0 8px;}
-.res-copy{margin:12px 0 -4px;display:flex;justify-content:flex-end;}
+.res-copy{margin:0 0 8px;display:flex;justify-content:flex-start;}
 .res-copy button{font-weight:800;}
+body.printing .res-copy{display:none !important;}
+body.printing .pg-resumo .fiscal-block{border-top:none !important;margin-top:0 !important;padding-top:0 !important;}
 .pdf-rev{display:inline-flex;align-items:center;gap:6px;cursor:default;}
 .pdf-rev input{width:52px;font:inherit;font-weight:800;text-align:center;color:var(--navy);background:#fff;border:1px solid var(--border);border-radius:6px;padding:1px 4px;}
 .res-per{display:inline-block;}
@@ -1753,15 +1755,19 @@ function resMoldura(kind, titulo, todas){
   if (!meses.length) return null;
   const marc = meses.filter(m=>resLigado(kind,m));
   if (EXPORT_CONTEXT && !marc.length) return null;
-  const ini = '<div class="fiscal-block'+(kind==='rdc'?' rdc-block':'')+'" data-res-block="'+kind+'"><h3>'+titulo+(EXPORT_CONTEXT && marc.length<meses.length ? ' — meses: '+esc(marc.join(', ')) : '')+'</h3>'+resFiltroHTML(kind, meses, marc);
+  const ini = '<div class="fiscal-block'+(kind==='rdc'?' rdc-block':'')+'" data-res-block="'+kind+'"><h3>'+titulo+(EXPORT_CONTEXT && marc.length<meses.length ? ' — meses: '+esc(marc.join(', ')) : '')+'</h3>'+resCopyBtnHTML(kind)+resFiltroHTML(kind, meses, marc);
   return { ini, marc, rows:todas.filter(r=>marc.indexOf(r.mesano)!==-1 && resTem(r)) };
 }
-// e-mail: o botao do topo copia so o resumo geral; este copia so os dois resumos de baixo
-function resCopyBtnHTML(proj){
-  if (!resMesesComDado(rdcRowsSelected(proj)).length && !resMesesComDado(sgeRows(proj)).length) return '';
-  return '<div class="res-copy"><button type="button" class="evol-quick" data-res-copy="1" title="Copia como imagem só os resumos RDC não aprovada e Pendente de Aprovação (para colar no e-mail)">📷 Copiar imagem (RDC + Pendente de Aprovação)</button></div>';
+// e-mail: o botao do topo copia so o resumo geral; cada resumo de baixo (e o SGE Mobile) tem o seu, para saírem separados
+function resCopyBtnHTML(kind){
+  if (EXPORT_CONTEXT) return '';
+  const nome = kind==='rdc' ? 'RDC não aprovada' : kind==='sge' ? 'Pendente de Aprovação' : 'SGE Mobile';
+  return '<div class="res-copy"><button type="button" class="evol-quick" data-res-copy="'+kind+'" title="Copia como imagem só este resumo (para colar no e-mail)">📷 Copiar imagem — '+nome+'</button></div>';
 }
-document.addEventListener('click', e=>{ const b = e.target.closest('[data-res-copy]'); if (b && !b.disabled) copyCurrentTabAsImage({ resumos:true, btn:b }); });
+document.addEventListener('click', e=>{
+  const b = e.target.closest('[data-res-copy]'); if (!b || b.disabled) return;
+  copyCurrentTabAsImage({ resumo: b.dataset.resCopy==='mobile' ? null : b.dataset.resCopy, btn:b });
+});
 function resEnableResize(proj){
   [['rdc','rdc-tbl','rdc-tbl',['projeto','lider','fiscal'], rdcVisibleMonths(proj)],
    ['sge','fiscal-detail-tbl-'+proj,'fiscal-detail-tbl-'+proj, proj==='GERAL' ? ['projeto','resp'] : ['resp'], sgeVisibleMonths(proj)]].forEach(c=>{
@@ -2462,6 +2468,7 @@ function renderMobilePendenteHTML(){
   const rows = mobilePendRowsSelected();
   let html = '<div class="fiscal-block rdc-block" data-res-block="mobile" style="border-top:none;margin-top:0;padding-top:0;">';
   html += '<h3>Pendente Aprovação Fiscalização &mdash; RDC_Mobile</h3>';
+  if (rows.length) html += resCopyBtnHTML('mobile');
   if (!rows.length){
     return html + '<div class="fiscal-empty">Nenhuma pendência de aprovação no período selecionado.</div></div>';
   }
@@ -4956,7 +4963,7 @@ function render(){
     return;
   }
   const data = buildTable(active);
-  document.getElementById('content').innerHTML = chartsPanelHTML() + renderTableHTML(data) + renderFreeNoteHTML(active) + resCopyBtnHTML(active) + renderRdcHTML(active) + renderFiscalDetailHTML(active) + renderFrsEmitidasHTML(active);
+  document.getElementById('content').innerHTML = chartsPanelHTML() + renderTableHTML(data) + renderFreeNoteHTML(active) + renderRdcHTML(active) + renderFiscalDetailHTML(active) + renderFrsEmitidasHTML(active);
   chartHost.innerHTML = statusChartHTML();
   document.getElementById('kpi-strip').innerHTML = renderKpiStrip(active, data);
   updateMonthFilterSummary();
@@ -6277,8 +6284,9 @@ document.getElementById('btn-export-pdf').addEventListener('click', exportPDFHiR
 // tela, que sai borrado por causa do zoom/DPI da captura. Usa o mesmo HTML de impressao
 // (renderTableHTML em modo impressao + fitPrintPagesToOnePage) e rasteriza com html2canvas
 // numa escala 3x, o que da nitidez de sobra mesmo colando num e-mail.
+function temNota(proj){ try { return !!(localStorage.getItem('freenote_'+proj) || '').trim(); } catch(e){ return false; } }
 async function copyCurrentTabAsImage(opt){
-  const resumos = !!(opt && opt.resumos);   // true = so os dois resumos abaixo da tabela
+  const resumo = (opt && opt.resumo) || null;   // 'rdc' ou 'sge' = so aquele resumo abaixo da tabela
   const btn = (opt && opt.btn) || document.getElementById('btn-copy-image');
   const proj = document.querySelector('.tab-btn.active').dataset.proj;
   const origLabel = btn.textContent;
@@ -6287,16 +6295,16 @@ async function copyCurrentTabAsImage(opt){
   const container = document.getElementById('print-content');
   try {
     EXPORT_CONTEXT = true;
-    const principal = !resumos && ['MOBILE_PENDENTE','EVOL','PEND'].indexOf(proj)===-1;
-    container.innerHTML = '<div class="print-page'+(principal ? ' pg-main' : '')+'"><div class="print-page-fit"> ' +
-      (proj==='MOBILE_PENDENTE' ? renderMobilePendenteHTML() + renderFreeNoteHTML(proj) :
+    const principal = !resumo && ['MOBILE_PENDENTE','EVOL','PEND'].indexOf(proj)===-1;
+    container.innerHTML = '<div class="print-page'+(principal ? ' pg-main' : '')+(resumo ? ' pg-resumo' : '')+'"><div class="print-page-fit"> ' +
+      (proj==='MOBILE_PENDENTE' ? renderMobilePendenteHTML() + (temNota(proj) ? renderFreeNoteHTML(proj) : '') :   // caixa de observacoes vazia nao vai na imagem
         proj==='EVOL' ? renderEvolHTML(true) + renderFreeNoteHTML(proj) :
         proj==='PEND' ? renderPendHTML(true) + renderFreeNoteHTML(proj) :
-        resumos ? resumosPendHTML(proj) :
+        resumo ? (resumo==='rdc' ? renderRdcHTML(proj) : renderFiscalDetailHTML(proj)) :
         renderTableHTML(buildTable(proj), true)) +   // so o resumo geral (a tabela)
       '</div></div>';
     EXPORT_CONTEXT = false;
-    if (resumos && !container.querySelector('.fiscal-block')) throw new Error('nenhum mes marcado nos resumos');
+    if (resumo && !container.querySelector('.fiscal-block')) throw new Error('nenhum mes marcado no resumo');
     document.body.classList.add('printing');
     // Nao usa fitPrintPagesToOnePage() aqui: essa funcao usa "zoom" (necessario pra impressao
     // real respeitar o encaixe numa pagina), mas o html2canvas nao interpreta "zoom" direito —
@@ -6335,7 +6343,7 @@ async function copyCurrentTabAsImage(opt){
     } catch(clipErr){
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = url; a.download = 'Resumo_' + proj + (resumos ? '_RDC_Pendentes' : '') + '.png';
+      a.href = url; a.download = 'Resumo_' + proj + (resumo==='rdc' ? '_RDC' : resumo==='sge' ? '_Pendente_Aprovacao' : '') + '.png';
       document.body.appendChild(a); a.click(); document.body.removeChild(a);
       setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
       btn.textContent = '💾 Sem permissão p/ copiar — baixei o PNG';
