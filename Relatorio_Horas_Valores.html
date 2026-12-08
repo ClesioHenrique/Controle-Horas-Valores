@@ -3200,7 +3200,7 @@ function pendPrintDoc(){
       '.ft{margin-top:7px;font-size:8.5px;color:#6b7c93;display:flex;justify-content:space-between}tr{page-break-inside:avoid}';
     return '<!doctype html><html><head><meta charset="utf-8"><title>Resumo de Pendências</title><style>'+css+'</style></head><body>'+
       '<div class="hd"><h1>Resumo de Pendências — Medição (Techint)</h1><small>'+esc(projs)+' · '+esc(months)+'<br>Gerado em '+new Date().toLocaleString('pt-BR')+'</small></div>'+
-      '<div class="ks">'+kpi('m','TOTAL PENDENTE','R$ '+fmtBRL(g.tot), esc(projs)+hh(g))+kpi('c','PENDENTE TCT','R$ '+fmtBRL(tct.tot), fmtPct(pT/100)+' do total'+hh(tct))+kpi('u','PENDENTE USM','R$ '+fmtBRL(usm.tot), fmtPct(pU/100)+' do total'+hh(usm))+'</div>'+
+      '<div style="height:9px"></div>'+
       '<table><thead>'+head+'</thead><tbody>'+body+'</tbody></table>'+
       '<div class="ft"><span>TCT: suplementar / ajustar / concluir elaboração · USM: realizar RDC / aprovar / liberar FR</span><span>Relatório Gerencial — Controle de Horas × Valores (R$)</span></div></body></html>';
   });
@@ -3221,7 +3221,6 @@ function pendPrintLevelDoc(){
       '.ph,.pks{zoom:.75}.pz td.pn-obs-ed:empty::before{content:none !important}.pz td.pn-obs-ed{background:transparent !important;box-shadow:none !important}.pz col:last-child{width:300px !important}.pz td:last-child{white-space:normal !important;font-size:10px}';
     return '<!doctype html><html><head><meta charset="utf-8"><title>Resumo de Pendências</title><style>'+css+'</style><style>'+extra+'</style></head><body>'+
       '<div class="ph"><h1>Resumo de Pendências — Medição (Techint)</h1><small>'+esc(projs)+' · '+esc(months)+'<br>Gerado em '+new Date().toLocaleString('pt-BR')+'</small></div>'+
-      '<div class="pks">'+kpi('m','TOTAL PENDENTE','R$ '+fmtBRL(g.tot), esc(projs)+hh(g))+kpi('c','PENDENTE TCT','R$ '+fmtBRL(tct.tot), (gt?fmtPct(tct.tot/gt):'—')+' do total'+hh(tct))+kpi('u','PENDENTE USM','R$ '+fmtBRL(usm.tot), (gt?fmtPct(usm.tot/gt):'—')+' do total'+hh(usm))+'</div>'+
       '<div class="pz" id="pz">'+pendTableHTML()+'</div></body></html>';
   });
 }
@@ -3251,7 +3250,6 @@ function pendPrintBodyHTML(){
     const kpi = (cls, lbl, v, sub) => '<div class="pk2 '+cls+'"><span>'+lbl+'</span><b>'+v+'</b><small>'+sub+'</small></div>';
     const hh = v => v.hna ? '' : ' · '+fmtInt(v.hTot)+' HH';
     return '<div class="ph"><h1>Resumo de Pendências — Medição (Techint)</h1><small>'+esc(projs)+' · '+esc(months)+'<br>Gerado em '+new Date().toLocaleString('pt-BR')+'</small></div>'+
-      '<div class="pks">'+kpi('m','TOTAL PENDENTE','R$ '+fmtBRL(g.tot), esc(projs)+hh(g))+kpi('c','PENDENTE TCT','R$ '+fmtBRL(tct.tot), (gt?fmtPct(tct.tot/gt):'—')+' do total'+hh(tct))+kpi('u','PENDENTE USM','R$ '+fmtBRL(usm.tot), (gt?fmtPct(usm.tot/gt):'—')+' do total'+hh(usm))+'</div>'+
       '<div class="pz" id="pz">'+pendTableHTML()+'</div>';
   });
 }
