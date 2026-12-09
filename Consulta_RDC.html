@@ -1070,6 +1070,7 @@ try { if (localStorage.getItem('darkTheme') === '1') document.documentElement.cl
     <button type="button" class="if-toggle" id="btn-toggle-print-charts">📊 Gráficos na impressão: <span id="print-charts-label">não</span></button>
     <button type="button" class="if-toggle" id="btn-export-pdf">🖨 Exportar PDF (todas as abas)</button>
     <label class="if-toggle pdf-rev" title="Revisão que vai no nome do PDF (Status_SGE_DD_MM_AA_revNN). Volta para 00 quando a data muda">Rev. do PDF: <input type="number" id="pdf-rev" min="0" max="99" step="1" value="00"></label>
+    <label class="if-toggle" title="Esconde as colunas Total anterior e Δ evolução (tabela principal e Resumo de Pendências)"><input type="checkbox" id="cmp-hide"> Ocultar anterior / Δ</label>
     <label class="if-toggle" title="Inclui as colunas Total anterior e Δ evolução na tabela principal da imagem e do PDF (desligado: saem só na tela)"><input type="checkbox" id="cmp-export"> Δ no PDF/imagem</label>
     <button type="button" class="if-toggle" id="btn-copy-image" title="Copia o resumo da aba atual como imagem nítida (pra colar em e-mail/WhatsApp). Em Geral / MOA / PCI copia só o resumo geral; os resumos de baixo têm botão próprio">📷 Copiar imagem (aba atual)</button>
     <button type="button" class="if-toggle" id="btn-export-excel" title="Exporta as tabelas da aba atual para Excel (.xlsx)">📊 Exportar Excel (aba atual)</button>
@@ -1517,9 +1518,32 @@ function printColWidths(nGroups){
   return { item, desc, obs, hh: unit*1.1, rs: unit*1.7, pct: unit*1.0 };
 }
 
+const MAIN_EXT = {};
+function MAIN_EXT_LABELS(sk){
+  const s1 = [...PEND_FIXED, PEND_OUTRAS_LABEL, PEND_TAIL]; s1.splice(s1.indexOf('RDC não está aprovada'), 0, PEND_SUBIR_LABEL);
+  const S3 = ['Aprovado - SGE', 'Medição em Andamento - SGE'];
+  let m;
+  if (sk==='s1') return s1.filter(l=>String(l).trim().toLowerCase()!=='rdc não está aprovada');
+  if ((m = /^s1_(\d+)$/.exec(sk))) return [s1[+m[1]]];
+  if (sk==='s2') return SGE_SEC2.map(s=>s.label);
+  if ((m = /^s2_(\d+)$/.exec(sk))) return [SGE_SEC2[+m[1]].label];
+  if (sk==='s3') return S3;
+  if (sk==='s3_1') return [S3[0]];
+  if (sk==='s3_2') return [S3[1]];
+  return null;
+}
+document.addEventListener('dblclick', e=>{
+  const td = e.target.closest && e.target.closest('td[data-ext]'); if (!td) return;
+  const proj = td.dataset.extProj, col = td.dataset.extCol, labels = MAIN_EXT[proj+'|'+td.dataset.ext]; if (!labels || !labels.length) return;
+  const kind = (td.cellIndex - 2) % 3 === 0 ? 'hh' : 'rs';
+  const title = labels.length===1 ? labels[0] : (td.parentNode.cells[1] ? td.parentNode.cells[1].textContent.trim() : 'FADS');
+  PEND_SCOPES['__main'] = { title, items: labels.map(l=>({ sec:0, label:l, resp:'' })), mes: col==='__TOTAL__' ? null : col };
+  try { window.getSelection().removeAllRanges(); } catch(_){}
+  openPendExtratoModal('__main', proj==='GERAL' ? 'tot' : proj.toLowerCase(), kind);
+});
 function renderTableHTML(data, printMode){
   const { proj, cols } = data;
-  const cmpOn = !printMode || CMP_EXPORT;   // colunas "Total anterior" e "Δ evolução" (na imagem / PDF so se o usuario ligar)
+  const cmpOn = !CMP_HIDE && (!printMode || CMP_EXPORT);   // colunas "Total anterior" e "Δ evolução" (na imagem / PDF so se o usuario ligar)
   const cmpAnt = mainAntInfo();
   const nCols = 2 + cols.length*3 + 1 + (cmpOn ? 4 : 0);
   // no modo impressao as colunas ficam um pouco mais estreitas para o total da tabela
@@ -1616,7 +1640,13 @@ function renderTableHTML(data, printMode){
           : ' class="num'+hl+'"';
       // sinal de "sem dados correspondentes": ha R$ mas nenhuma hora na base (o ⚠ vem do CSS, nao entra no Excel)
       const semHH = !opts.noHH && !opts.semSinal && Math.round(v.hh)===0 && Math.round(v.rs)!==0;
-      out += '<td class="num'+hl+(semHH?' hh-sem" title="Sem HH correspondente na base: há R$ e nenhuma hora':'')+'">'+hhText+'</td><td'+detailAttrs+'>'+fmtBRL(v.rs)+'</td><td class="num">'+fmtPct(pctOf(v, base[c]))+'</td>';
+      // duplo clique abre o extrato por fiscal / OS / RDC do item (FAD: itens 1.x, 2.x, 3.1, 3.2 e os totais 1, 2 e 3)
+      const extL = (sk && MAIN_EXT_LABELS(sk)) || null;
+      const extOn = extL && !opts.rdcLink && !canStatus && !canPendDetail && !canDetail && (Math.round(v.rs)!==0 || Math.round(v.hh)!==0);
+      if (extOn) MAIN_EXT[proj+'|'+sk] = extL;
+      const extA = extOn ? ' data-ext="'+sk+'" data-ext-proj="'+esc(proj)+'" data-ext-col="'+esc(c)+'"' : '';
+      const detailAttrs2 = extOn ? (detailAttrs.replace(/ title="[^"]*"$/, '') + ' title="Duplo clique para ver o extrato (fiscal, OS, RDC)"') : detailAttrs;
+      out += '<td class="num'+hl+(semHH?' hh-sem" title="Sem HH correspondente na base: há R$ e nenhuma hora':'')+'"'+extA+'>'+hhText+'</td><td'+detailAttrs2+extA+'>'+fmtBRL(v.rs)+'</td><td class="num">'+fmtPct(pctOf(v, base[c]))+'</td>';
     });
     return out + (cmpOn ? cmpCells(values, opts, sk) : '');
   }
@@ -3066,7 +3096,7 @@ function pendVis(B){
   const m =PEND_PROJS.includes('MOA') && !(g && z(g.moa) && z(g.hMoa)), p = PEND_PROJS.includes('PCI') && !(g && z(g.pci) && z(g.hPci)), hh = PEND_SHOW.hh && !(g && z(g.hTot)), rs = PEND_SHOW.rs;
   const cols = []; // [{pr:'moa'|'pci'|'tot', kind:'hh'|'rs'}]
   [['moa',m],['pci',p],['tot',true]].forEach(([pr,on])=>{ if (!on) return; if (hh) cols.push({pr,kind:'hh'}); if (rs) cols.push({pr,kind:'rs'}); });
-  const ex = cols.filter(c=>c.pr==='tot').length * 2;   // "Total anterior" + "Delta", um par por coluna do TOTAL
+  const ex = CMP_HIDE ? 0 : cols.filter(c=>c.pr==='tot').length * 2;   // "Total anterior" + "Delta", um par por coluna do TOTAL
   return { cols, ex, n: 2 + cols.length + ex + 2 };
 }
 // "Itens exibidos": quais blocos/linhas do demonstrativo aparecem (tela e impressão). Fica salvo neste navegador.
@@ -3183,7 +3213,7 @@ function pendTableHTML(){
   PEND_PARENTS = Array.from(parents.keys()).filter(k=>lvlOf[k]).map(k=>({k, lvl:lvlOf[k]}));
   // Observações: o que já vem escrito fica fixo; célula vazia vira campo livre (clique e escreva; fica salvo neste navegador)
   // "Total anterior" (foto da atualizacao anterior) e delta (atual - anterior), so do TOTAL; sem foto, anterior = atual (delta zero)
-  const totK = V.cols.filter(c=>c.pr==='tot').map(c=>c.kind);
+  const totK = CMP_HIDE ? [] : V.cols.filter(c=>c.pr==='tot').map(c=>c.kind);
   const ant = pendAntInfo(), antUseM = PEND_PROJS.includes('MOA'), antUseP = PEND_PROJS.includes('PCI'), aggOK = PEND_MODS.length===3;
   const dlt = (x, money) => { if (Math.round(x)===0) return '<td class="pn-dlt pn-zero">—</td>'; return '<td class="pn-dlt '+(x>0?'pn-up':'pn-dn')+'" title="'+(x>0?'Pendência aumentou':'Pendência diminuiu')+' desde '+esc(ant.d)+'">'+(x>0?'+':'−')+(money?'R$ ':'')+(money?fmtBRL(Math.abs(x)):fmtInt(Math.abs(x)))+'</td>'; };
   const extraCells = (sk, v, agg) => {
@@ -3193,7 +3223,8 @@ function pendTableHTML(){
     return totK.map(k=> k==='hh' ? '<td class="pn-ant pn-num-a'+(v.hna?' pn-na':'')+'">'+(v.hna?'n/a':(Math.round(pv.hh)===0?'—':fmtInt(pv.hh)))+'</td>' : '<td class="pn-ant pn-num-a">'+(Math.round(pv.rs)===0?'—':'R$ '+fmtBRL(pv.rs))+'</td>').join('')+
            totK.map(k=> k==='hh' ? (v.hna ? '<td class="pn-dlt pn-na">n/a</td>' : dlt(v.hTot-pv.hh, false)) : dlt(v.tot-pv.rs, true)).join('');
   };
-  const tail = (r, key) => '<td class="pn-pct">'+r.pctTxt+'</td>'+(r.obs ? '<td class="pn-obs">'+r.obs+'</td>' : '<td class="pn-obs pn-obs-ed" contenteditable="true" spellcheck="false" data-pn-obs="'+esc(key)+'" title="Clique para escrever uma observação">'+esc(PEND_OBS[key]||'')+'</td>');
+  const tail = (r, key) => (r.obs ? '<td class="pn-obs">'+r.obs+'</td>' : '<td class="pn-obs pn-obs-ed" contenteditable="true" spellcheck="false" data-pn-obs="'+esc(key)+'" title="Clique para escrever uma observação">'+esc(PEND_OBS[key]||'')+'</td>');
+  const pctCell = r => '<td class="pn-pct">'+r.pctTxt+'</td>';
   const SH = PEND_SHOW_ITEMS, kindOfRow = r => r.cls==='pn-grp' ? 'grp' : r.cls==='pn-it' ? 'it' : (r.cls==='pn-mes-hdr' || r.cls.indexOf('pn-mes-grp')>=0) ? 'grpmes' : r.cls.indexOf('pn-mes-it')>=0 ? 'itmes' : r.cls==='pn-mes' ? 'secmes' : '';
   const scAttr = id => id ? ' data-pn-scope="'+id+'" title="Clique para ver o extrato por Fiscal / OS / RDC (Pareto dos fiscais)"' : '';
   const tr = r0 => {
@@ -3206,30 +3237,31 @@ function pendTableHTML(){
     const hasKids = parents.has(r.k);
     const tg = hasKids ? '<span class="pn-tg" data-pn-k="'+esc(r.k)+'" title="Recolher / expandir">'+(PEND_COLLAPSED.has(r.k)?'▸':'▾')+'</span> ' : '';
     if (r.hdr) return '<tr class="'+r.cls+(hidden?' pn-hidden':'')+'"><td class="pn-item"></td><td class="pn-desc" colspan="'+(V.n-1)+'">'+tg+'<span class="pn-hdr-t">'+esc(r.desc)+'</span> <span class="pn-note">(clique em '+(PEND_COLLAPSED.has(r.k)?'▸':'▾')+' para '+(PEND_COLLAPSED.has(r.k)?'mostrar':'agrupar')+' os meses)</span></td></tr>';
-    return '<tr class="'+r.cls+(hidden?' pn-hidden':'')+(r.sc?' pn-click':'')+'"'+scAttr(r.sc)+'><td class="pn-item">'+r.item+'</td><td class="pn-desc">'+tg+r.desc+'</td>'+V.cols.map(c=>cell(r.v,c)).join('')+extraCells(r.k, r.v, false)+tail(r, r.k)+'</tr>';
+    return '<tr class="'+r.cls+(hidden?' pn-hidden':'')+(r.sc?' pn-click':'')+'"'+scAttr(r.sc)+'><td class="pn-item">'+r.item+'</td><td class="pn-desc">'+tg+r.desc+'</td>'+V.cols.map(c=>cell(r.v,c)).join('')+pctCell(r)+extraCells(r.k, r.v, false)+tail(r, r.k)+'</tr>';
   };
   const topRow = (cls, desc, v, obs, pctTxt, sc) => {
     const sk = cls==='pn-grand' ? 'top:grand' : cls==='pn-sub1' ? 'top:sub1' : cls==='pn-sub2' ? 'top:sub2' : cls.indexOf('pn-res-tot')>=0 ? 'top:total' : 'top:'+desc;
     if (PEND_SNAP_OUT) PEND_SNAP_OUT[sk] = pendSnapVals(v);
     if (!SH[cls.indexOf('pn-res')===0 ? 'res' : 'top']) return '';
     const agg = cls==='pn-grand' || cls==='pn-sub1' || cls==='pn-sub2' || cls.indexOf('pn-res-tot')>=0;
-    return '<tr class="'+cls+(sc?' pn-click':'')+'"'+scAttr(sc)+'><td class="pn-item"></td><td class="pn-desc">'+desc+'</td>'+V.cols.map(c=>cell(v,c)).join('')+extraCells(sk, v, agg)+tail({pctTxt, obs}, 'top:'+desc)+'</tr>';
+    return '<tr class="'+cls+(sc?' pn-click':'')+'"'+scAttr(sc)+'><td class="pn-item"></td><td class="pn-desc">'+desc+'</td>'+V.cols.map(c=>cell(v,c)).join('')+pctCell({pctTxt})+extraCells(sk, v, agg)+tail({pctTxt, obs}, 'top:'+desc)+'</tr>';
   };
   // cabecalho em dois niveis: MOA / PCI / TOTAL com HH e R$ embaixo
   const nm = {moa:'MOA', pci:'PCI', tot:'TOTAL'};
   const groupsHdr = ['moa','pci','tot'].filter(pr=>V.cols.some(c=>c.pr===pr));
   const subHdr = V.cols.length && V.cols.some(c=>c.kind==='hh') && V.cols.some(c=>c.kind==='rs');
   let h = '<div class="table-wrap"><table class="pend-tbl'+(SH.obs ? '' : ' pend-no-obs')+'" id="pend-tbl"><colgroup><col style="width:46px"><col style="width:360px">'+
-    V.cols.map(c=>'<col style="width:'+(c.kind==='hh'?84:c.pr==='tot'?130:118)+'px">').join('')+totK.concat(totK).map(k=>'<col style="width:'+(k==='hh'?84:130)+'px">').join('')+'<col style="width:70px"><col style="width:540px"></colgroup>';
+    V.cols.map(c=>'<col style="width:'+(c.kind==='hh'?84:c.pr==='tot'?130:118)+'px">').join('')+'<col style="width:70px">'+totK.concat(totK).map(k=>'<col style="width:'+(k==='hh'?84:130)+'px">').join('')+'<col style="width:540px"></colgroup>';
   h += '<thead><tr><th colspan="'+V.n+'" class="pn-title">Resumo de Valores Pendentes — Medição (Techint)</th></tr>';
   if (subHdr){
     const curD = getUpdateDateStr().replace(/^(\d+\/\d+\/)\d\d(\d\d)$/, '$1$2');
     h += '<tr><th rowspan="2">Item</th><th rowspan="2">Descrição</th>'+groupsHdr.map(pr=>'<th colspan="2">'+(pr==='tot' ? 'TOTAL ATUAL · '+esc(curD) : nm[pr])+'</th>').join('')+
+         '<th rowspan="2">(%)</th>'+
          (totK.length ? '<th class="pn-cmph" colspan="'+totK.length+'" title="Valores da atualização anterior">TOTAL ANTERIOR · '+esc(ant.d)+'</th><th class="pn-cmph" colspan="'+totK.length+'" title="Atual − anterior: verde = a pendência diminuiu, vermelho = aumentou">Δ EVOLUÇÃO</th>' : '')+
-         '<th rowspan="2">(%)</th><th rowspan="2" class="pn-obsh">Observações</th></tr>'+
+         '<th rowspan="2" class="pn-obsh">Observações</th></tr>'+
          '<tr>'+groupsHdr.map(()=>'<th>HH</th><th>R$</th>').join('')+totK.concat(totK).map(k=>'<th class="pn-cmph">'+(k==='hh'?'HH':'R$')+'</th>').join('')+'</tr></thead><tbody>';
   } else {
-    h += '<tr><th>Item</th><th>Descrição</th>'+V.cols.map(c=>'<th>'+nm[c.pr]+' '+(c.kind==='hh'?'(HH)':'(R$)')+'</th>').join('')+totK.map(k=>'<th>Anterior '+(k==='hh'?'(HH)':'(R$)')+'</th>').join('')+totK.map(k=>'<th>Δ '+(k==='hh'?'(HH)':'(R$)')+'</th>').join('')+'<th>(%)</th><th class="pn-obsh">Observações</th></tr></thead><tbody>';
+    h += '<tr><th>Item</th><th>Descrição</th>'+V.cols.map(c=>'<th>'+nm[c.pr]+' '+(c.kind==='hh'?'(HH)':'(R$)')+'</th>').join('')+'<th>(%)</th>'+totK.map(k=>'<th>Anterior '+(k==='hh'?'(HH)':'(R$)')+'</th>').join('')+totK.map(k=>'<th>Δ '+(k==='hh'?'(HH)':'(R$)')+'</th>').join('')+'<th class="pn-obsh">Observações</th></tr></thead><tbody>';
   }
   const respItems = r => allItems.filter(i=>i.resp===r);
   h += topRow('pn-grand','Total Geral pendente', g0, 'Meses: '+months.join(', '), '100,0%', newSc('Total Geral pendente', allItems));
@@ -6324,6 +6356,9 @@ function pdfBuild(images){
   return new Blob(chunks, {type:'application/pdf'});
 }
 // nome do anexo do e-mail: Status_SGE_DD_MM_AA_revNN, com a data "Atualizado em" do dashboard e a revisao do campo
+let CMP_HIDE = false;
+try { CMP_HIDE = localStorage.getItem('cmpHide')==='1'; } catch(e){}
+{ const cb = document.getElementById('cmp-hide'); if (cb){ cb.checked = CMP_HIDE; cb.addEventListener('change', ()=>{ CMP_HIDE = cb.checked; try { localStorage.setItem('cmpHide', CMP_HIDE ? '1' : '0'); } catch(e){} render(); }); } }
 let CMP_EXPORT = false;
 try { CMP_EXPORT = localStorage.getItem('cmpExport')==='1'; } catch(e){}
 { const cb = document.getElementById('cmp-export'); if (cb){ cb.checked = CMP_EXPORT; cb.addEventListener('change', ()=>{ CMP_EXPORT = cb.checked; try { localStorage.setItem('cmpExport', CMP_EXPORT ? '1' : '0'); } catch(e){} }); } }
