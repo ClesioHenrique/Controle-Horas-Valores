@@ -615,6 +615,7 @@ table.rep td.cmp-dn{color:#1e8e3e;}
 table.rep td.cmp-zero{color:var(--text-muted);text-align:center;font-weight:400;font-style:normal;}
 table.rep th.cmp-head{background:#fff2cc;color:#042341;}
 table.pend-tbl th{white-space:nowrap;}
+table.pend-tbl th.pn-cmph{background:#fff2cc !important;color:#042341 !important;}
 table.rep tr.total-geral td.cmp-ant, table.rep tr.total-global td.cmp-ant, table.rep tr.total-medido td.cmp-ant, table.rep tr.total-geral td.cmp-zero, table.rep tr.total-global td.cmp-zero, table.rep tr.total-medido td.cmp-zero{color:#fff !important;}
 table.rep tr.total-geral td.cmp-up, table.rep tr.total-global td.cmp-up, table.rep tr.total-medido td.cmp-up{color:#ff9d93 !important;}
 table.rep tr.total-geral td.cmp-dn, table.rep tr.total-global td.cmp-dn, table.rep tr.total-medido td.cmp-dn{color:#86e594 !important;}
@@ -3224,9 +3225,9 @@ function pendTableHTML(){
   if (subHdr){
     const curD = getUpdateDateStr().replace(/^(\d+\/\d+\/)\d\d(\d\d)$/, '$1$2');
     h += '<tr><th rowspan="2">Item</th><th rowspan="2">Descrição</th>'+groupsHdr.map(pr=>'<th colspan="2">'+(pr==='tot' ? 'TOTAL ATUAL · '+esc(curD) : nm[pr])+'</th>').join('')+
-         (totK.length ? '<th colspan="'+totK.length+'" title="Valores da atualização anterior">TOTAL ANTERIOR · '+esc(ant.d)+'</th><th colspan="'+totK.length+'" title="Atual − anterior: verde = a pendência diminuiu, vermelho = aumentou">Δ EVOLUÇÃO</th>' : '')+
+         (totK.length ? '<th class="pn-cmph" colspan="'+totK.length+'" title="Valores da atualização anterior">TOTAL ANTERIOR · '+esc(ant.d)+'</th><th class="pn-cmph" colspan="'+totK.length+'" title="Atual − anterior: verde = a pendência diminuiu, vermelho = aumentou">Δ EVOLUÇÃO</th>' : '')+
          '<th rowspan="2">(%)</th><th rowspan="2" class="pn-obsh">Observações</th></tr>'+
-         '<tr>'+groupsHdr.map(()=>'<th>HH</th><th>R$</th>').join('')+totK.concat(totK).map(k=>'<th>'+(k==='hh'?'HH':'R$')+'</th>').join('')+'</tr></thead><tbody>';
+         '<tr>'+groupsHdr.map(()=>'<th>HH</th><th>R$</th>').join('')+totK.concat(totK).map(k=>'<th class="pn-cmph">'+(k==='hh'?'HH':'R$')+'</th>').join('')+'</tr></thead><tbody>';
   } else {
     h += '<tr><th>Item</th><th>Descrição</th>'+V.cols.map(c=>'<th>'+nm[c.pr]+' '+(c.kind==='hh'?'(HH)':'(R$)')+'</th>').join('')+totK.map(k=>'<th>Anterior '+(k==='hh'?'(HH)':'(R$)')+'</th>').join('')+totK.map(k=>'<th>Δ '+(k==='hh'?'(HH)':'(R$)')+'</th>').join('')+'<th>(%)</th><th class="pn-obsh">Observações</th></tr></thead><tbody>';
   }
