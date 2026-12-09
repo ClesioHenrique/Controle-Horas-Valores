@@ -671,6 +671,9 @@ tr.sec3 td{background:#fdeecb;}
 tr.sec3.bgwhite td{background:#fff;}
 tr.total-geral td{background:var(--navy);color:#fff;font-weight:800;}
 td.obs{text-align:center;font-size:11px;font-weight:700;color:var(--text-muted);}
+#mobile-pend-tbl .mp-os{font-size:10.5px;font-weight:400;color:var(--text-muted);line-height:1.2;white-space:normal;}
+#mobile-pend-tbl td.cmp-up{background:#fdecea;}
+#mobile-pend-tbl td.cmp-dn{background:#e8f5e9;}
 td.obs.obs-fis{text-align:left;white-space:normal;line-height:1.25;}
 td.obs.obs-fis .obs-info{font-weight:400;font-size:10.5px;color:var(--text-muted);margin-top:2px;}
 tr.fia td{background:#fdeecb;}
@@ -1086,7 +1089,8 @@ try { if (localStorage.getItem('darkTheme') === '1') document.documentElement.cl
     <button type="button" class="if-toggle" id="btn-toggle-print-charts">📊 Gráficos na impressão: <span id="print-charts-label">não</span></button>
     <button type="button" class="if-toggle" id="btn-export-pdf">🖨 Exportar PDF (todas as abas)</button>
     <label class="if-toggle pdf-rev" title="Revisão que vai no nome do PDF (Status_SGE_DD_MM_AA_revNN). Volta para 00 quando a data muda">Rev. do PDF: <input type="number" id="pdf-rev" min="0" max="99" step="1" value="00"></label>
-    <label class="if-toggle" title="Esconde as colunas Total anterior e Δ evolução (tabela principal e Resumo de Pendências)"><input type="checkbox" id="cmp-hide"> Ocultar anterior / Δ</label>
+    <label class="if-toggle" title="Esconde as colunas Total anterior e Δ evolução (tabela principal, Resumo de Pendências e SGE Mobile)"><input type="checkbox" id="cmp-hide"> Ocultar anterior / Δ</label>
+    <label class="if-toggle" title="Esconde a OS que aparece junto do fiscal / aprovador (Observações da tabela principal e do Resumo de Pendências, e SGE Mobile)"><input type="checkbox" id="obs-os-hide"> Ocultar OS</label>
     <label class="if-toggle" title="Inclui as colunas Total anterior e Δ evolução na tabela principal da imagem e do PDF (desligado: saem só na tela)"><input type="checkbox" id="cmp-export"> Δ no PDF/imagem</label>
     <button type="button" class="if-toggle" id="btn-copy-image" title="Copia o resumo da aba atual como imagem nítida (pra colar em e-mail/WhatsApp). Em Geral / MOA / PCI copia só o resumo geral; os resumos de baixo têm botão próprio">📷 Copiar imagem (aba atual)</button>
     <button type="button" class="if-toggle" id="btn-export-excel" title="Exporta as tabelas da aba atual para Excel (.xlsx)">📊 Exportar Excel (aba atual)</button>
@@ -2599,12 +2603,13 @@ function renderMobilePendenteHTML(){
   rows.forEach(r=>{
     const k = r.projeto+'|'+r.papel+'|'+r.aprovador;
     let g = groups.get(k);
-    if (!g) { g = { projeto:r.projeto, papel:r.papel, aprovador:r.aprovador, m:{}, hh:0, rs:0 }; groups.set(k,g); }
+    if (!g) { g = { projeto:r.projeto, papel:r.papel, aprovador:r.aprovador, m:{}, hh:0, rs:0, os:new Set() }; groups.set(k,g); }
+    if (r.os) g.os.add(r.os);
     const b = g.m[r.mesano] || (g.m[r.mesano] = {hh:0,rs:0});
     b.hh += r.hh; b.rs += (r.rs||0); g.hh += r.hh; g.rs += (r.rs||0);
   });
   // "Total anterior" (foto da atualizacao anterior, mesmos meses / projetos / papeis da tela) e delta; quem saiu da lista aparece com zero
-  const cmpOn = !CMP_HIDE && (!EXPORT_CONTEXT || CMP_EXPORT), mAnt = mobileAntInfo(), antBy = {}, antTot = [0,0];
+  const cmpOn = !CMP_HIDE, mAnt = mobileAntInfo(), antBy = {}, antTot = [0,0];
   if (cmpOn && mAnt.k){
     const ms = mobileMonths();
     Object.keys(mAnt.k).forEach(key=>{
@@ -2647,7 +2652,8 @@ function renderMobilePendenteHTML(){
     (cmpOn ? '<th class="ft-sub cmp-head">HH</th><th class="ft-sub cmp-head">R$</th><th class="ft-sub cmp-head">HH</th><th class="ft-sub cmp-head">R$</th>' : '')+'</tr>';
   list.forEach(g=>{
     html += '<tr class="rdc-row" data-proj="'+esc(g.projeto)+'" data-papel="'+esc(g.papel)+'" data-aprovador="'+esc(g.aprovador)+'" title="Clique: lista as RDCs (Data, RDC, Encarregado, OS, Empresa, HH) · Duplo clique: extrai agrupado por OS"><td>'+esc(g.projeto)+'</td><td class="ft-resp">'+esc(g.papel)+'</td><td class="ft-resp">'+
-      '<span class="os-name" data-proj="'+esc(g.projeto)+'" data-papel="'+esc(g.papel)+'" data-aprovador="'+esc(g.aprovador)+'" title="Clique para ver o resumo agrupado por OS desta pessoa">'+esc(g.aprovador)+'</span></td>'+
+      '<span class="os-name" data-proj="'+esc(g.projeto)+'" data-papel="'+esc(g.papel)+'" data-aprovador="'+esc(g.aprovador)+'" title="Clique para ver o resumo agrupado por OS desta pessoa">'+esc(g.aprovador)+'</span>'+
+        (!OBS_OS_HIDE && g.os && g.os.size ? '<div class="mp-os">'+(()=>{ const l = Array.from(g.os).sort(); return esc(l.slice(0,3).join(', ')+(l.length>3 ? ' (+'+(l.length-3)+' OS)' : '')); })()+'</div>' : '')+'</td>'+
       months.map(m=>{ const b=g.m[m]||{hh:0,rs:0}; return '<td class="num">'+fmtInt(b.hh)+'</td><td class="num">'+fmtBRL(b.rs)+'</td>'; }).join('')+
       '<td class="num">'+fmtInt(g.hh)+'</td><td class="num">'+fmtBRL(g.rs)+'</td>'+(cmpOn ? cmpTd(g.hh, g.rs, mAnt.k ? (antBy[g.projeto+'|'+g.papel+'|'+g.aprovador]||[0,0]) : null) : '')+'</tr>';
   });
@@ -3208,7 +3214,7 @@ function pendFiscTxt(rows){
   rows.forEach(r=>{ let f = m.get(r.fiscal); if (!f){ f = { fiscal:r.fiscal, hh:0, rdcs:new Set(), oss:new Set() }; m.set(r.fiscal,f); } f.hh += r.hh||0; if (r.rdc) f.rdcs.add(r.rdc); const o = osNorm(r.os||''); if (o) f.oss.add(o); });
   const list = Array.from(m.values()).sort((a,b)=>b.hh-a.hh);
   if (!list.length) return '';
-  const osTxt = f => { const l = Array.from(f.oss).sort(); return l.length ? ' · '+esc(l.slice(0,2).join(', ')+(l.length>2 ? ' (+'+(l.length-2)+' OS)' : '')) : ''; };
+  const osTxt = f => { if (OBS_OS_HIDE) return ''; const l = Array.from(f.oss).sort(); return l.length ? ' · '+esc(l.slice(0,2).join(', ')+(l.length>2 ? ' (+'+(l.length-2)+' OS)' : '')) : ''; };
   const one = f => esc(f.fiscal)+osTxt(f)+' · '+fmtInt(f.hh)+' HH · '+f.rdcs.size+' RDC';
   return list.slice(0,3).map(one).join(' | ') + (list.length>3 ? ' <span class="pn-note">(+'+(list.length-3)+' fiscais)</span>' : '');
 }
@@ -6505,6 +6511,9 @@ function pdfBuild(images){
 let CMP_HIDE = false;
 try { CMP_HIDE = localStorage.getItem('cmpHide')==='1'; } catch(e){}
 { const cb = document.getElementById('cmp-hide'); if (cb){ cb.checked = CMP_HIDE; cb.addEventListener('change', ()=>{ CMP_HIDE = cb.checked; try { localStorage.setItem('cmpHide', CMP_HIDE ? '1' : '0'); } catch(e){} render(); }); } }
+let OBS_OS_HIDE = false;
+try { OBS_OS_HIDE = localStorage.getItem('obsOsHide')==='1'; } catch(e){}
+{ const cb = document.getElementById('obs-os-hide'); if (cb){ cb.checked = OBS_OS_HIDE; cb.addEventListener('change', ()=>{ OBS_OS_HIDE = cb.checked; try { localStorage.setItem('obsOsHide', OBS_OS_HIDE ? '1' : '0'); } catch(e){} PEND_MESINFO_CACHE.clear(); MAIN_OBS_CACHE.clear(); render(); }); } }
 let CMP_EXPORT = false;
 try { CMP_EXPORT = localStorage.getItem('cmpExport')==='1'; } catch(e){}
 { const cb = document.getElementById('cmp-export'); if (cb){ cb.checked = CMP_EXPORT; cb.addEventListener('change', ()=>{ CMP_EXPORT = cb.checked; try { localStorage.setItem('cmpExport', CMP_EXPORT ? '1' : '0'); } catch(e){} }); } }
