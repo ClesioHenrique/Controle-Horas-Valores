@@ -1374,11 +1374,13 @@ function pctOf(val, base){
 
 // Filtro de OS da tabela principal (so Geral / MOA / PCI): os valores passam a vir das planilhas de detalhe (que trazem a OS e fecham com os
 // totais da planilha). FIA, RATEIO, 3.3 Medido e "Horas a subir" nao tem OS na planilha e ficam zerados enquanto o filtro estiver ligado.
-let MAIN_OS_SEL = [], MAIN_OS_OPEN = false, MAIN_OS_Q = '';
+let MAIN_OS_OFF = [], MAIN_OS_OPEN = false, MAIN_OS_Q = '', OS_IGNORE = false;
+try { const s = JSON.parse(localStorage.getItem('osOff')||'[]'); if (Array.isArray(s)) MAIN_OS_OFF = s.map(String); } catch(e){}
+function osSave(){ try { localStorage.setItem('osOff', JSON.stringify(MAIN_OS_OFF)); } catch(e){} }
 function buildTable(proj, useOs){
-  const osSel = useOs ? MAIN_OS_SEL.map(osNorm) : [];
+  const osSel = (useOs && !OS_IGNORE) ? MAIN_OS_OFF.map(osNorm) : [];
   const osOn = osSel.length > 0;
-  const osIn = r => osSel.includes(osNorm(r.os||r.fad||''));
+  const osIn = r => !osSel.includes(osNorm(r.os||r.fad||''));
   const pend = osOn ? filterProj(RAW_PEND_FISCAL, proj).filter(osIn) : filterProj(RAW_PENDENCIAS, proj);
   const extr = osOn ? filterProj(RAW_FISCAL_OUTROS.concat(RAW_FISCAL_PENDENTE_DETAIL.map(r=>Object.assign({}, r, { situacao:'Pendente de aprovação' }))), proj).filter(osIn) : filterProj(RAW_EXTRATO, proj);
 
@@ -1402,7 +1404,7 @@ function buildTable(proj, useOs){
     const alvo = normSit(label);
     return sumWhere(extr, r=>normSit(r.situacao)===alvo, month);
   }
-  const medidoFR = osOn ? [] : filterProj(RAW_MEDIDO_FR, proj);
+  const medidoFR = filterProj(RAW_MEDIDO_FR, proj);
   function medidoFRFor(month){
     return sumWhere(medidoFR, r=>true, month);
   }
@@ -1413,7 +1415,7 @@ function buildTable(proj, useOs){
   const rows = [];
   const s1items = [...PEND_FIXED, PEND_OUTRAS_LABEL, PEND_TAIL];
   s1items.splice(s1items.indexOf('RDC não está aprovada'), 0, PEND_SUBIR_LABEL);
-  const aSubir = osOn ? [] : filterProj(RAW_FAD_A_SUBIR, proj);
+  const aSubir = filterProj(RAW_FAD_A_SUBIR, proj);
   const s1values = {};
   cols.forEach(c=>{
     const m = c==='__TOTAL__' ? null : c;
@@ -1462,10 +1464,10 @@ function buildTable(proj, useOs){
   });
 
   // ---- FIA e RATEIO (aba "FAD_FIA & RATEIO", só linhas TECHINT / TECHINT_RATEIO_RETROATIVO) ----
-  const fiaExtr = osOn ? [] : filterProj(RAW_FIA_EXTRATO, proj);
-  const rateioExtr = osOn ? [] : filterProj(RAW_RATEIO_EXTRATO, proj);
-  const fiaMedido = osOn ? [] : filterProj(RAW_FIA_MEDIDO, proj);
-  const rateioMedido = osOn ? [] : filterProj(RAW_RATEIO_MEDIDO, proj);
+  const fiaExtr = filterProj(RAW_FIA_EXTRATO, proj);
+  const rateioExtr = filterProj(RAW_RATEIO_EXTRATO, proj);
+  const fiaMedido = filterProj(RAW_FIA_MEDIDO, proj);
+  const rateioMedido = filterProj(RAW_RATEIO_MEDIDO, proj);
   function fiaSituacaoFor(label, month){ return sumWhere(fiaExtr, r=>r.situacao===label, month); }
   function rateioSituacaoFor(label, month){ return sumWhere(rateioExtr, r=>r.situacao===label, month); }
   function fiaMedidoFor(month){ return sumWhere(fiaMedido, r=>true, month); }
@@ -1511,7 +1513,7 @@ function buildTable(proj, useOs){
   });
 
   return {
-    osFilter: osOn ? MAIN_OS_SEL.slice() : null,
+    osOff: osOn ? MAIN_OS_OFF.slice() : null,
     proj, cols, s1items, s1values, s2values, s3values, s3sub1values, s3sub2values, s3sub3values, totalGeral,
     fiaSubvalues, fiaSub5values, fiaTotal, rateioSubvalues, rateioSub5values, rateioTotal,
     fiaRateioTotal, totalGlobal, totalMedidoFR
@@ -1551,7 +1553,7 @@ document.addEventListener('dblclick', e=>{
   const proj = td.dataset.extProj, col = td.dataset.extCol, labels = MAIN_EXT[proj+'|'+td.dataset.ext]; if (!labels || !labels.length) return;
   const kind = (td.cellIndex - 2) % 3 === 0 ? 'hh' : 'rs';
   const title = labels.length===1 ? labels[0] : (td.parentNode.cells[1] ? td.parentNode.cells[1].textContent.trim() : 'FADS');
-  PEND_SCOPES['__main'] = { os: MAIN_OS_SEL.slice(), title, items: labels.map(l=>({ sec:0, label:l, resp:'' })), mes: col==='__TOTAL__' ? null : col };
+  PEND_SCOPES['__main'] = { title, items: labels.map(l=>({ sec:0, label:l, resp:'' })), mes: col==='__TOTAL__' ? null : col };
   try { window.getSelection().removeAllRanges(); } catch(_){}
   openPendExtratoModal('__main', proj==='GERAL' ? 'tot' : proj.toLowerCase(), kind);
 });
@@ -1604,7 +1606,7 @@ function renderTableHTML(data, printMode){
 
   // espacinho entre o cabecalho e a banda "FADS"
   html += '<tr class="sep-row"><td colspan="'+nCols+'"></td></tr>';
-  if (data.osFilter) html += '<tr><td class="os-note" colspan="'+nCols+'">Filtro de OS ativo ('+data.osFilter.length+'): '+esc(data.osFilter.length<=6 ? data.osFilter.join(', ') : data.osFilter.slice(0,6).join(', ')+' e mais '+(data.osFilter.length-6))+' — só as FADS dessas OS. FIA, RATEIO, 3.3 Medido e Horas a subir não têm OS na planilha e ficam zerados.</td></tr>';
+  if (data.osOff) html += '<tr><td class="os-note" colspan="'+nCols+'">OS fora da soma ('+data.osOff.length+'): '+esc(data.osOff.length<=8 ? data.osOff.join(', ') : data.osOff.slice(0,8).join(', ')+' e mais '+(data.osOff.length-8))+' — retiradas só das FADS; FIA, RATEIO, 3.3 Medido e Horas a subir não têm OS e seguem na soma.</td></tr>';
 
   // banda "FADS" (mesmo padrao da banda "FIA / RATEIO")
   html += '<tr><td class="title-band" colspan="'+nCols+'">FADS</td></tr>';
@@ -1618,7 +1620,7 @@ function renderTableHTML(data, printMode){
   // "Total anterior" e delta (atual − anterior) da coluna Total Geral; sem foto, anterior = atual (delta zero)
   function cmpCells(values, opts, sk){
     const sem = '<td class="num cmp-ant cmp-zero">—</td><td class="num cmp-ant cmp-zero">—</td><td class="num cmp-dlt cmp-zero">—</td><td class="num cmp-dlt cmp-zero">—</td>';
-    const cur = values['__TOTAL__']; if (!cur || !sk || data.osFilter) return sem;
+    const cur = values['__TOTAL__']; if (!cur || !sk || data.osOff) return sem;
     if (['tgf','tfr','tgl','tmed'].indexOf(sk)!==-1 && SELECTED_SECTIONS.size!==5) return sem;   // totais gerais seguem o filtro de Itens; a foto e do conjunto completo
     let pv = { hh:cur.hh, rs:cur.rs };
     if (cmpAnt.p){
@@ -3080,7 +3082,7 @@ function pendGroups(dM, dP){
 }
 // valor de uma linha: R$ por projeto + HH por projeto (hh = null => n/a, sem horas vinculadas)
 function pendBuild(){
-  const dM = buildTable('MOA'), dP = buildTable('PCI');
+  const dM = buildTable('MOA', true), dP = buildTable('PCI', true);
   const secs = pendGroups(dM, dP).filter(s=>PEND_MODS.includes(s.idx));
   const useM = PEND_PROJS.includes('MOA'), useP = PEND_PROJS.includes('PCI');
   const im = (it,c) => useM ? (it.get(dM,c)||0) : 0, ip = (it,c) => useP ? (it.get(dP,c)||0) : 0;
@@ -3233,7 +3235,7 @@ function pendTableHTML(){
   const dlt = (x, money) => { if (Math.round(x)===0) return '<td class="pn-dlt pn-zero">—</td>'; return '<td class="pn-dlt '+(x>0?'pn-up':'pn-dn')+'" title="'+(x>0?'Pendência aumentou':'Pendência diminuiu')+' desde '+esc(ant.d)+'">'+(x>0?'+':'−')+(money?'R$ ':'')+(money?fmtBRL(Math.abs(x)):fmtInt(Math.abs(x)))+'</td>'; };
   const extraCells = (sk, v, agg) => {
     if (!totK.length) return '';
-    if (agg && !aggOK) return totK.map(()=>'<td class="pn-ant pn-zero">—</td>').join('')+totK.map(()=>'<td class="pn-dlt pn-zero">—</td>').join('');
+    if ((agg && !aggOK) || MAIN_OS_OFF.length) return totK.map(()=>'<td class="pn-ant pn-zero">—</td>').join('')+totK.map(()=>'<td class="pn-dlt pn-zero">—</td>').join('');
     let pv; if (!ant.k) pv = { hh:v.hTot, rs:v.tot }; else { const s = ant.k[sk] || [0,0,0,0]; pv = { hh:(antUseM?s[0]:0)+(antUseP?s[2]:0), rs:(antUseM?s[1]:0)+(antUseP?s[3]:0) }; }
     return totK.map(k=> k==='hh' ? '<td class="pn-ant pn-num-a'+(v.hna?' pn-na':'')+'">'+(v.hna?'n/a':(Math.round(pv.hh)===0?'—':fmtInt(pv.hh)))+'</td>' : '<td class="pn-ant pn-num-a">'+(Math.round(pv.rs)===0?'—':'R$ '+fmtBRL(pv.rs))+'</td>').join('')+
            totK.map(k=> k==='hh' ? (v.hna ? '<td class="pn-dlt pn-na">n/a</td>' : dlt(v.hTot-pv.hh, false)) : dlt(v.tot-pv.rs, true)).join('');
@@ -3580,8 +3582,8 @@ function pendAntInfo(){ const a = RAW_PEND_ANTERIOR && RAW_PEND_ANTERIOR[0]; ret
 function pendSnapshotNow(){
   const sv = { m:DISPLAY_MONTHS, p:PEND_PROJS.slice(), o:PEND_MODS.slice(), me:PEND_MESES }, out = {};
   PEND_PROJS.length = 0; PEND_PROJS.push('MOA','PCI'); PEND_MODS.length = 0; PEND_MODS.push(0,1,2); PEND_MESES = null; DISPLAY_MONTHS = ALL_MONTHS.slice();
-  PEND_SNAP_OUT = out;
-  try { pendTableHTML(); } finally { PEND_SNAP_OUT = null; DISPLAY_MONTHS = sv.m; PEND_MESES = sv.me; PEND_PROJS.length = 0; sv.p.forEach(x=>PEND_PROJS.push(x)); PEND_MODS.length = 0; sv.o.forEach(x=>PEND_MODS.push(x)); }
+  PEND_SNAP_OUT = out; OS_IGNORE = true;
+  try { pendTableHTML(); } finally { OS_IGNORE = false; PEND_SNAP_OUT = null; DISPLAY_MONTHS = sv.m; PEND_MESES = sv.me; PEND_PROJS.length = 0; sv.p.forEach(x=>PEND_PROJS.push(x)); PEND_MODS.length = 0; sv.o.forEach(x=>PEND_MODS.push(x)); }
   return out;
 }
 // antes de trocar os dados: se a data mudou, os dados que estavam na tela viram o "Total anterior"; no mesmo dia, mantem a foto
@@ -3765,7 +3767,7 @@ function pendDetailRowsFor(scope){
     else if (n.indexOf('medicao em andamento')===0) pushRows(RAW_FISCAL_OUTROS.filter(r=>evolNorm(r.situacao).indexOf('medicao em andamento')===0), r=>std(r, it.label));
     else if (n.indexOf('medido')===0) pushRows(RAW_MEDIDO_FR_DETAIL, r=>({ projeto:r.projeto, mesano:r.mesano, fiscal:'(sem fiscal — FR medida, por FR)', os:r.med, rdc:'FR '+r.sapmed, hh:r.hh||0, rs:r.rs||0, status:it.label }));
   });
-  if (scope.os && scope.os.length){ const so = scope.os.map(osNorm); return out.filter(r=>so.includes(String(r.os||'').trim())); }
+  if (MAIN_OS_OFF.length && !OS_IGNORE){ const off = MAIN_OS_OFF.map(osNorm); const keep = out.filter(r=>!off.includes(String(r.os||'').trim())); out.length = 0; keep.forEach(r=>out.push(r)); }
   if (PEND_OS_SEL.length || PEND_FISC_SEL.length) return out.filter(r=>(!PEND_OS_SEL.length || PEND_OS_SEL.map(osNorm).includes(String(r.os||'').trim())) && (!PEND_FISC_SEL.length || PEND_FISC_SEL.includes(String(r.fiscal||'').trim())));
   return out;
 }
@@ -5056,36 +5058,33 @@ let BM_DRAG = false;
 document.addEventListener('mousedown', e=>{ BM_DRAG = !!(e.target.closest && e.target.closest('#bm-resumo .col-resize-handle')); }, true);   // captura: a alça para a propagação do evento
 document.addEventListener('mouseup', ()=>{ if (BM_DRAG){ BM_DRAG = false; setTimeout(bmApplyWidths, 0); } });
 function mainOsList(proj){
-  const s = new Set(MAIN_OS_SEL);
-  [RAW_PEND_FISCAL, RAW_FISCAL_PENDENTE_DETAIL, RAW_FISCAL_OUTROS].forEach(a=>filterProj(a||[], proj).forEach(r=>{ if (!DISPLAY_MONTHS.includes(r.mesano)) return; const o = osNorm(r.os||r.fad||''); if (o) s.add(o); }));
+  const s = new Set(MAIN_OS_OFF), meses = proj==='PEND' ? pendMonthsEff() : DISPLAY_MONTHS;
+  [RAW_PEND_FISCAL, RAW_FISCAL_PENDENTE_DETAIL, RAW_FISCAL_OUTROS].forEach(a=>filterProj(a||[], proj==='PEND' ? 'GERAL' : proj).forEach(r=>{ if (!meses.includes(r.mesano)) return; const o = osNorm(r.os||r.fad||''); if (o) s.add(o); }));
   return Array.from(s).sort((a,b)=>a.localeCompare(b,'pt-BR',{numeric:true}));
 }
 function osBarRefresh(active){
   const el = document.getElementById('os-bar'); if (!el) return;
-  if (EXPORT_CONTEXT){ el.style.display = 'none'; el.innerHTML = ''; return; }
-  if (!(active==='GERAL' || active==='MOA' || active==='PCI')){ el.style.display = 'none'; el.innerHTML = ''; return; }
-  const oldList = el.querySelector('.os-list'), top = oldList ? oldList.scrollTop : 0;
-  const all = mainOsList(active), n = MAIN_OS_SEL.length, q = MAIN_OS_Q.toLowerCase();
-  const lbl = !n ? 'Todas as OS ('+all.length+')' : (n<=2 ? MAIN_OS_SEL.join(', ') : n+' OS selecionadas');
+  if (EXPORT_CONTEXT || !(active==='GERAL' || active==='MOA' || active==='PCI' || active==='PEND')){ el.style.display = 'none'; el.innerHTML = ''; return; }
+  const all = mainOsList(active), n = MAIN_OS_OFF.length, q = MAIN_OS_Q.toLowerCase();
+  const lbl = !n ? 'Todas as OS ('+all.length+')' : (all.length-n)+' de '+all.length+' OS ('+n+' fora da soma)';
   el.style.display = '';
   el.innerHTML = '<span class="os-ttl">🔎 OS envolvidas no relatório</span><span class="pn-mdrop"><button type="button" class="evol-chip'+(n?' on':'')+' pn-mbtn" data-os-open="1">'+esc(lbl)+' ▾</button>'+
-    (MAIN_OS_OPEN ? '<div class="os-panel pn-mpanel"><input type="text" class="pn-msq" data-os-q="1" placeholder="buscar OS…" value="'+esc(MAIN_OS_Q)+'"><div class="pn-mq"><button type="button" class="evol-quick" data-os-all="1">Marcar listadas</button><button type="button" class="evol-quick" data-os-clr="1">Limpar (todas)</button></div>'+
-      '<div class="pn-stlist os-list">'+all.map(l=>'<label'+(q && !l.toLowerCase().includes(q)?' style="display:none"':'')+'><input type="checkbox" data-os-cb value="'+esc(l)+'"'+(MAIN_OS_SEL.includes(l)?' checked':'')+'> '+esc(l)+'</label>').join('')+'</div></div>' : '')+'</span>'+
-    (n ? '<button type="button" class="evol-quick" data-os-clr="1">✕ Limpar filtro</button><span class="os-hint">só as FADS destas OS · FIA, RATEIO, 3.3 Medido e Horas a subir ficam zerados (não têm OS) · sem comparativo anterior</span>' : '<span class="os-hint">escolha uma ou mais OS para filtrar o painel e a tabela abaixo</span>');
-  const nl = el.querySelector('.os-list'); if (nl) nl.scrollTop = top;
+    (MAIN_OS_OPEN ? '<div class="os-panel pn-mpanel"><input type="text" class="pn-msq" data-os-q="1" placeholder="buscar OS…" value="'+esc(MAIN_OS_Q)+'"><div class="pn-mq"><button type="button" class="evol-quick" data-os-all="1">Marcar todas</button><button type="button" class="evol-quick" data-os-none="1">Desmarcar listadas</button></div>'+
+      '<div class="pn-stlist os-list">'+all.map(l=>'<label'+(q && !l.toLowerCase().includes(q)?' style="display:none"':'')+'><input type="checkbox" data-os-cb value="'+esc(l)+'"'+(MAIN_OS_OFF.includes(l)?'':' checked')+'> '+esc(l)+'</label>').join('')+'</div></div>' : '')+'</span>'+
+    (n ? '<button type="button" class="evol-quick" data-os-all="1">↺ Marcar todas</button><span class="os-hint">'+n+' OS fora da soma (só FADS; FIA, RATEIO, 3.3 Medido e Horas a subir não têm OS) · vale para esta tabela e para o Resumo de Pendências · sem comparativo anterior</span>' : '<span class="os-hint">todas as OS marcadas · desmarque as que não quer na soma (vale para a tabela, o painel e o Resumo de Pendências)</span>');
 }
 document.addEventListener('click', e=>{
   const act = () => document.querySelector('.tab-btn.active').dataset.proj;
   if (e.target.closest('[data-os-open]')){ MAIN_OS_OPEN = !MAIN_OS_OPEN; MAIN_OS_Q = ''; osBarRefresh(act()); return; }
-  if (e.target.closest('[data-os-all]')){ const q = MAIN_OS_Q.toLowerCase(); mainOsList(act()).forEach(l=>{ if ((!q || l.toLowerCase().includes(q)) && !MAIN_OS_SEL.includes(l)) MAIN_OS_SEL.push(l); }); render(); return; }
-  if (e.target.closest('[data-os-clr]')){ MAIN_OS_SEL = []; render(); return; }
+  if (e.target.closest('[data-os-all]')){ MAIN_OS_OFF = []; osSave(); render(); return; }
+  if (e.target.closest('[data-os-none]')){ const q = MAIN_OS_Q.toLowerCase(); mainOsList(act()).forEach(l=>{ if ((!q || l.toLowerCase().includes(q)) && !MAIN_OS_OFF.includes(l)) MAIN_OS_OFF.push(l); }); osSave(); render(); return; }
   if (MAIN_OS_OPEN && !e.target.closest('.os-panel')){ MAIN_OS_OPEN = false; MAIN_OS_Q = ''; osBarRefresh(act()); }
 });
 document.addEventListener('change', e=>{
   const cb = e.target.closest && e.target.closest('input[data-os-cb]'); if (!cb) return;
-  const i = MAIN_OS_SEL.indexOf(cb.value);
-  if (cb.checked && i===-1) MAIN_OS_SEL.push(cb.value); else if (!cb.checked && i!==-1) MAIN_OS_SEL.splice(i,1);
-  render();
+  const i = MAIN_OS_OFF.indexOf(cb.value);
+  if (!cb.checked && i===-1) MAIN_OS_OFF.push(cb.value); else if (cb.checked && i!==-1) MAIN_OS_OFF.splice(i,1);
+  osSave(); render();
 });
 document.addEventListener('input', e=>{
   if (!e.target || !e.target.matches || !e.target.matches('input[data-os-q]')) return;
@@ -5118,7 +5117,8 @@ function render(){
     // resumo de pendencias: vale o filtro de Meses do banner; os demais filtros nao se aplicam
     ['item-filter','btn-toggle-frs','frs-date-filter','frs-forn-filter','rdc-proj-filter','mobile-papel-filter','mobile-mes-filter'].forEach(id=>{ document.getElementById(id).style.display = 'none'; });
     document.getElementById('month-filter').style.display = '';
-    document.getElementById('content').innerHTML = renderPendHTML(false) + renderFreeNoteHTML('PEND');
+    document.getElementById('content').innerHTML = '<div class="os-bar" id="os-bar"></div>' + renderPendHTML(false) + renderFreeNoteHTML('PEND');
+    osBarRefresh('PEND');
     document.getElementById('kpi-strip').innerHTML = renderPendKpiStrip();
     updateMonthFilterSummary();
     const noteP = document.getElementById('freenote');
