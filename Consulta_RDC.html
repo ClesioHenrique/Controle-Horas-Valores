@@ -623,6 +623,13 @@ table.rep td.cmp-zero{color:var(--text-muted);text-align:center;font-weight:400;
 table.rep th.cmp-head{background:#fff2cc;color:#042341;}
 table.pend-tbl th{white-space:nowrap;}
 table.pend-tbl th.pn-cmph{background:#fff2cc !important;color:#042341 !important;}
+/* moldura vermelha em volta das colunas Total anterior + Δ evolução (Resumo de Pendências e tabela principal) */
+table.pend-tbl td:not(.pn-ant) + td.pn-ant, table.pend-tbl th:not(.pn-cmph) + th.pn-cmph,
+table.rep td:not(.cmp-ant) + td.cmp-ant, table.rep th:not(.cmp-head) + th.cmp-head{border-left:3px solid #d00000 !important;}
+table.pend-tbl td.pn-dlt:not(:has(+ td.pn-dlt)), table.pend-tbl th.pn-cmph:not(:has(+ th.pn-cmph)),
+table.rep td.cmp-dlt:not(:has(+ td.cmp-dlt)), table.rep th.cmp-head:not(:has(+ th.cmp-head)){border-right:3px solid #d00000 !important;}
+table.pend-tbl th.pn-cmph[colspan], table.rep th.cmp-head[colspan]{border-top:3px solid #d00000 !important;}
+table.pend-tbl tbody tr:last-child td.pn-ant, table.pend-tbl tbody tr:last-child td.pn-dlt, table.rep tbody tr:last-child td.cmp-ant, table.rep tbody tr:last-child td.cmp-dlt{border-bottom:3px solid #d00000 !important;}
 table.rep tr.total-geral td.cmp-ant, table.rep tr.total-global td.cmp-ant, table.rep tr.total-medido td.cmp-ant, table.rep tr.total-geral td.cmp-zero, table.rep tr.total-global td.cmp-zero, table.rep tr.total-medido td.cmp-zero{color:#fff !important;}
 table.rep tr.total-geral td.cmp-up, table.rep tr.total-global td.cmp-up, table.rep tr.total-medido td.cmp-up{color:#ff9d93 !important;}
 table.rep tr.total-geral td.cmp-dn, table.rep tr.total-global td.cmp-dn, table.rep tr.total-medido td.cmp-dn{color:#86e594 !important;}
