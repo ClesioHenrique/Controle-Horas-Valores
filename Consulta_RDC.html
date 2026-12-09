@@ -3194,6 +3194,7 @@ function pendTableHTML(){
   const rows = [];             // {cls, item, desc, v, obs, pctTxt, k, lvl, anc, sc}
   const add = (cls, item, desc, v, obs, pctTxt, k, lvl, anc, sc) => { rows.push({cls,item,desc,v,obs,pctTxt,k,lvl,anc:anc||[],sc}); (anc||[]).forEach(a=>{ if (!parents.has(a)) parents.set(a, null); }); };
   const lvlOf = {};            // k -> nivel, para marcar parents
+  const secMonths = new Set();  // secoes com linhas "mes · total FADS": a setinha da secao recolhe so essas linhas (independente dos status)
   const eqV = (p,q) => Math.round(p.tot*100)===Math.round(q.tot*100) && Math.round(p.moa*100)===Math.round(q.moa*100) && Math.round(p.pci*100)===Math.round(q.pci*100) && Math.round(p.hTot*100)===Math.round(q.hTot*100);   // mesmo valor = nao repete na linha de baixo
   B.secs.forEach((s,si)=>{
     const sk = 's'+s.idx, sv = B.secTot(s,T), sItems = itemsOfSec(s);
@@ -3201,7 +3202,7 @@ function pendTableHTML(){
     rows.push({cls:'pn-sec', item:s.sec, desc:esc(s.title), v:sv, obs:'', pctTxt:pct(sv.tot), k:sk, lvl:1, anc:[], sc:newSc(s.title, sItems)});
     // meses da secao (FAD / FIA / RATEIO): so quando a secao tem mais de um grupo com valor (senao repetiriam os meses do unico grupo)
     const gruposComValor = s.groups.filter(g=>Math.round(B.val(g,T).tot)!==0 || Math.round(B.val(g,T).hTot)!==0).length;
-    if (gruposComValor > 1) months.forEach(m=>{ const v = B.secTot(s,m); if (Math.round(v.tot)===0 && Math.round(v.hTot)===0) return; add('pn-mes','', m.toLowerCase()+' · total '+esc(s.title.split(' ')[0]), v, '', sv.tot ? fmtPct(v.tot/sv.tot) : '—', sk+'m'+m, 2, [sk], newSc(s.title+' — '+m, sItems, m)); });
+    if (gruposComValor > 1) months.forEach(m=>{ const v = B.secTot(s,m); if (Math.round(v.tot)===0 && Math.round(v.hTot)===0) return; secMonths.add(sk); add('pn-mes','', m.toLowerCase()+' · total '+esc(s.title.split(' ')[0]), v, '', sv.tot ? fmtPct(v.tot/sv.tot) : '—', sk+'m'+m, 2, [sk, sk+'M'], newSc(s.title+' — '+m, sItems, m)); });
     s.groups.forEach((g,gi)=>{
       const gk = sk+'g'+gi, gv = B.val(g,T); lvlOf[gk] = 2;
       const gItems = itemsOfGroup(s,g);
@@ -3260,7 +3261,8 @@ function pendTableHTML(){
     const kd = kindOfRow(r); if (kd && !SH[kd]) return '';   // item desmarcado em "Itens exibidos"
     const hidden = r.anc.some(a=>PEND_COLLAPSED.has(a));
     const hasKids = parents.has(r.k);
-    const tg = hasKids ? '<span class="pn-tg" data-pn-k="'+esc(r.k)+'" title="Recolher / expandir">'+(PEND_COLLAPSED.has(r.k)?'▸':'▾')+'</span> ' : '';
+    const secM = r.cls==='pn-sec' && secMonths.has(r.k);
+    const tg = hasKids ? '<span class="pn-tg" data-pn-k="'+esc(r.k)+'"'+(secM ? ' data-pn-m="'+esc(r.k)+'M" title="Recolher / expandir só as linhas de mês (os status abaixo continuam)"' : ' title="Recolher / expandir"')+'>'+((PEND_COLLAPSED.has(r.k) || (secM && PEND_COLLAPSED.has(r.k+'M')))?'▸':'▾')+'</span> ' : '';
     if (r.hdr) return '<tr class="'+r.cls+(hidden?' pn-hidden':'')+'"><td class="pn-item"></td><td class="pn-desc" colspan="'+(V.n-1)+'">'+tg+'<span class="pn-hdr-t">'+esc(r.desc)+'</span> <span class="pn-note">(clique em '+(PEND_COLLAPSED.has(r.k)?'▸':'▾')+' para '+(PEND_COLLAPSED.has(r.k)?'mostrar':'agrupar')+' os meses)</span></td></tr>';
     return '<tr class="'+r.cls+(hidden?' pn-hidden':'')+(r.sc?' pn-click':'')+'"'+scAttr(r.sc)+'><td class="pn-item">'+r.item+'</td><td class="pn-desc">'+tg+r.desc+'</td>'+V.cols.map(c=>cell(r.v,c)).join('')+pctCell(r)+extraCells(r.k, r.v, false)+tail(r, r.k)+'</tr>';
   };
@@ -3532,7 +3534,13 @@ document.getElementById('content').addEventListener('click', e=>{
 });
 document.getElementById('content').addEventListener('click', e=>{
   const tg = e.target.closest('[data-pn-k]');
-  if (tg){ const k = tg.dataset.pnK; if (PEND_COLLAPSED.has(k)) PEND_COLLAPSED.delete(k); else PEND_COLLAPSED.add(k); pendRefresh(); return; }
+  if (tg){
+    const k = tg.dataset.pnK, mk = tg.dataset.pnM;
+    // setinha da modalidade (FADS / FIA / RATEIO): recolhe so as linhas de mes; se tudo estava recolhido pelo botao de nivel, expande
+    if (mk && !PEND_COLLAPSED.has(k)){ if (PEND_COLLAPSED.has(mk)) PEND_COLLAPSED.delete(mk); else PEND_COLLAPSED.add(mk); }
+    else if (PEND_COLLAPSED.has(k)) PEND_COLLAPSED.delete(k); else PEND_COLLAPSED.add(k);
+    pendRefresh(); return;
+  }
   const lv = e.target.closest('[data-pn-level]');
   if (lv){
     const n = parseInt(lv.dataset.pnLevel,10);
