@@ -1646,7 +1646,9 @@ function renderTableHTML(data, printMode){
       if (snap) data.cols.forEach(c=>{ if (c==='__TOTAL__') return; const a = snap[c]; if (!a) return; let h = a[0], r = a[1]; osX.forEach(os=>{ const t = cmpAnt.x[os], u = t && t[proj] && t[proj][sk] && t[proj][sk][c]; if (u){ h -= u[0]; r -= u[1]; } }); pv.hh += h; pv.rs += r; });
     }
     const dl = (x, money, na) => { if (na) return '<td class="num cmp-dlt cmp-zero">n/a</td>'; if (Math.round(x)===0) return '<td class="num cmp-dlt cmp-zero">—</td>'; return '<td class="num cmp-dlt '+(x>0?'cmp-up':'cmp-dn')+'" title="'+(x>0?'Pendência aumentou':'Pendência diminuiu')+' desde '+esc(cmpAnt.d)+'">'+(x>0?'+':'−')+(money?fmtBRL(Math.abs(x)):fmtInt(Math.abs(x)))+'</td>'; };
-    return '<td class="num cmp-ant'+(opts.noHH?' cmp-zero':'')+'">'+(opts.noHH?'n/a':(Math.round(pv.hh)===0?'—':fmtInt(pv.hh)))+'</td><td class="num cmp-ant">'+(Math.round(pv.rs)===0?'—':fmtBRL(pv.rs))+'</td>'+dl(cur.hh-pv.hh, false, opts.noHH)+dl(cur.rs-pv.rs, true, false);
+    const semDlt = (sk==='tgf' || sk==='tgl');   // Total Geral "FADS" e Total Global: sem o total de evolução
+    const dash = '<td class="num cmp-dlt cmp-zero">—</td>';
+    return '<td class="num cmp-ant'+(opts.noHH?' cmp-zero':'')+'">'+(opts.noHH?'n/a':(Math.round(pv.hh)===0?'—':fmtInt(pv.hh)))+'</td><td class="num cmp-ant">'+(Math.round(pv.rs)===0?'—':fmtBRL(pv.rs))+'</td>'+(semDlt?dash+dash:dl(cur.hh-pv.hh, false, opts.noHH)+dl(cur.rs-pv.rs, true, false));
   }
   function rowCellsX(values, base, opts, sk){
     opts = opts || {};
