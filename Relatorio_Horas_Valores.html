@@ -3374,16 +3374,28 @@ function pendPrintDoc(){
     const z = x => Math.round((x||0)*100)===0;
     const cellOf = (v, c) => c.kind==='hh' ? (v.hna ? '<span class="na">n/a</span>' : (z(v[hk[c.pr]]) ? '—' : fmtInt(v[hk[c.pr]]))) : (z(v[c.pr]) ? '—' : 'R$ '+fmtBRL(v[c.pr]));
     const pc = v => gt ? fmtPct(v.tot/gt) : '—';
-    const tr = (cls, label, v, resp) => '<tr class="'+cls+'"><td class="d">'+label+'</td><td class="r">'+(resp||'')+'</td>'+V.cols.map(c=>'<td class="n'+(c.pr==='tot'?' t':'')+'">'+cellOf(v,c)+'</td>').join('')+'<td class="n t">'+pc(v)+'</td></tr>';
-    let body = tr('tot', 'Total Geral pendente', g) + tr('sub', 'Pendente com a Techint (TCT)', tct, 'TCT') + tr('sub', 'Pendente com a Usiminas (USM)', usm, 'USM');
+    // Total anterior e Δ evolução: saem na impressão enquanto não estiverem ocultos
+    const totK = CMP_HIDE ? [] : V.cols.filter(c=>c.pr==='tot').map(c=>c.kind);
+    const ant = pendAntInfo(), aUM = PEND_PROJS.includes('MOA'), aUP = PEND_PROJS.includes('PCI'), aggOK = PEND_MODS.length===3;
+    const dl = (x, money) => Math.round(x)===0 ? '<td class="n dz">—</td>' : '<td class="n '+(x>0?'du':'dd')+'">'+(x>0?'+':'−')+(money?'R$ ':'')+(money?fmtBRL(Math.abs(x)):fmtInt(Math.abs(x)))+'</td>';
+    const extra = (sk, v, agg) => {
+      if (!totK.length) return '';
+      const dash = totK.map(()=>'<td class="n dz">—</td>').join('');
+      if ((agg && !aggOK) || (MAIN_OS_OFF.length && ant.k && !ant.x)) return dash+dash;
+      let pv; if (!ant.k) pv = { hh:v.hTot, rs:v.tot }; else { const s = (ant.k[sk] || [0,0,0,0]).slice(); MAIN_OS_OFF.map(osNorm).forEach(os=>{ const u = ant.x && ant.x[os] && ant.x[os][sk]; if (u) for (let i=0;i<4;i++) s[i] -= u[i]; }); pv = { hh:(aUM?s[0]:0)+(aUP?s[2]:0), rs:(aUM?s[1]:0)+(aUP?s[3]:0) }; }
+      return totK.map(k=> k==='hh' ? '<td class="n">'+(v.hna?'n/a':(Math.round(pv.hh)===0?'—':fmtInt(pv.hh)))+'</td>' : '<td class="n">'+(Math.round(pv.rs)===0?'—':'R$ '+fmtBRL(pv.rs))+'</td>').join('')+
+             totK.map(k=> k==='hh' ? (v.hna ? '<td class="n dz">n/a</td>' : dl(v.hTot-pv.hh, false)) : dl(v.tot-pv.rs, true)).join('');
+    };
+    const tr = (cls, label, v, resp, sk, agg) => '<tr class="'+cls+'"><td class="d">'+label+'</td><td class="r">'+(resp||'')+'</td>'+V.cols.map(c=>'<td class="n'+(c.pr==='tot'?' t':'')+'">'+cellOf(v,c)+'</td>').join('')+'<td class="n t">'+pc(v)+'</td>'+extra(sk, v, agg)+'</tr>';
+    let body = tr('tot', 'Total Geral pendente', g, '', 'top:grand', true) + tr('sub', 'Pendente com a Techint (TCT)', tct, 'TCT', 'top:sub1', true) + tr('sub', 'Pendente com a Usiminas (USM)', usm, 'USM', 'top:sub2', true);
     B.secs.forEach(s=>{
-      const its = []; s.groups.forEach(gr=>gr.items.forEach(it=>{ const v = B.mkv(it,T); if (!z(v.tot) || !z(v.hTot)) its.push({ label:it.label, resp:it.resp==='Techint'?'TCT':'USM', v }); }));
+      const its = []; s.groups.forEach((gr,gi)=>gr.items.forEach((it,ii)=>{ const v = B.mkv(it,T); if (!z(v.tot) || !z(v.hTot)) its.push({ label:it.label, resp:it.resp==='Techint'?'TCT':'USM', v, k:'s'+s.idx+'g'+gi+'i'+ii }); }));
       if (!its.length) return;
-      body += tr('sec', esc(s.title), B.secTot(s,T));
-      its.forEach(i=>{ body += tr('it', esc(i.label), i.v, i.resp); });
+      body += tr('sec', esc(s.title), B.secTot(s,T), '', 's'+s.idx, false);
+      its.forEach(i=>{ body += tr('it', esc(i.label), i.v, i.resp, i.k, false); });
     });
-    const head = '<tr><th rowspan="2" class="d">Modalidade / Status pendente</th><th rowspan="2">Resp.</th>'+['moa','pci','tot'].filter(pr=>V.cols.some(c=>c.pr===pr)).map(pr=>'<th colspan="'+V.cols.filter(c=>c.pr===pr).length+'">'+nm[pr]+'</th>').join('')+'<th rowspan="2">%</th></tr>'+
-      '<tr>'+V.cols.map(c=>'<th>'+(c.kind==='hh'?'HH':'R$')+'</th>').join('')+'</tr>';
+    const head = '<tr><th rowspan="2" class="d">Modalidade / Status pendente</th><th rowspan="2">Resp.</th>'+['moa','pci','tot'].filter(pr=>V.cols.some(c=>c.pr===pr)).map(pr=>'<th colspan="'+V.cols.filter(c=>c.pr===pr).length+'">'+nm[pr]+'</th>').join('')+'<th rowspan="2">%</th>'+(totK.length ? '<th colspan="'+totK.length+'">TOTAL ANTERIOR · '+esc(ant.d)+'</th><th colspan="'+totK.length+'">Δ EVOLUÇÃO</th>' : '')+'</tr>'+
+      '<tr>'+V.cols.map(c=>'<th>'+(c.kind==='hh'?'HH':'R$')+'</th>').join('')+totK.concat(totK).map(k=>'<th>'+(k==='hh'?'HH':'R$')+'</th>').join('')+'</tr>';
     const kpi = (cls, lbl, v, sub) => '<div class="k '+cls+'"><span>'+lbl+'</span><b>'+v+'</b><small>'+sub+'</small></div>';
     const pT = gt ? tct.tot/gt*100 : 0, pU = gt ? usm.tot/gt*100 : 0, hh = v => v.hna ? '' : ' · '+fmtInt(v.hTot)+' HH';
     const css = '@page{size:A4 landscape;margin:9mm}*{box-sizing:border-box}html,body{margin:0;padding:0}body{font-family:"Segoe UI",Calibri,Arial,sans-serif;color:#1b2a3a;font-size:10.5px;zoom:.85;-webkit-print-color-adjust:exact;print-color-adjust:exact}'+
@@ -3391,7 +3403,7 @@ function pendPrintDoc(){
       '.ks{display:flex;gap:8px;margin:9px 0}.k{flex:1;border:1px solid #c9d3df;border-radius:7px;padding:7px 11px;background:#f6f8fb}.k span{display:block;font-size:8.5px;font-weight:700;letter-spacing:.08em;color:#5a7391}.k b{display:block;font-size:19px;margin:2px 0;color:#12305a}.k small{font-size:9px;color:#5a6f88}'+
       '.k.m{background:#fff7de;border-color:#e0b64a}.k.m b{color:#a86a00}.k.c b{color:#0b78b5}.k.u b{color:#b87400}'+
       'table{width:100%;border-collapse:collapse}th{background:#12305a;color:#fff;font-size:9.5px;padding:4px 6px;border:1px solid #12305a}td{border:1px solid #d6dde6;padding:3px 7px;font-size:10px}'+
-      'td.d{text-align:left}td.r{text-align:center;width:44px;color:#5a6f88;font-size:9px}td.n{text-align:right;white-space:nowrap}td.t{font-weight:700}.na{color:#8a98aa;font-style:italic}'+
+      'td.d{text-align:left}td.r{text-align:center;width:44px;color:#5a6f88;font-size:9px}td.n{text-align:right;white-space:nowrap}td.t{font-weight:700}td.du{color:#1e8e3e;font-weight:700}td.dd{color:#c0392b;font-weight:700}td.dz{color:#8a98aa}.na{color:#8a98aa;font-style:italic}'+
       'tr.tot td{background:#dfe8f2;font-weight:800;font-size:11px}tr.sub td{background:#eef3f8;font-weight:700}tr.sec td{background:#c9dcb0;font-weight:800;border-color:#b3c898}tr.it td.d{padding-left:20px}tr.it:nth-child(even) td{background:#fafbfd}'+
       '.ft{margin-top:7px;font-size:8.5px;color:#6b7c93;display:flex;justify-content:space-between}tr{page-break-inside:avoid}';
     return '<!doctype html><html><head><meta charset="utf-8"><title>Resumo de Pendências</title><style>'+css+'</style></head><body>'+
