@@ -1620,13 +1620,14 @@ function renderTableHTML(data, printMode){
   // "Total anterior" e delta (atual − anterior) da coluna Total Geral; sem foto, anterior = atual (delta zero)
   function cmpCells(values, opts, sk){
     const sem = '<td class="num cmp-ant cmp-zero">—</td><td class="num cmp-ant cmp-zero">—</td><td class="num cmp-dlt cmp-zero">—</td><td class="num cmp-dlt cmp-zero">—</td>';
-    const cur = values['__TOTAL__']; if (!cur || !sk || data.osOff) return sem;
+    const cur = values['__TOTAL__']; if (!cur || !sk) return sem;
+    const osX = (data.osOff||[]).map(osNorm); if (osX.length && cmpAnt.p && !cmpAnt.x) return sem;   // foto antiga, sem o detalhe por OS
     if (['tgf','tfr','tgl','tmed'].indexOf(sk)!==-1 && SELECTED_SECTIONS.size!==5) return sem;   // totais gerais seguem o filtro de Itens; a foto e do conjunto completo
     let pv = { hh:cur.hh, rs:cur.rs };
     if (cmpAnt.p){
       pv = { hh:0, rs:0 };
       const snap = cmpAnt.p[proj] && cmpAnt.p[proj][sk];
-      if (snap) data.cols.forEach(c=>{ if (c==='__TOTAL__') return; const a = snap[c]; if (a){ pv.hh += a[0]; pv.rs += a[1]; } });
+      if (snap) data.cols.forEach(c=>{ if (c==='__TOTAL__') return; const a = snap[c]; if (!a) return; let h = a[0], r = a[1]; osX.forEach(os=>{ const t = cmpAnt.x[os], u = t && t[proj] && t[proj][sk] && t[proj][sk][c]; if (u){ h -= u[0]; r -= u[1]; } }); pv.hh += h; pv.rs += r; });
     }
     const dl = (x, money, na) => { if (na) return '<td class="num cmp-dlt cmp-zero">n/a</td>'; if (Math.round(x)===0) return '<td class="num cmp-dlt cmp-zero">—</td>'; return '<td class="num cmp-dlt '+(x>0?'cmp-up':'cmp-dn')+'" title="'+(x>0?'Pendência aumentou':'Pendência diminuiu')+' desde '+esc(cmpAnt.d)+'">'+(x>0?'+':'−')+(money?fmtBRL(Math.abs(x)):fmtInt(Math.abs(x)))+'</td>'; };
     return '<td class="num cmp-ant'+(opts.noHH?' cmp-zero':'')+'">'+(opts.noHH?'n/a':(Math.round(pv.hh)===0?'—':fmtInt(pv.hh)))+'</td><td class="num cmp-ant">'+(Math.round(pv.rs)===0?'—':fmtBRL(pv.rs))+'</td>'+dl(cur.hh-pv.hh, false, opts.noHH)+dl(cur.rs-pv.rs, true, false);
@@ -3235,8 +3236,8 @@ function pendTableHTML(){
   const dlt = (x, money) => { if (Math.round(x)===0) return '<td class="pn-dlt pn-zero">—</td>'; return '<td class="pn-dlt '+(x>0?'pn-up':'pn-dn')+'" title="'+(x>0?'Pendência aumentou':'Pendência diminuiu')+' desde '+esc(ant.d)+'">'+(x>0?'+':'−')+(money?'R$ ':'')+(money?fmtBRL(Math.abs(x)):fmtInt(Math.abs(x)))+'</td>'; };
   const extraCells = (sk, v, agg) => {
     if (!totK.length) return '';
-    if ((agg && !aggOK) || MAIN_OS_OFF.length) return totK.map(()=>'<td class="pn-ant pn-zero">—</td>').join('')+totK.map(()=>'<td class="pn-dlt pn-zero">—</td>').join('');
-    let pv; if (!ant.k) pv = { hh:v.hTot, rs:v.tot }; else { const s = ant.k[sk] || [0,0,0,0]; pv = { hh:(antUseM?s[0]:0)+(antUseP?s[2]:0), rs:(antUseM?s[1]:0)+(antUseP?s[3]:0) }; }
+    if ((agg && !aggOK) || (MAIN_OS_OFF.length && ant.k && !ant.x)) return totK.map(()=>'<td class="pn-ant pn-zero">—</td>').join('')+totK.map(()=>'<td class="pn-dlt pn-zero">—</td>').join('');
+    let pv; if (!ant.k) pv = { hh:v.hTot, rs:v.tot }; else { const s = (ant.k[sk] || [0,0,0,0]).slice(); MAIN_OS_OFF.map(osNorm).forEach(os=>{ const u = ant.x && ant.x[os] && ant.x[os][sk]; if (u) for (let i=0;i<4;i++) s[i] -= u[i]; }); pv = { hh:(antUseM?s[0]:0)+(antUseP?s[2]:0), rs:(antUseM?s[1]:0)+(antUseP?s[3]:0) }; }
     return totK.map(k=> k==='hh' ? '<td class="pn-ant pn-num-a'+(v.hna?' pn-na':'')+'">'+(v.hna?'n/a':(Math.round(pv.hh)===0?'—':fmtInt(pv.hh)))+'</td>' : '<td class="pn-ant pn-num-a">'+(Math.round(pv.rs)===0?'—':'R$ '+fmtBRL(pv.rs))+'</td>').join('')+
            totK.map(k=> k==='hh' ? (v.hna ? '<td class="pn-dlt pn-na">n/a</td>' : dlt(v.hTot-pv.hh, false)) : dlt(v.tot-pv.rs, true)).join('');
   };
@@ -3554,14 +3555,14 @@ function pendFiltersHTML(){
 let PEND_SNAP_OUT = null;
 const pendSnapVals = v => [Math.round((v.hMoa||0)*100)/100, Math.round((v.moa||0)*100)/100, Math.round((v.hPci||0)*100)/100, Math.round((v.pci||0)*100)/100];
 const dmyShort = iso => { const d = new Date(iso); return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+String(d.getFullYear()).slice(-2); };
-function mainAntInfo(){ const a = RAW_MAIN_ANTERIOR && RAW_MAIN_ANTERIOR[0]; return a && a.p ? { d:a.d, p:a.p } : { d:dmyShort(DATA_ASOF), p:null }; }
+function mainAntInfo(){ const a = RAW_MAIN_ANTERIOR && RAW_MAIN_ANTERIOR[0]; return a && a.p ? { d:a.d, p:a.p, x:a.x||null } : { d:dmyShort(DATA_ASOF), p:null, x:null }; }
 // valores por linha e por mes da tabela principal (todos os meses e itens), independente dos filtros da tela
-function mainSnapNow(){
+function mainSnapNow(useOs){
   const sv = { m:DISPLAY_MONTHS, s:SELECTED_SECTIONS }, out = {};
   DISPLAY_MONTHS = ALL_MONTHS.slice(); SELECTED_SECTIONS = new Set(ALL_SECTIONS);
   try {
     ['GERAL','MOA','PCI'].forEach(pj=>{
-      const d = buildTable(pj), o = {};
+      const d = buildTable(pj, useOs), o = {};
       const put = (k, vals) => { const m = {}; d.cols.forEach(c=>{ if (c==='__TOTAL__') return; const v = vals && vals[c]; if (v) m[c] = [Math.round((v.hh||0)*100)/100, Math.round((v.rs||0)*100)/100]; }); o[k] = m; };
       put('s1', (()=>{ const x = {}; d.cols.forEach(c=>x[c] = d.s1values[c].total); return x; })());
       d.s1items.forEach((l,i)=>{ const x = {}; d.cols.forEach(c=>x[c] = d.s1values[c].perItem[i]); put('s1_'+i, x); });
@@ -3577,22 +3578,45 @@ function mainSnapNow(){
   } finally { DISPLAY_MONTHS = sv.m; SELECTED_SECTIONS = sv.s; }
   return out;
 }
-function pendAntInfo(){ const a = RAW_PEND_ANTERIOR && RAW_PEND_ANTERIOR[0]; return a && a.k ? { d:a.d, k:a.k } : { d:dmyShort(DATA_ASOF), k:null }; }
+function pendAntInfo(){ const a = RAW_PEND_ANTERIOR && RAW_PEND_ANTERIOR[0]; return a && a.k ? { d:a.d, k:a.k, x:a.x||null } : { d:dmyShort(DATA_ASOF), k:null, x:null }; }
 // valores de todas as linhas (todos os meses, MOA + PCI, todas as modalidades), independente dos filtros da tela
-function pendSnapshotNow(){
+function pendSnapshotNow(useOs){
   const sv = { m:DISPLAY_MONTHS, p:PEND_PROJS.slice(), o:PEND_MODS.slice(), me:PEND_MESES }, out = {};
   PEND_PROJS.length = 0; PEND_PROJS.push('MOA','PCI'); PEND_MODS.length = 0; PEND_MODS.push(0,1,2); PEND_MESES = null; DISPLAY_MONTHS = ALL_MONTHS.slice();
-  PEND_SNAP_OUT = out; OS_IGNORE = true;
+  PEND_SNAP_OUT = out; OS_IGNORE = !useOs;
   try { pendTableHTML(); } finally { OS_IGNORE = false; PEND_SNAP_OUT = null; DISPLAY_MONTHS = sv.m; PEND_MESES = sv.me; PEND_PROJS.length = 0; sv.p.forEach(x=>PEND_PROJS.push(x)); PEND_MODS.length = 0; sv.o.forEach(x=>PEND_MODS.push(x)); }
   return out;
+}
+// contribuicao de cada OS nas fotos (foto completa - foto sem a OS), para o "Total anterior" tambem respeitar as OS retiradas
+function snapPorOS(){
+  const main = {}, pend = {}, sv = MAIN_OS_OFF;
+  const oss = new Set();
+  [RAW_PEND_FISCAL, RAW_FISCAL_OUTROS, RAW_FISCAL_PENDENTE_DETAIL].forEach(a=>(a||[]).forEach(r=>{ const o = osNorm(r.os||r.fad||''); if (o) oss.add(o); }));
+  try {
+    const fullM = mainSnapNow(false), fullP = pendSnapshotNow(false);
+    oss.forEach(os=>{
+      MAIN_OS_OFF = [os];
+      const m = mainSnapNow(true), p = pendSnapshotNow(true), mo = {}, po = {};
+      Object.keys(fullM).forEach(pj=>Object.keys(fullM[pj]).forEach(sk=>{
+        const a = fullM[pj][sk], b = (m[pj]||{})[sk] || {}, d = {};
+        Object.keys(a).forEach(mes=>{ const x = a[mes], y = b[mes] || [0,0], dh = Math.round((x[0]-y[0])*100)/100, dr = Math.round((x[1]-y[1])*100)/100; if (dh || dr) d[mes] = [dh, dr]; });
+        if (Object.keys(d).length){ (mo[pj] = mo[pj] || {})[sk] = d; }
+      }));
+      Object.keys(fullP).forEach(sk=>{ const a = fullP[sk], b = p[sk] || [0,0,0,0], d = a.map((v,i)=>Math.round((v-b[i])*100)/100); if (d.some(v=>v)) po[sk] = d; });
+      if (Object.keys(mo).length) main[os] = mo;
+      if (Object.keys(po).length) pend[os] = po;
+    });
+  } finally { MAIN_OS_OFF = sv; }
+  return { main, pend };
 }
 // antes de trocar os dados: se a data mudou, os dados que estavam na tela viram o "Total anterior"; no mesmo dia, mantem a foto
 function pendFotoAntesDeAtualizar(novoIso){
   try {
     const dia = iso => { const d = new Date(iso); return d.getFullYear()*10000 + (d.getMonth()+1)*100 + d.getDate(); };
     if (DATA_ASOF && dia(DATA_ASOF) !== dia(novoIso)){
-      RAW_PEND_ANTERIOR = [{ d:dmyShort(DATA_ASOF), k:pendSnapshotNow() }];
-      RAW_MAIN_ANTERIOR = [{ d:dmyShort(DATA_ASOF), p:mainSnapNow() }];
+      const sx = snapPorOS();
+      RAW_PEND_ANTERIOR = [{ d:dmyShort(DATA_ASOF), k:pendSnapshotNow(), x:sx.pend }];
+      RAW_MAIN_ANTERIOR = [{ d:dmyShort(DATA_ASOF), p:mainSnapNow(), x:sx.main }];
     }
   } catch(e){ console.warn('foto do resumo de pendencias falhou:', e); }
   DATA_ASOF = novoIso;
