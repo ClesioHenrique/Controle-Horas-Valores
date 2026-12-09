@@ -608,6 +608,12 @@ table.rep td.desc{white-space:normal;}
 /* tabela principal: a coluna Descricao se ajusta ao maior texto e cada item fica sempre em uma linha
    (as linhas de FR'S Emitidas continuam podendo quebrar) */
 table.rep.main-rep{table-layout:auto;}
+.os-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#fff59d;border:1px solid #e6c800;border-radius:10px;padding:7px 12px;margin:8px 0;position:relative;z-index:30;}
+.os-bar .os-ttl{font-weight:800;color:#5d4a00;font-size:13px;}
+.os-bar .os-hint{font-size:11px;color:#6b5a10;}
+.os-bar .os-panel{z-index:60;}
+.os-bar .os-list{max-height:260px;overflow:auto;}
+table.rep td.os-note{background:#fff59d;color:#5d4a00;font-weight:700;font-size:12px;text-align:left;padding:4px 8px;}
 table.rep td.cmp-ant{color:var(--text-muted);}
 table.rep td.cmp-dlt{font-weight:800;}
 table.rep td.cmp-up{color:#c0392b;}
@@ -1109,6 +1115,7 @@ try { if (localStorage.getItem('darkTheme') === '1') document.documentElement.cl
           <button class="tab-btn" data-proj="FLUXO">Fluxo até a FR</button>
         </div>
       </div>
+      <div class="os-bar" id="os-bar" style="display:none"></div>
       <div class="kpi-strip" id="kpi-strip"></div>
     </div>
   </div>
@@ -1365,9 +1372,15 @@ function pctOf(val, base){
   return val.rs / base.rs;
 }
 
-function buildTable(proj){
-  const pend = filterProj(RAW_PENDENCIAS, proj);
-  const extr = filterProj(RAW_EXTRATO, proj);
+// Filtro de OS da tabela principal (so Geral / MOA / PCI): os valores passam a vir das planilhas de detalhe (que trazem a OS e fecham com os
+// totais da planilha). FIA, RATEIO, 3.3 Medido e "Horas a subir" nao tem OS na planilha e ficam zerados enquanto o filtro estiver ligado.
+let MAIN_OS_SEL = [], MAIN_OS_OPEN = false, MAIN_OS_Q = '';
+function buildTable(proj, useOs){
+  const osSel = useOs ? MAIN_OS_SEL.map(osNorm) : [];
+  const osOn = osSel.length > 0;
+  const osIn = r => osSel.includes(osNorm(r.os||r.fad||''));
+  const pend = osOn ? filterProj(RAW_PEND_FISCAL, proj).filter(osIn) : filterProj(RAW_PENDENCIAS, proj);
+  const extr = osOn ? filterProj(RAW_FISCAL_OUTROS.concat(RAW_FISCAL_PENDENTE_DETAIL.map(r=>Object.assign({}, r, { situacao:'Pendente de aprovação' }))), proj).filter(osIn) : filterProj(RAW_EXTRATO, proj);
 
   // categorias fixas conhecidas na base atual (usadas p/ excluir do "outras")
   const knownPend = new Set(PEND_FIXED);
@@ -1389,7 +1402,7 @@ function buildTable(proj){
     const alvo = normSit(label);
     return sumWhere(extr, r=>normSit(r.situacao)===alvo, month);
   }
-  const medidoFR = filterProj(RAW_MEDIDO_FR, proj);
+  const medidoFR = osOn ? [] : filterProj(RAW_MEDIDO_FR, proj);
   function medidoFRFor(month){
     return sumWhere(medidoFR, r=>true, month);
   }
@@ -1400,7 +1413,7 @@ function buildTable(proj){
   const rows = [];
   const s1items = [...PEND_FIXED, PEND_OUTRAS_LABEL, PEND_TAIL];
   s1items.splice(s1items.indexOf('RDC não está aprovada'), 0, PEND_SUBIR_LABEL);
-  const aSubir = filterProj(RAW_FAD_A_SUBIR, proj);
+  const aSubir = osOn ? [] : filterProj(RAW_FAD_A_SUBIR, proj);
   const s1values = {};
   cols.forEach(c=>{
     const m = c==='__TOTAL__' ? null : c;
@@ -1449,10 +1462,10 @@ function buildTable(proj){
   });
 
   // ---- FIA e RATEIO (aba "FAD_FIA & RATEIO", só linhas TECHINT / TECHINT_RATEIO_RETROATIVO) ----
-  const fiaExtr = filterProj(RAW_FIA_EXTRATO, proj);
-  const rateioExtr = filterProj(RAW_RATEIO_EXTRATO, proj);
-  const fiaMedido = filterProj(RAW_FIA_MEDIDO, proj);
-  const rateioMedido = filterProj(RAW_RATEIO_MEDIDO, proj);
+  const fiaExtr = osOn ? [] : filterProj(RAW_FIA_EXTRATO, proj);
+  const rateioExtr = osOn ? [] : filterProj(RAW_RATEIO_EXTRATO, proj);
+  const fiaMedido = osOn ? [] : filterProj(RAW_FIA_MEDIDO, proj);
+  const rateioMedido = osOn ? [] : filterProj(RAW_RATEIO_MEDIDO, proj);
   function fiaSituacaoFor(label, month){ return sumWhere(fiaExtr, r=>r.situacao===label, month); }
   function rateioSituacaoFor(label, month){ return sumWhere(rateioExtr, r=>r.situacao===label, month); }
   function fiaMedidoFor(month){ return sumWhere(fiaMedido, r=>true, month); }
@@ -1498,6 +1511,7 @@ function buildTable(proj){
   });
 
   return {
+    osFilter: osOn ? MAIN_OS_SEL.slice() : null,
     proj, cols, s1items, s1values, s2values, s3values, s3sub1values, s3sub2values, s3sub3values, totalGeral,
     fiaSubvalues, fiaSub5values, fiaTotal, rateioSubvalues, rateioSub5values, rateioTotal,
     fiaRateioTotal, totalGlobal, totalMedidoFR
@@ -1537,7 +1551,7 @@ document.addEventListener('dblclick', e=>{
   const proj = td.dataset.extProj, col = td.dataset.extCol, labels = MAIN_EXT[proj+'|'+td.dataset.ext]; if (!labels || !labels.length) return;
   const kind = (td.cellIndex - 2) % 3 === 0 ? 'hh' : 'rs';
   const title = labels.length===1 ? labels[0] : (td.parentNode.cells[1] ? td.parentNode.cells[1].textContent.trim() : 'FADS');
-  PEND_SCOPES['__main'] = { title, items: labels.map(l=>({ sec:0, label:l, resp:'' })), mes: col==='__TOTAL__' ? null : col };
+  PEND_SCOPES['__main'] = { os: MAIN_OS_SEL.slice(), title, items: labels.map(l=>({ sec:0, label:l, resp:'' })), mes: col==='__TOTAL__' ? null : col };
   try { window.getSelection().removeAllRanges(); } catch(_){}
   openPendExtratoModal('__main', proj==='GERAL' ? 'tot' : proj.toLowerCase(), kind);
 });
@@ -1590,6 +1604,7 @@ function renderTableHTML(data, printMode){
 
   // espacinho entre o cabecalho e a banda "FADS"
   html += '<tr class="sep-row"><td colspan="'+nCols+'"></td></tr>';
+  if (data.osFilter) html += '<tr><td class="os-note" colspan="'+nCols+'">Filtro de OS ativo ('+data.osFilter.length+'): '+esc(data.osFilter.length<=6 ? data.osFilter.join(', ') : data.osFilter.slice(0,6).join(', ')+' e mais '+(data.osFilter.length-6))+' — só as FADS dessas OS. FIA, RATEIO, 3.3 Medido e Horas a subir não têm OS na planilha e ficam zerados.</td></tr>';
 
   // banda "FADS" (mesmo padrao da banda "FIA / RATEIO")
   html += '<tr><td class="title-band" colspan="'+nCols+'">FADS</td></tr>';
@@ -1603,7 +1618,7 @@ function renderTableHTML(data, printMode){
   // "Total anterior" e delta (atual − anterior) da coluna Total Geral; sem foto, anterior = atual (delta zero)
   function cmpCells(values, opts, sk){
     const sem = '<td class="num cmp-ant cmp-zero">—</td><td class="num cmp-ant cmp-zero">—</td><td class="num cmp-dlt cmp-zero">—</td><td class="num cmp-dlt cmp-zero">—</td>';
-    const cur = values['__TOTAL__']; if (!cur || !sk) return sem;
+    const cur = values['__TOTAL__']; if (!cur || !sk || data.osFilter) return sem;
     if (['tgf','tfr','tgl','tmed'].indexOf(sk)!==-1 && SELECTED_SECTIONS.size!==5) return sem;   // totais gerais seguem o filtro de Itens; a foto e do conjunto completo
     let pv = { hh:cur.hh, rs:cur.rs };
     if (cmpAnt.p){
@@ -3367,7 +3382,7 @@ function pendPrintAllDoc(keys){
   const stamp = 'Gerado em '+new Date().toLocaleString('pt-BR');
   const secs = keys.map(key=>{
     let body = '', head = '';
-    if (key==='GERAL' || key==='MOA' || key==='PCI'){ const data = buildTable(key); head = names[key]; body = renderKpiStrip(key, data)+renderTableHTML(data, true); }
+    if (key==='GERAL' || key==='MOA' || key==='PCI'){ const data = buildTable(key, true); head = names[key]; body = renderKpiStrip(key, data)+renderTableHTML(data, true); }
     else if (key==='RDC'){ head = names[key]; body = renderRdcKpiStrip()+renderRdcHTML('GERAL')+renderFiscalDetailHTML('GERAL'); }
     else body = pendPrintBodyHTML();
     const hdr = key==='PEND' ? '' : '<div class="ph"><h1>'+esc(head)+' — Medição (Techint)</h1><small>'+esc(DISPLAY_MONTHS.join(' · '))+'<br>'+stamp+'</small></div>';
@@ -3750,6 +3765,7 @@ function pendDetailRowsFor(scope){
     else if (n.indexOf('medicao em andamento')===0) pushRows(RAW_FISCAL_OUTROS.filter(r=>evolNorm(r.situacao).indexOf('medicao em andamento')===0), r=>std(r, it.label));
     else if (n.indexOf('medido')===0) pushRows(RAW_MEDIDO_FR_DETAIL, r=>({ projeto:r.projeto, mesano:r.mesano, fiscal:'(sem fiscal — FR medida, por FR)', os:r.med, rdc:'FR '+r.sapmed, hh:r.hh||0, rs:r.rs||0, status:it.label }));
   });
+  if (scope.os && scope.os.length){ const so = scope.os.map(osNorm); return out.filter(r=>so.includes(String(r.os||'').trim())); }
   if (PEND_OS_SEL.length || PEND_FISC_SEL.length) return out.filter(r=>(!PEND_OS_SEL.length || PEND_OS_SEL.map(osNorm).includes(String(r.os||'').trim())) && (!PEND_FISC_SEL.length || PEND_FISC_SEL.includes(String(r.fiscal||'').trim())));
   return out;
 }
@@ -5039,8 +5055,45 @@ function bmApplyWidths(){
 let BM_DRAG = false;
 document.addEventListener('mousedown', e=>{ BM_DRAG = !!(e.target.closest && e.target.closest('#bm-resumo .col-resize-handle')); }, true);   // captura: a alça para a propagação do evento
 document.addEventListener('mouseup', ()=>{ if (BM_DRAG){ BM_DRAG = false; setTimeout(bmApplyWidths, 0); } });
+function mainOsList(proj){
+  const s = new Set(MAIN_OS_SEL);
+  [RAW_PEND_FISCAL, RAW_FISCAL_PENDENTE_DETAIL, RAW_FISCAL_OUTROS].forEach(a=>filterProj(a||[], proj).forEach(r=>{ if (!DISPLAY_MONTHS.includes(r.mesano)) return; const o = osNorm(r.os||r.fad||''); if (o) s.add(o); }));
+  return Array.from(s).sort((a,b)=>a.localeCompare(b,'pt-BR',{numeric:true}));
+}
+function osBarRefresh(active){
+  const el = document.getElementById('os-bar'); if (!el) return;
+  if (!(active==='GERAL' || active==='MOA' || active==='PCI')){ el.style.display = 'none'; el.innerHTML = ''; return; }
+  const oldList = el.querySelector('.os-list'), top = oldList ? oldList.scrollTop : 0;
+  const all = mainOsList(active), n = MAIN_OS_SEL.length, q = MAIN_OS_Q.toLowerCase();
+  const lbl = !n ? 'Todas as OS ('+all.length+')' : (n<=2 ? MAIN_OS_SEL.join(', ') : n+' OS selecionadas');
+  el.style.display = '';
+  el.innerHTML = '<span class="os-ttl">🔎 OS envolvidas no relatório</span><span class="pn-mdrop"><button type="button" class="evol-chip'+(n?' on':'')+' pn-mbtn" data-os-open="1">'+esc(lbl)+' ▾</button>'+
+    (MAIN_OS_OPEN ? '<div class="os-panel pn-mpanel"><input type="text" class="pn-msq" data-os-q="1" placeholder="buscar OS…" value="'+esc(MAIN_OS_Q)+'"><div class="pn-mq"><button type="button" class="evol-quick" data-os-all="1">Marcar listadas</button><button type="button" class="evol-quick" data-os-clr="1">Limpar (todas)</button></div>'+
+      '<div class="pn-stlist os-list">'+all.map(l=>'<label'+(q && !l.toLowerCase().includes(q)?' style="display:none"':'')+'><input type="checkbox" data-os-cb value="'+esc(l)+'"'+(MAIN_OS_SEL.includes(l)?' checked':'')+'> '+esc(l)+'</label>').join('')+'</div></div>' : '')+'</span>'+
+    (n ? '<button type="button" class="evol-quick" data-os-clr="1">✕ Limpar filtro</button><span class="os-hint">só as FADS destas OS · FIA, RATEIO, 3.3 Medido e Horas a subir ficam zerados (não têm OS) · sem comparativo anterior</span>' : '<span class="os-hint">escolha uma ou mais OS para filtrar o painel e a tabela abaixo</span>');
+  const nl = el.querySelector('.os-list'); if (nl) nl.scrollTop = top;
+}
+document.addEventListener('click', e=>{
+  const act = () => document.querySelector('.tab-btn.active').dataset.proj;
+  if (e.target.closest('[data-os-open]')){ MAIN_OS_OPEN = !MAIN_OS_OPEN; MAIN_OS_Q = ''; osBarRefresh(act()); return; }
+  if (e.target.closest('[data-os-all]')){ const q = MAIN_OS_Q.toLowerCase(); mainOsList(act()).forEach(l=>{ if ((!q || l.toLowerCase().includes(q)) && !MAIN_OS_SEL.includes(l)) MAIN_OS_SEL.push(l); }); render(); return; }
+  if (e.target.closest('[data-os-clr]')){ MAIN_OS_SEL = []; render(); return; }
+  if (MAIN_OS_OPEN && !e.target.closest('.os-panel')){ MAIN_OS_OPEN = false; MAIN_OS_Q = ''; osBarRefresh(act()); }
+});
+document.addEventListener('change', e=>{
+  const cb = e.target.closest && e.target.closest('input[data-os-cb]'); if (!cb) return;
+  const i = MAIN_OS_SEL.indexOf(cb.value);
+  if (cb.checked && i===-1) MAIN_OS_SEL.push(cb.value); else if (!cb.checked && i!==-1) MAIN_OS_SEL.splice(i,1);
+  render();
+});
+document.addEventListener('input', e=>{
+  if (!e.target || !e.target.matches || !e.target.matches('input[data-os-q]')) return;
+  MAIN_OS_Q = e.target.value; const q = MAIN_OS_Q.toLowerCase();
+  e.target.parentNode.querySelectorAll('.os-list label').forEach(l=>{ l.style.display = (!q || l.textContent.toLowerCase().includes(q)) ? '' : 'none'; });
+});
 function render(){
   const active = document.querySelector('.tab-btn.active').dataset.proj;
+  osBarRefresh(active);
   updateBmResumo(active);
   // grafico de percentual fica depois do BM x Recebimento (so em Geral / MOA / PCI): guarda se estava aberto e limpa
   const chartHost = document.getElementById('status-chart');
@@ -5114,7 +5167,7 @@ function render(){
     if (noteM) noteM.addEventListener('input', ()=>{ try { localStorage.setItem('freenote_'+noteM.dataset.proj, noteM.value); } catch(e){} });
     return;
   }
-  const data = buildTable(active);
+  const data = buildTable(active, true);
   document.getElementById('content').innerHTML = chartsPanelHTML() + renderTableHTML(data) + renderFreeNoteHTML(active) + renderRdcHTML(active) + renderFiscalDetailHTML(active) + renderFrsEmitidasHTML(active);
   chartHost.innerHTML = statusChartHTML();
   document.getElementById('kpi-strip').innerHTML = renderKpiStrip(active, data);
@@ -6249,7 +6302,7 @@ function exportPDF(){
   EXPORT_CONTEXT = true;
   const mobilePage = '<div class="print-page"><div class="print-page-fit">'+renderMobilePendenteHTML()+renderFreeNoteHTML('MOBILE_PENDENTE')+'</div></div>';
   container.innerHTML = projs.map(p => {
-    pageData[p] = buildTable(p);
+    pageData[p] = buildTable(p, true);
     // prefixo por pagina (print-GERAL-, print-MOA-, print-PCI-) pra nao colidir com os ids dos
     // graficos ja existentes na tela (#donut-status-ring etc.) nem entre as 3 paginas impressas
     const charts = INCLUDE_CHARTS_IN_PRINT ? chartsPanelHTML('print-'+p+'-') : '';
@@ -6402,7 +6455,7 @@ async function exportPDFHiRes(){
       if (k.slice(-2)==='#2') inner = resumosPendHTML(k.slice(0,-2));
       else if (k==='MOBILE_PENDENTE') inner = renderMobilePendenteHTML() + renderFreeNoteHTML('MOBILE_PENDENTE');
       else {
-        data = buildTable(k);
+        data = buildTable(k, true);
         inner = (INCLUDE_CHARTS_IN_PRINT ? chartsPanelHTML('print-'+k+'-') : '') + renderTableHTML(data, true) + renderFreeNoteHTML(k);   // FR'S Emitidas e Resumo de Pendencias ficam fora do PDF
       }
       container.innerHTML = '<div class="print-page'+(data ? ' pg-main' : '')+'"><div class="print-page-fit">'+inner+'</div></div>';
@@ -6459,7 +6512,7 @@ async function copyCurrentTabAsImage(opt){
         proj==='EVOL' ? renderEvolHTML(true) + renderFreeNoteHTML(proj) :
         proj==='PEND' ? renderPendHTML(true) + renderFreeNoteHTML(proj) :
         resumo ? (resumo==='rdc' ? renderRdcHTML(proj) : renderFiscalDetailHTML(proj)) :
-        renderTableHTML(buildTable(proj), true)) +   // so o resumo geral (a tabela)
+        renderTableHTML(buildTable(proj, true), true)) +   // so o resumo geral (a tabela)
       '</div></div>';
     EXPORT_CONTEXT = false;
     if (resumo && !container.querySelector('.fiscal-block')) throw new Error('nenhum mes marcado no resumo');
