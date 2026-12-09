@@ -3582,11 +3582,32 @@ function pendOsPanelHTML(){
     const filt = (PEND_OS?'<b>'+esc(PEND_OS)+'</b> ':'')+(PEND_FISC?'Fiscal <b>'+esc(PEND_FISC)+'</b>':'');
     return '<div class="pend-ospanel pend-xlpanel" data-xl-title="'+esc(r.title)+'" data-xl-sub="'+esc(r.sub)+'">'+
       '<div class="pop-h" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span style="flex:1 1 auto"><span style="font-size:15px;font-weight:700;color:var(--navy)">'+esc(r.title)+'</span><br><span style="font-weight:400;font-size:12px">Filtro: '+filt+' — o que as FADS têm referenciado</span></span>'+
+      '<button type="button" class="pend-xlbtn" data-pn-prt="1" title="Imprimir este resumo exatamente como está na tela (linhas abertas / fechadas)">🖨</button>'+
       '<button type="button" class="pend-xlbtn" data-pn-xlc="1" title="Copiar para colar no Excel (mantém o visual)">📋</button>'+
       '<button type="button" class="pend-xlbtn" data-pn-xl="1" title="Baixar em Excel (.xlsx), com as OS agrupadas">📊</button></div>'+r.body+'</div>';
   });
 }
 // 📋 / 📊 do painel amarelo (OS / Fiscal): usam as mesmas rotinas do extrato em janela
+// 🖨 do painel amarelo: imprime o painel como esta na tela (iframe oculto com os mesmos estilos, A4 paisagem)
+document.getElementById('content').addEventListener('click', e=>{
+  if (!e.target.closest('[data-pn-prt]')) return;
+  const box = e.target.closest('.pend-xlpanel'); if (!box) return;
+  const cl = box.cloneNode(true);
+  cl.querySelectorAll('.pend-xlbtn,.ar-bar').forEach(n=>n.remove());
+  const css = Array.from(document.querySelectorAll('style')).map(s=>s.outerHTML).join('\n');
+  const old = document.getElementById('pn-print-frame'); if (old) old.remove();
+  const fr = document.createElement('iframe'); fr.id = 'pn-print-frame';
+  fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+  document.body.appendChild(fr);
+  const d = fr.contentWindow.document; d.open();
+  d.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(box.dataset.xlTitle||'Resumo')+'</title>'+css+
+    '<style>@page{size:A4 landscape;margin:8mm}html,body{background:#fff !important;margin:0;zoom:1 !important}'+
+    '.pend-ospanel{overflow:visible !important;margin:0 !important;box-shadow:none !important}'+
+    '*{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important}'+
+    'tr{break-inside:avoid}thead{display:table-header-group}</style></head><body>'+cl.outerHTML+'</body></html>');
+  d.close();
+  setTimeout(()=>{ try{ fr.contentWindow.focus(); fr.contentWindow.print(); }catch(_){} }, 400);
+});
 document.getElementById('content').addEventListener('click', e=>{
   const c = e.target.closest('[data-pn-xlc]'), x = e.target.closest('[data-pn-xl]'); if (!c && !x) return;
   const box = e.target.closest('.pend-xlpanel'); if (!box) return;
