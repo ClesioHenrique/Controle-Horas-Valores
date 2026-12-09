@@ -608,6 +608,7 @@ table.rep td.desc{white-space:normal;}
 /* tabela principal: a coluna Descricao se ajusta ao maior texto e cada item fica sempre em uma linha
    (as linhas de FR'S Emitidas continuam podendo quebrar) */
 table.rep.main-rep{table-layout:auto;}
+body.printing .os-bar{display:none !important;}
 .os-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#fff59d;border:1px solid #e6c800;border-radius:10px;padding:7px 12px;margin:8px 0;position:relative;z-index:30;}
 .os-bar .os-ttl{font-weight:800;color:#5d4a00;font-size:13px;}
 .os-bar .os-hint{font-size:11px;color:#6b5a10;}
@@ -1115,7 +1116,6 @@ try { if (localStorage.getItem('darkTheme') === '1') document.documentElement.cl
           <button class="tab-btn" data-proj="FLUXO">Fluxo até a FR</button>
         </div>
       </div>
-      <div class="os-bar" id="os-bar" style="display:none"></div>
       <div class="kpi-strip" id="kpi-strip"></div>
     </div>
   </div>
@@ -5062,6 +5062,7 @@ function mainOsList(proj){
 }
 function osBarRefresh(active){
   const el = document.getElementById('os-bar'); if (!el) return;
+  if (EXPORT_CONTEXT){ el.style.display = 'none'; el.innerHTML = ''; return; }
   if (!(active==='GERAL' || active==='MOA' || active==='PCI')){ el.style.display = 'none'; el.innerHTML = ''; return; }
   const oldList = el.querySelector('.os-list'), top = oldList ? oldList.scrollTop : 0;
   const all = mainOsList(active), n = MAIN_OS_SEL.length, q = MAIN_OS_Q.toLowerCase();
@@ -5093,7 +5094,6 @@ document.addEventListener('input', e=>{
 });
 function render(){
   const active = document.querySelector('.tab-btn.active').dataset.proj;
-  osBarRefresh(active);
   updateBmResumo(active);
   // grafico de percentual fica depois do BM x Recebimento (so em Geral / MOA / PCI): guarda se estava aberto e limpa
   const chartHost = document.getElementById('status-chart');
@@ -5168,8 +5168,9 @@ function render(){
     return;
   }
   const data = buildTable(active, true);
-  document.getElementById('content').innerHTML = chartsPanelHTML() + renderTableHTML(data) + renderFreeNoteHTML(active) + renderRdcHTML(active) + renderFiscalDetailHTML(active) + renderFrsEmitidasHTML(active);
+  document.getElementById('content').innerHTML = chartsPanelHTML() + '<div class="os-bar" id="os-bar"></div>' + renderTableHTML(data) + renderFreeNoteHTML(active) + renderRdcHTML(active) + renderFiscalDetailHTML(active) + renderFrsEmitidasHTML(active);
   chartHost.innerHTML = statusChartHTML();
+  osBarRefresh(active);
   document.getElementById('kpi-strip').innerHTML = renderKpiStrip(active, data);
   updateMonthFilterSummary();
   updateItemFilterSummary();
