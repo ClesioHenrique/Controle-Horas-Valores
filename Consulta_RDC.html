@@ -159,8 +159,8 @@ table.pend-tbl td.pn-pct{text-align:center;font-variant-numeric:tabular-nums;}
 table.pend-tbl td.pn-ant,table.pend-tbl td.pn-dlt{text-align:right;font-variant-numeric:tabular-nums;}
 table.pend-tbl td.pn-ant{color:var(--text-muted);}
 table.pend-tbl td.pn-dlt{font-weight:800;}
-table.pend-tbl td.pn-up{color:#c0392b;}
-table.pend-tbl td.pn-dn{color:#1e8e3e;}
+table.pend-tbl td.pn-up{color:#1e8e3e;}
+table.pend-tbl td.pn-dn{color:#c0392b;}
 table.pend-tbl td.pn-zero{color:var(--text-muted);text-align:center;font-weight:400;}
 table.pend-tbl td.pn-item{text-align:center;font-weight:800;}
 table.pend-tbl td.pn-obs{font-size:11.5px;color:var(--text-muted);white-space:normal;}
@@ -617,8 +617,8 @@ body.printing .os-bar{display:none !important;}
 table.rep td.os-note{background:#fff59d;color:#5d4a00;font-weight:700;font-size:12px;text-align:left;padding:4px 8px;}
 table.rep td.cmp-ant{color:var(--text-muted);}
 table.rep td.cmp-dlt{font-weight:800;}
-table.rep td.cmp-up{color:#c0392b;}
-table.rep td.cmp-dn{color:#1e8e3e;}
+table.rep td.cmp-up{color:#1e8e3e;}
+table.rep td.cmp-dn{color:#c0392b;}
 table.rep td.cmp-zero{color:var(--text-muted);text-align:center;font-weight:400;font-style:normal;}
 table.rep th.cmp-head{background:#fff2cc;color:#042341;}
 table.pend-tbl th{white-space:nowrap;}
@@ -631,8 +631,8 @@ table.rep td.cmp-dlt:not(:has(+ td.cmp-dlt)), table.rep th.cmp-head:not(:has(+ t
 table.pend-tbl th.pn-cmph[colspan], table.rep th.cmp-head[colspan]{border-top:3px solid #d00000 !important;}
 table.pend-tbl tbody tr:last-child td.pn-ant, table.pend-tbl tbody tr:last-child td.pn-dlt, table.rep tbody tr:last-child td.cmp-ant, table.rep tbody tr:last-child td.cmp-dlt{border-bottom:3px solid #d00000 !important;}
 table.rep tr.total-geral td.cmp-ant, table.rep tr.total-global td.cmp-ant, table.rep tr.total-medido td.cmp-ant, table.rep tr.total-geral td.cmp-zero, table.rep tr.total-global td.cmp-zero, table.rep tr.total-medido td.cmp-zero{color:#fff !important;}
-table.rep tr.total-geral td.cmp-up, table.rep tr.total-global td.cmp-up, table.rep tr.total-medido td.cmp-up{color:#ff9d93 !important;}
-table.rep tr.total-geral td.cmp-dn, table.rep tr.total-global td.cmp-dn, table.rep tr.total-medido td.cmp-dn{color:#86e594 !important;}
+table.rep tr.total-geral td.cmp-up, table.rep tr.total-global td.cmp-up, table.rep tr.total-medido td.cmp-up{color:#86e594 !important;}
+table.rep tr.total-geral td.cmp-dn, table.rep tr.total-global td.cmp-dn, table.rep tr.total-medido td.cmp-dn{color:#ff9d93 !important;}
 table.rep.main-rep th, table.rep.main-rep td{padding-left:4px;padding-right:4px;}   /* compensa a coluna Descricao mais larga */
 table.rep.main-rep td.desc{padding-left:8px;}
 table.rep.main-rep tr:not([class*="ariba"]) td.desc{white-space:nowrap;}
@@ -672,8 +672,8 @@ tr.sec3.bgwhite td{background:#fff;}
 tr.total-geral td{background:var(--navy);color:#fff;font-weight:800;}
 td.obs{text-align:center;font-size:11px;font-weight:700;color:var(--text-muted);}
 #mobile-pend-tbl .mp-os{font-size:10.5px;font-weight:400;color:var(--text-muted);line-height:1.2;white-space:normal;}
-#mobile-pend-tbl td.cmp-up{background:#fdecea;}
-#mobile-pend-tbl td.cmp-dn{background:#e8f5e9;}
+#mobile-pend-tbl td.cmp-up{background:#e8f5e9;}
+#mobile-pend-tbl td.cmp-dn{background:#fdecea;}
 td.obs.obs-fis{text-align:left;white-space:normal;line-height:1.25;}
 td.obs.obs-fis .obs-info{font-weight:400;font-size:10.5px;color:var(--text-muted);margin-top:2px;}
 tr.fia td{background:#fdeecb;}
@@ -1608,7 +1608,7 @@ function renderTableHTML(data, printMode){
     if (c==='__TOTAL__') html += '<th class="grp-head total-col-head" colspan="3">'+(printMode ? 'Total Geral' : 'Total Geral (meses selecionados)')+'</th>';
     else html += '<th class="grp-head" colspan="3">'+(printMode ? esc(c.toUpperCase()) : 'Status HH - SGE Diária Medição ('+esc(c.toUpperCase())+')')+'</th>';
   });
-  if (cmpOn) html += '<th class="grp-head cmp-head" colspan="2" title="Valores da atualização anterior (mesmos meses selecionados)">TOTAL ANTERIOR · '+esc(cmpAnt.d)+'</th><th class="grp-head cmp-head" colspan="2" title="Atual − anterior: verde = a pendência diminuiu, vermelho = aumentou">Δ EVOLUÇÃO</th>';
+  if (cmpOn) html += '<th class="grp-head cmp-head" colspan="2" title="Valores da atualização anterior (mesmos meses selecionados)">TOTAL ANTERIOR · '+esc(cmpAnt.d)+'</th><th class="grp-head cmp-head" colspan="2" title="Atual − anterior: verde = subiu (+), vermelho = caiu (−)">Δ EVOLUÇÃO</th>';
   html += '<th class="col-head total-col-head" rowspan="2">Observações</th>';
   html += '</tr><tr>';
   cols.forEach(c=>{
@@ -2647,7 +2647,7 @@ function renderMobilePendenteHTML(){
     '<col style="width:'+mpW.totalHH+'px"><col style="width:'+mpW.totalRS+'px">'+(cmpOn ? '<col style="width:70px"><col style="width:100px"><col style="width:70px"><col style="width:100px">' : '')+'</colgroup>';
   html += '<tr><th class="ft-band" rowspan="2">Projeto</th><th class="ft-band" rowspan="2">Papel aprovador</th><th class="ft-band" rowspan="2">Aprovador pendente</th>'+
     months.map(m=>'<th class="ft-band" colspan="2">'+esc(m)+'</th>').join('')+'<th class="ft-band" colspan="2">Total Geral</th>'+
-    (cmpOn ? '<th class="ft-band cmp-head" colspan="2" style="white-space:nowrap" title="Valores da atualização anterior (mesmos meses selecionados)">TOTAL ANTERIOR · '+esc(mAnt.d)+'</th><th class="ft-band cmp-head" colspan="2" title="Atual − anterior: verde = a pendência diminuiu, vermelho = aumentou">Δ EVOLUÇÃO</th>' : '')+'</tr><tr>'+
+    (cmpOn ? '<th class="ft-band cmp-head" colspan="2" style="white-space:nowrap" title="Valores da atualização anterior (mesmos meses selecionados)">TOTAL ANTERIOR · '+esc(mAnt.d)+'</th><th class="ft-band cmp-head" colspan="2" title="Atual − anterior: verde = subiu (+), vermelho = caiu (−)">Δ EVOLUÇÃO</th>' : '')+'</tr><tr>'+
     months.map(()=>'<th class="ft-sub">HH</th><th class="ft-sub">R$</th>').join('')+'<th class="ft-sub">HH</th><th class="ft-sub">R$</th>'+
     (cmpOn ? '<th class="ft-sub cmp-head">HH</th><th class="ft-sub cmp-head">R$</th><th class="ft-sub cmp-head">HH</th><th class="ft-sub cmp-head">R$</th>' : '')+'</tr>';
   list.forEach(g=>{
@@ -3342,7 +3342,7 @@ function pendTableHTML(){
     const curD = getUpdateDateStr().replace(/^(\d+\/\d+\/)\d\d(\d\d)$/, '$1$2');
     h += '<tr><th rowspan="2">Item</th><th rowspan="2">Descrição</th>'+groupsHdr.map(pr=>'<th colspan="2">'+(pr==='tot' ? 'TOTAL ATUAL · '+esc(curD) : nm[pr])+'</th>').join('')+
          '<th rowspan="2">(%)</th>'+
-         (totK.length ? '<th class="pn-cmph" colspan="'+totK.length+'" title="Valores da atualização anterior">TOTAL ANTERIOR · '+esc(ant.d)+'</th><th class="pn-cmph" colspan="'+totK.length+'" title="Atual − anterior: verde = a pendência diminuiu, vermelho = aumentou">Δ EVOLUÇÃO</th>' : '')+
+         (totK.length ? '<th class="pn-cmph" colspan="'+totK.length+'" title="Valores da atualização anterior">TOTAL ANTERIOR · '+esc(ant.d)+'</th><th class="pn-cmph" colspan="'+totK.length+'" title="Atual − anterior: verde = subiu (+), vermelho = caiu (−)">Δ EVOLUÇÃO</th>' : '')+
          '<th rowspan="2" class="pn-obsh">Observações</th></tr>'+
          '<tr>'+groupsHdr.map(()=>'<th>HH</th><th>R$</th>').join('')+totK.concat(totK).map(k=>'<th class="pn-cmph">'+(k==='hh'?'HH':'R$')+'</th>').join('')+'</tr></thead><tbody>';
   } else {
