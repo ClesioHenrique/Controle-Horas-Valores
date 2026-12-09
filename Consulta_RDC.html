@@ -614,6 +614,7 @@ table.rep td.cmp-up{color:#c0392b;}
 table.rep td.cmp-dn{color:#1e8e3e;}
 table.rep td.cmp-zero{color:var(--text-muted);text-align:center;font-weight:400;font-style:normal;}
 table.rep th.cmp-head{background:#fff2cc;color:#042341;}
+table.pend-tbl th{white-space:nowrap;}
 table.rep tr.total-geral td.cmp-ant, table.rep tr.total-global td.cmp-ant, table.rep tr.total-medido td.cmp-ant, table.rep tr.total-geral td.cmp-zero, table.rep tr.total-global td.cmp-zero, table.rep tr.total-medido td.cmp-zero{color:#fff !important;}
 table.rep tr.total-geral td.cmp-up, table.rep tr.total-global td.cmp-up, table.rep tr.total-medido td.cmp-up{color:#ff9d93 !important;}
 table.rep tr.total-geral td.cmp-dn, table.rep tr.total-global td.cmp-dn, table.rep tr.total-medido td.cmp-dn{color:#86e594 !important;}
@@ -3218,7 +3219,7 @@ function pendTableHTML(){
   const groupsHdr = ['moa','pci','tot'].filter(pr=>V.cols.some(c=>c.pr===pr));
   const subHdr = V.cols.length && V.cols.some(c=>c.kind==='hh') && V.cols.some(c=>c.kind==='rs');
   let h = '<div class="table-wrap"><table class="pend-tbl'+(SH.obs ? '' : ' pend-no-obs')+'" id="pend-tbl"><colgroup><col style="width:46px"><col style="width:360px">'+
-    V.cols.map(c=>'<col style="width:'+(c.kind==='hh'?84:c.pr==='tot'?130:118)+'px">').join('')+totK.concat(totK).map(k=>'<col style="width:'+(k==='hh'?84:112)+'px">').join('')+'<col style="width:70px"><col style="width:540px"></colgroup>';
+    V.cols.map(c=>'<col style="width:'+(c.kind==='hh'?84:c.pr==='tot'?130:118)+'px">').join('')+totK.concat(totK).map(k=>'<col style="width:'+(k==='hh'?84:130)+'px">').join('')+'<col style="width:70px"><col style="width:540px"></colgroup>';
   h += '<thead><tr><th colspan="'+V.n+'" class="pn-title">Resumo de Valores Pendentes — Medição (Techint)</th></tr>';
   if (subHdr){
     const curD = getUpdateDateStr().replace(/^(\d+\/\d+\/)\d\d(\d\d)$/, '$1$2');
