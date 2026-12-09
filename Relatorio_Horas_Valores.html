@@ -608,6 +608,15 @@ table.rep td.desc{white-space:normal;}
 /* tabela principal: a coluna Descricao se ajusta ao maior texto e cada item fica sempre em uma linha
    (as linhas de FR'S Emitidas continuam podendo quebrar) */
 table.rep.main-rep{table-layout:auto;}
+table.rep td.cmp-ant{color:var(--text-muted);}
+table.rep td.cmp-dlt{font-weight:800;}
+table.rep td.cmp-up{color:#c0392b;}
+table.rep td.cmp-dn{color:#1e8e3e;}
+table.rep td.cmp-zero{color:var(--text-muted);text-align:center;font-weight:400;font-style:normal;}
+table.rep th.cmp-head{background:#fff2cc;color:#042341;}
+table.rep tr.total-geral td.cmp-ant, table.rep tr.total-global td.cmp-ant, table.rep tr.total-medido td.cmp-ant, table.rep tr.total-geral td.cmp-zero, table.rep tr.total-global td.cmp-zero, table.rep tr.total-medido td.cmp-zero{color:#fff !important;}
+table.rep tr.total-geral td.cmp-up, table.rep tr.total-global td.cmp-up, table.rep tr.total-medido td.cmp-up{color:#ff9d93 !important;}
+table.rep tr.total-geral td.cmp-dn, table.rep tr.total-global td.cmp-dn, table.rep tr.total-medido td.cmp-dn{color:#86e594 !important;}
 table.rep.main-rep th, table.rep.main-rep td{padding-left:4px;padding-right:4px;}   /* compensa a coluna Descricao mais larga */
 table.rep.main-rep td.desc{padding-left:8px;}
 table.rep.main-rep tr:not([class*="ariba"]) td.desc{white-space:nowrap;}
@@ -1059,6 +1068,7 @@ try { if (localStorage.getItem('darkTheme') === '1') document.documentElement.cl
     <button type="button" class="if-toggle" id="btn-toggle-print-charts">📊 Gráficos na impressão: <span id="print-charts-label">não</span></button>
     <button type="button" class="if-toggle" id="btn-export-pdf">🖨 Exportar PDF (todas as abas)</button>
     <label class="if-toggle pdf-rev" title="Revisão que vai no nome do PDF (Status_SGE_DD_MM_AA_revNN). Volta para 00 quando a data muda">Rev. do PDF: <input type="number" id="pdf-rev" min="0" max="99" step="1" value="00"></label>
+    <label class="if-toggle" title="Inclui as colunas Total anterior e Δ evolução na tabela principal da imagem e do PDF (desligado: saem só na tela)"><input type="checkbox" id="cmp-export"> Δ no PDF/imagem</label>
     <button type="button" class="if-toggle" id="btn-copy-image" title="Copia o resumo da aba atual como imagem nítida (pra colar em e-mail/WhatsApp). Em Geral / MOA / PCI copia só o resumo geral; os resumos de baixo têm botão próprio">📷 Copiar imagem (aba atual)</button>
     <button type="button" class="if-toggle" id="btn-export-excel" title="Exporta as tabelas da aba atual para Excel (.xlsx)">📊 Exportar Excel (aba atual)</button>
     <button type="button" class="if-toggle" id="btn-close-filters">✓ Aplicar e fechar filtros</button>
@@ -1165,6 +1175,8 @@ RAW_FISCAL_PENDENTE.forEach(r=>{ r.fiscal = titleCaseName(r.fiscal); });
    (coluna AB agora = "Faturado"), por isso saiu do "Nao faturado" e sobrou so o MOA Ago/25. */
 /* Foto do Resumo de Pendencias na atualizacao anterior: [{ d:'dd/mm/aa', k:{ chave-da-linha:[HH MOA, R$ MOA, HH PCI, R$ PCI] } }]. Gerada sozinha ao atualizar (se a data dos dados mudou). */
 let RAW_PEND_ANTERIOR = [];
+/* Foto da tabela principal (GERAL / MOA / PCI) na atualizacao anterior: [{ d:'dd/mm/aa', p:{ GERAL:{ chave-da-linha:{ mes:[HH, R$] } } } }] */
+let RAW_MAIN_ANTERIOR = [];
 let RAW_FAD_A_SUBIR = [{"projeto":"MOA","mesano":"Nov/26","fa":"FAD_NOV/26","hh":23537,"rs":1744085.901682433}];
 /* Item 1.5 "Horas a subir no sistema": aba "FAD_FIA & RATEIO", linhas FAD cuja Situacao contem "a subir no sistema" (HH = col K, R$ = col L). */
 let RAW_MEDIDO_FR = [{"projeto":"MOA","mesano":"Jul/26","hh":14,"rs":1456.9},{"projeto":"MOA","mesano":"Ago/26","hh":126.5,"rs":7563.434999999999},{"projeto":"MOA","mesano":"Set/26","hh":1236.8946699999988,"rs":87023.98257099993},{"projeto":"MOA","mesano":"Out/26","hh":4379.162259999999,"rs":296527.00123179867}];
@@ -1505,7 +1517,9 @@ function printColWidths(nGroups){
 
 function renderTableHTML(data, printMode){
   const { proj, cols } = data;
-  const nCols = 2 + cols.length*3 + 1;
+  const cmpOn = !printMode || CMP_EXPORT;   // colunas "Total anterior" e "Δ evolução" (na imagem / PDF so se o usuario ligar)
+  const cmpAnt = mainAntInfo();
+  const nCols = 2 + cols.length*3 + 1 + (cmpOn ? 4 : 0);
   // no modo impressao as colunas ficam um pouco mais estreitas para o total da tabela
   // caber com folga na largura util da pagina paisagem (evita o navegador "encolher" a
   // pagina inteira pra caber, o que deixa as letras borradas).
@@ -1516,6 +1530,7 @@ function renderTableHTML(data, printMode){
   // independente do tamanho do conteudo (nomes, numeros, observacoes) de cada uma.
   html += '<colgroup><col style="width:'+W.item+'px"><col style="width:'+W.desc+'px">';
   cols.forEach(()=>{ html += '<col style="width:'+W.hh+'px"><col style="width:'+W.rs+'px"><col style="width:'+W.pct+'px">'; });
+  if (cmpOn) html += '<col style="width:'+W.hh+'px"><col style="width:'+W.rs+'px"><col style="width:'+W.hh+'px"><col style="width:'+W.rs+'px">';
   html += '<col style="width:'+W.obs+'px"></colgroup>';
 
   // cabecalho (banda titulo + linhas de mes/HH-R$-%) num <thead> para repetir em cada
@@ -1536,12 +1551,14 @@ function renderTableHTML(data, printMode){
     if (c==='__TOTAL__') html += '<th class="grp-head total-col-head" colspan="3">'+(printMode ? 'Total Geral' : 'Total Geral (meses selecionados)')+'</th>';
     else html += '<th class="grp-head" colspan="3">'+(printMode ? esc(c.toUpperCase()) : 'Status HH - SGE Diária Medição ('+esc(c.toUpperCase())+')')+'</th>';
   });
+  if (cmpOn) html += '<th class="grp-head cmp-head" colspan="2" title="Valores da atualização anterior (mesmos meses selecionados)">TOTAL ANTERIOR · '+esc(cmpAnt.d)+'</th><th class="grp-head cmp-head" colspan="2" title="Atual − anterior: verde = a pendência diminuiu, vermelho = aumentou">Δ EVOLUÇÃO</th>';
   html += '<th class="col-head total-col-head" rowspan="2">Observações</th>';
   html += '</tr><tr>';
   cols.forEach(c=>{
     const cls = c==='__TOTAL__' ? 'col-head total-col-head' : 'col-head col-head-blue';
     html += '<th class="'+cls+' cell-hh">HH</th><th class="'+cls+' cell-mid">R$</th><th class="'+cls+' cell-pct">(%)</th>';
   });
+  if (cmpOn) html += '<th class="col-head cmp-head cell-hh">HH</th><th class="col-head cmp-head cell-mid">R$</th><th class="col-head cmp-head cell-hh">HH</th><th class="col-head cmp-head cell-mid">R$</th>';
   html += '</tr>';
   html += '</thead><tbody>';
 
@@ -1554,9 +1571,24 @@ function renderTableHTML(data, printMode){
   // linha "FADS - Homem Hora" (toda cinza, sem destaque verde no Total Geral)
   html += '<tr class="fads-row"><td></td><td>FADS - Homem Hora</td>';
   cols.forEach(c=>{ html += '<td colspan="3"></td>'; });
+  if (cmpOn) html += '<td colspan="4"></td>';
   html += '<td></td></tr>';
 
-  function rowCellsX(values, base, opts){
+  // "Total anterior" e delta (atual − anterior) da coluna Total Geral; sem foto, anterior = atual (delta zero)
+  function cmpCells(values, opts, sk){
+    const sem = '<td class="num cmp-ant cmp-zero">—</td><td class="num cmp-ant cmp-zero">—</td><td class="num cmp-dlt cmp-zero">—</td><td class="num cmp-dlt cmp-zero">—</td>';
+    const cur = values['__TOTAL__']; if (!cur || !sk) return sem;
+    if (['tgf','tfr','tgl','tmed'].indexOf(sk)!==-1 && SELECTED_SECTIONS.size!==5) return sem;   // totais gerais seguem o filtro de Itens; a foto e do conjunto completo
+    let pv = { hh:cur.hh, rs:cur.rs };
+    if (cmpAnt.p){
+      pv = { hh:0, rs:0 };
+      const snap = cmpAnt.p[proj] && cmpAnt.p[proj][sk];
+      if (snap) data.cols.forEach(c=>{ if (c==='__TOTAL__') return; const a = snap[c]; if (a){ pv.hh += a[0]; pv.rs += a[1]; } });
+    }
+    const dl = (x, money, na) => { if (na) return '<td class="num cmp-dlt cmp-zero">n/a</td>'; if (Math.round(x)===0) return '<td class="num cmp-dlt cmp-zero">—</td>'; return '<td class="num cmp-dlt '+(x>0?'cmp-up':'cmp-dn')+'" title="'+(x>0?'Pendência aumentou':'Pendência diminuiu')+' desde '+esc(cmpAnt.d)+'">'+(x>0?'+':'−')+(money?fmtBRL(Math.abs(x)):fmtInt(Math.abs(x)))+'</td>'; };
+    return '<td class="num cmp-ant'+(opts.noHH?' cmp-zero':'')+'">'+(opts.noHH?'n/a':(Math.round(pv.hh)===0?'—':fmtInt(pv.hh)))+'</td><td class="num cmp-ant">'+(Math.round(pv.rs)===0?'—':fmtBRL(pv.rs))+'</td>'+dl(cur.hh-pv.hh, false, opts.noHH)+dl(cur.rs-pv.rs, true, false);
+  }
+  function rowCellsX(values, base, opts, sk){
     opts = opts || {};
     let out = '';
     data.cols.forEach(c=>{
@@ -1584,7 +1616,7 @@ function renderTableHTML(data, printMode){
       const semHH = !opts.noHH && !opts.semSinal && Math.round(v.hh)===0 && Math.round(v.rs)!==0;
       out += '<td class="num'+hl+(semHH?' hh-sem" title="Sem HH correspondente na base: há R$ e nenhuma hora':'')+'">'+hhText+'</td><td'+detailAttrs+'>'+fmtBRL(v.rs)+'</td><td class="num">'+fmtPct(pctOf(v, base[c]))+'</td>';
     });
-    return out;
+    return out + (cmpOn ? cmpCells(values, opts, sk) : '');
   }
   function obsCell(text){ return '<td class="obs">'+(text?esc(text):'—')+'</td>'; }
   function obsEmpty(){ return '<td class="obs"></td>'; }  // responsabilidade em branco nas linhas-titulo (1, 2, 3, FIA 1, RATEIO 2)
@@ -1596,7 +1628,7 @@ function renderTableHTML(data, printMode){
   // SECAO 1
   if (SELECTED_SECTIONS.has(1)){
     const vals = {}; data.cols.forEach(c=>vals[c]=data.s1values[c].total);
-    html += '<tr class="sec-head"><td class="item-idx">1</td><td class="desc">Apresentou pendência</td>'+rowCellsX(vals, data.totalGeral)+obsEmpty()+'</tr>';
+    html += '<tr class="sec-head"><td class="item-idx">1</td><td class="desc">Apresentou pendência</td>'+rowCellsX(vals, data.totalGeral, null, 's1')+obsEmpty()+'</tr>';
     data.s1items.forEach((label,i)=>{
       const v2 = {}; data.cols.forEach(c=>v2[c]=data.s1values[c].perItem[i]);
       if (isZeroTotal(v2)) return;
@@ -1604,27 +1636,27 @@ function renderTableHTML(data, printMode){
       // total) e com duplo clique abrindo o detalhe — pedido do usuario em 05/10/2026
       const isRdc = String(label).trim().toLowerCase()==='rdc não está aprovada';
       html += (isRdc ? '<tr class="rdc-link-row" data-proj="'+esc(proj)+'" title="Duplo clique para ver o detalhe (Líder, Fiscal, OS, RDC)">' : '<tr>')+
-        '<td class="item-idx">1.'+(i+1)+'</td><td class="desc'+(isRdc?' hl-blue':'')+'">'+esc(label)+'</td>'+rowCellsX(v2, data.totalGeral, isRdc?{rdcLink:true}:null)+obsCell(isRdc ? OBS_S3 : OBS_S1)+'</tr>';
+        '<td class="item-idx">1.'+(i+1)+'</td><td class="desc'+(isRdc?' hl-blue':'')+'">'+esc(label)+'</td>'+rowCellsX(v2, data.totalGeral, isRdc?{rdcLink:true}:null, 's1_'+i)+obsCell(isRdc ? OBS_S3 : OBS_S1)+'</tr>';
     });
   }
 
   // SECAO 2
   if (SELECTED_SECTIONS.has(2)){
     const vals = {}; data.cols.forEach(c=>vals[c]=data.s2values[c].total);
-    html += '<tr class="sec-head"><td class="item-idx">2</td><td class="desc">Carregamento no SGE</td>'+rowCellsX(vals, data.totalGeral)+obsEmpty()+'</tr>';
+    html += '<tr class="sec-head"><td class="item-idx">2</td><td class="desc">Carregamento no SGE</td>'+rowCellsX(vals, data.totalGeral, null, 's2')+obsEmpty()+'</tr>';
     SGE_SEC2.forEach((s,i)=>{
       const v2 = {}; data.cols.forEach(c=>v2[c]=data.s2values[c].perItem[i]);
-      html += '<tr'+(i===2?' class="hl-yellow-row"':'')+'><td class="item-idx">2.'+(i+1)+'</td><td class="desc'+(i===2?' hl-yellow-lbl':'')+'">'+esc(s.label)+'</td>'+rowCellsX(v2, data.totalGeral, {hlTotal:i===2})+obsCell(s.obs)+'</tr>';
+      html += '<tr'+(i===2?' class="hl-yellow-row"':'')+'><td class="item-idx">2.'+(i+1)+'</td><td class="desc'+(i===2?' hl-yellow-lbl':'')+'">'+esc(s.label)+'</td>'+rowCellsX(v2, data.totalGeral, {hlTotal:i===2}, 's2_'+i)+obsCell(s.obs)+'</tr>';
     });
   }
 
   // SECAO 3
   if (SELECTED_SECTIONS.has(3)){
     const vals = {}; data.cols.forEach(c=>vals[c]=data.s3values[c]);
-    html += '<tr class="sec-head"><td class="item-idx">3</td><td class="desc">Aprovado</td>'+rowCellsX(vals, data.totalGeral)+obsEmpty()+'</tr>';
-    html += '<tr class="sec3 bgwhite"><td class="item-idx">3.1</td><td class="desc">Aprovado - SGE</td>'+rowCellsX(data.s3sub1values, data.totalGeral)+obsCell(OBS_S3)+'</tr>';
-    html += '<tr class="sec3 bgwhite"><td class="item-idx">3.2</td><td class="desc">Medição em Andamento - SGE</td>'+rowCellsX(data.s3sub2values, data.totalGeral)+obsCell(OBS_S3)+'</tr>';
-    html += '<tr class="sec3 blue medido-row"><td class="item-idx">3.3</td><td class="desc">Medido - Para emitir FR - SAP</td>'+rowCellsX(data.s3sub3values, data.totalGeral, {detail:'fad'})+obsCell(OBS_S3)+'</tr>';
+    html += '<tr class="sec-head"><td class="item-idx">3</td><td class="desc">Aprovado</td>'+rowCellsX(vals, data.totalGeral, null, 's3')+obsEmpty()+'</tr>';
+    html += '<tr class="sec3 bgwhite"><td class="item-idx">3.1</td><td class="desc">Aprovado - SGE</td>'+rowCellsX(data.s3sub1values, data.totalGeral, null, 's3_1')+obsCell(OBS_S3)+'</tr>';
+    html += '<tr class="sec3 bgwhite"><td class="item-idx">3.2</td><td class="desc">Medição em Andamento - SGE</td>'+rowCellsX(data.s3sub2values, data.totalGeral, null, 's3_2')+obsCell(OBS_S3)+'</tr>';
+    html += '<tr class="sec3 blue medido-row"><td class="item-idx">3.3</td><td class="desc">Medido - Para emitir FR - SAP</td>'+rowCellsX(data.s3sub3values, data.totalGeral, {detail:'fad'}, 's3_3')+obsCell(OBS_S3)+'</tr>';
   }
 
   // botao "+" do bloco Ariba: fica na celula Item do ultimo total (nao cria linha); fora da impressao / imagem
@@ -1634,7 +1666,7 @@ function renderTableHTML(data, printMode){
   // TOTAL GERAL "FADS"
   {
     const vals = {}; data.cols.forEach(c=>vals[c]=data.totalGeral[c]);
-    html += '<tr class="total-geral"><td class="item-idx">'+((!temFiaRat && aribaPlus) || '&nbsp;')+'</td><td class="desc">Total Geral "FADS"</td>'+rowCellsX(vals, data.totalGeral)+obsCell(null)+'</tr>';
+    html += '<tr class="total-geral"><td class="item-idx">'+((!temFiaRat && aribaPlus) || '&nbsp;')+'</td><td class="desc">Total Geral "FADS"</td>'+rowCellsX(vals, data.totalGeral, null, 'tgf')+obsCell(null)+'</tr>';
   }
 
   // ================= FIA / RATEIO =================
@@ -1644,39 +1676,39 @@ function renderTableHTML(data, printMode){
 
     // FIA
     if (SELECTED_SECTIONS.has(4)){
-    html += '<tr class="fia darkgray sec-head"><td class="item-idx">1</td><td class="desc">FIA - equipamentos auxiliares</td>'+rowCellsX(data.fiaTotal, data.fiaRateioTotal, {noHH:true, status:{kind:'FIA', sit:''}})+obsEmpty()+'</tr>';
+    html += '<tr class="fia darkgray sec-head"><td class="item-idx">1</td><td class="desc">FIA - equipamentos auxiliares</td>'+rowCellsX(data.fiaTotal, data.fiaRateioTotal, {noHH:true, status:{kind:'FIA', sit:''}}, 'f1')+obsEmpty()+'</tr>';
     FIA_ITEMS.forEach((it,i)=>{
-      html += '<tr class="fia bgwhite"><td class="item-idx">1.'+(i+1)+'</td><td class="desc">'+esc(it.label)+'</td>'+rowCellsX(data.fiaSubvalues[i], data.fiaTotal, {noHH:true, status:{kind:'FIA', sit:it.label}})+obsCell(it.obs)+'</tr>';
+      html += '<tr class="fia bgwhite"><td class="item-idx">1.'+(i+1)+'</td><td class="desc">'+esc(it.label)+'</td>'+rowCellsX(data.fiaSubvalues[i], data.fiaTotal, {noHH:true, status:{kind:'FIA', sit:it.label}}, 'f1_'+i)+obsCell(it.obs)+'</tr>';
     });
-    html += '<tr class="fia blue medido-row"><td class="item-idx">1.5</td><td class="desc">Medido - Para emitir FR - SAP</td>'+rowCellsX(data.fiaSub5values, data.fiaTotal, {noHH:true, detail:'fia'})+obsCell(OBS_FIA)+'</tr>';
+    html += '<tr class="fia blue medido-row"><td class="item-idx">1.5</td><td class="desc">Medido - Para emitir FR - SAP</td>'+rowCellsX(data.fiaSub5values, data.fiaTotal, {noHH:true, detail:'fia'}, 'f1_5')+obsCell(OBS_FIA)+'</tr>';
     }
 
     // RATEIO
     if (SELECTED_SECTIONS.has(5)){
-    html += '<tr class="rateio darkgray sec-head"><td class="item-idx">2</td><td class="desc">RATEIO - Hs Mão de Obra Indireta</td>'+rowCellsX(data.rateioTotal, data.fiaRateioTotal, {noHH:true, status:{kind:'RAT', sit:''}})+obsEmpty()+'</tr>';
+    html += '<tr class="rateio darkgray sec-head"><td class="item-idx">2</td><td class="desc">RATEIO - Hs Mão de Obra Indireta</td>'+rowCellsX(data.rateioTotal, data.fiaRateioTotal, {noHH:true, status:{kind:'RAT', sit:''}}, 'r2')+obsEmpty()+'</tr>';
     RATEIO_ITEMS.forEach((it,i)=>{
-      html += '<tr class="rateio bgwhite"><td class="item-idx">2.'+(i+1)+'</td><td class="desc">'+esc(it.label)+'</td>'+rowCellsX(data.rateioSubvalues[i], data.rateioTotal, {noHH:true, status:{kind:'RAT', sit:it.label}})+obsCell(it.obs)+'</tr>';
+      html += '<tr class="rateio bgwhite"><td class="item-idx">2.'+(i+1)+'</td><td class="desc">'+esc(it.label)+'</td>'+rowCellsX(data.rateioSubvalues[i], data.rateioTotal, {noHH:true, status:{kind:'RAT', sit:it.label}}, 'r2_'+i)+obsCell(it.obs)+'</tr>';
     });
-    html += '<tr class="rateio medido-row"><td class="item-idx">2.5</td><td class="desc">Medido - Para emitir FR - SAP</td>'+rowCellsX(data.rateioSub5values, data.rateioTotal, {noHH:true, detail:'rateio'})+obsCell(OBS_RATEIO)+'</tr>';
+    html += '<tr class="rateio medido-row"><td class="item-idx">2.5</td><td class="desc">Medido - Para emitir FR - SAP</td>'+rowCellsX(data.rateioSub5values, data.rateioTotal, {noHH:true, detail:'rateio'}, 'r2_5')+obsCell(OBS_RATEIO)+'</tr>';
     }
 
     // Total Geral (FIA + RATEIO)
-    html += '<tr class="total-fiarat"><td class="item-idx">&nbsp;</td><td class="desc">Total Geral (FIA + RATEIO)</td>'+rowCellsX(data.fiaRateioTotal, data.totalGlobal, {noHH:true})+obsCell(null)+'</tr>';
+    html += '<tr class="total-fiarat"><td class="item-idx">&nbsp;</td><td class="desc">Total Geral (FIA + RATEIO)</td>'+rowCellsX(data.fiaRateioTotal, data.totalGlobal, {noHH:true}, 'tfr')+obsCell(null)+'</tr>';
 
     // Total Global (FADS + FIA + RATEIO)
     {
       const vals = {}; data.cols.forEach(c=>vals[c]=data.totalGlobal[c]);
-      html += '<tr class="total-global"><td class="item-idx">&nbsp;</td><td class="desc">Total Global (FADS FIA &amp; RATEIO)</td>'+rowCellsX(vals, data.totalGlobal, {semSinal:true})+obsCell(null)+'</tr>';
+      html += '<tr class="total-global"><td class="item-idx">&nbsp;</td><td class="desc">Total Global (FADS FIA &amp; RATEIO)</td>'+rowCellsX(vals, data.totalGlobal, {semSinal:true}, 'tgl')+obsCell(null)+'</tr>';
     }
 
     // Total Medido - Para emitir FR (soma de todas as linhas "Medido - Para emitir FR - SAP": 3.3 + 1.5 + 2.5)
     {
       const vals = {}; data.cols.forEach(c=>vals[c]=data.totalMedidoFR[c]);
-      html += '<tr class="total-medido"><td class="item-idx">'+(aribaPlus || '&nbsp;')+'</td><td class="desc">Total Medido - Para emitir FR (FADS FIA &amp; RATEIO)</td>'+rowCellsX(vals, data.totalGlobal, {semSinal:true})+obsCell(null)+'</tr>';
+      html += '<tr class="total-medido"><td class="item-idx">'+(aribaPlus || '&nbsp;')+'</td><td class="desc">Total Medido - Para emitir FR (FADS FIA &amp; RATEIO)</td>'+rowCellsX(vals, data.totalGlobal, {semSinal:true}, 'tmed')+obsCell(null)+'</tr>';
     }
   }
 
-  html += aribaTableRowsHTML(data, nCols);
+  html += aribaTableRowsHTML(data, nCols, cmpOn ? 4 : 0);
 
   html += '</tbody></table></div>';
   if (html.indexOf(' hh-sem"')!==-1) html += '<div class="hh-sem-nota">⚠ HH: há valor em R$ sem horas correspondentes na base</div>';
@@ -1695,7 +1727,7 @@ function aribaColMonth(periodo){
   const p = l[l.length-1].split('/');
   return p[0].charAt(0).toUpperCase()+p[0].slice(1).toLowerCase()+'/'+p[1].slice(-2);
 }
-function aribaTableRowsHTML(data, nCols){
+function aribaTableRowsHTML(data, nCols, nExtra){
   const { proj, cols } = data;
   const all = aribaRowsFor(proj).map(r=>Object.assign({ m:aribaColMonth(r.periodo) }, r));
   if (!all.length) return '';
@@ -1707,7 +1739,7 @@ function aribaTableRowsHTML(data, nCols){
     if (blankZero && !v) return '<td class="num"></td><td class="num"></td><td class="num"></td>';
     return '<td class="num">n/a</td><td class="num">'+fmtBRL(v)+'</td><td class="num">'+fmtPct(b ? v/b : 0)+'</td>';
   }).join('');
-  const obs = '<td class="obs">Usiminas</td>';
+  const obs = '<td class="num"></td>'.repeat(nExtra||0) + '<td class="obs">Usiminas</td>';
   const rootOpen = ARIBA_TBL_OPEN.has(proj+'|root');
   const rootCls = rootOpen ? '' : ' ariba-hide';
   let h = '<tr class="sep-row'+rootCls+'" data-lvl="1" data-ariba-sep="1"><td colspan="'+nCols+'"></td></tr>'+
@@ -3471,6 +3503,29 @@ function pendFiltersHTML(){
 let PEND_SNAP_OUT = null;
 const pendSnapVals = v => [Math.round((v.hMoa||0)*100)/100, Math.round((v.moa||0)*100)/100, Math.round((v.hPci||0)*100)/100, Math.round((v.pci||0)*100)/100];
 const dmyShort = iso => { const d = new Date(iso); return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+String(d.getFullYear()).slice(-2); };
+function mainAntInfo(){ const a = RAW_MAIN_ANTERIOR && RAW_MAIN_ANTERIOR[0]; return a && a.p ? { d:a.d, p:a.p } : { d:dmyShort(DATA_ASOF), p:null }; }
+// valores por linha e por mes da tabela principal (todos os meses e itens), independente dos filtros da tela
+function mainSnapNow(){
+  const sv = { m:DISPLAY_MONTHS, s:SELECTED_SECTIONS }, out = {};
+  DISPLAY_MONTHS = ALL_MONTHS.slice(); SELECTED_SECTIONS = new Set(ALL_SECTIONS);
+  try {
+    ['GERAL','MOA','PCI'].forEach(pj=>{
+      const d = buildTable(pj), o = {};
+      const put = (k, vals) => { const m = {}; d.cols.forEach(c=>{ if (c==='__TOTAL__') return; const v = vals && vals[c]; if (v) m[c] = [Math.round((v.hh||0)*100)/100, Math.round((v.rs||0)*100)/100]; }); o[k] = m; };
+      put('s1', (()=>{ const x = {}; d.cols.forEach(c=>x[c] = d.s1values[c].total); return x; })());
+      d.s1items.forEach((l,i)=>{ const x = {}; d.cols.forEach(c=>x[c] = d.s1values[c].perItem[i]); put('s1_'+i, x); });
+      put('s2', (()=>{ const x = {}; d.cols.forEach(c=>x[c] = d.s2values[c].total); return x; })());
+      SGE_SEC2.forEach((s,i)=>{ const x = {}; d.cols.forEach(c=>x[c] = d.s2values[c].perItem[i]); put('s2_'+i, x); });
+      put('s3', d.s3values); put('s3_1', d.s3sub1values); put('s3_2', d.s3sub2values); put('s3_3', d.s3sub3values);
+      put('tgf', d.totalGeral);
+      put('f1', d.fiaTotal); FIA_ITEMS.forEach((it,i)=>put('f1_'+i, d.fiaSubvalues[i])); put('f1_5', d.fiaSub5values);
+      put('r2', d.rateioTotal); RATEIO_ITEMS.forEach((it,i)=>put('r2_'+i, d.rateioSubvalues[i])); put('r2_5', d.rateioSub5values);
+      put('tfr', d.fiaRateioTotal); put('tgl', d.totalGlobal); put('tmed', d.totalMedidoFR);
+      out[pj] = o;
+    });
+  } finally { DISPLAY_MONTHS = sv.m; SELECTED_SECTIONS = sv.s; }
+  return out;
+}
 function pendAntInfo(){ const a = RAW_PEND_ANTERIOR && RAW_PEND_ANTERIOR[0]; return a && a.k ? { d:a.d, k:a.k } : { d:dmyShort(DATA_ASOF), k:null }; }
 // valores de todas as linhas (todos os meses, MOA + PCI, todas as modalidades), independente dos filtros da tela
 function pendSnapshotNow(){
@@ -3484,7 +3539,10 @@ function pendSnapshotNow(){
 function pendFotoAntesDeAtualizar(novoIso){
   try {
     const dia = iso => { const d = new Date(iso); return d.getFullYear()*10000 + (d.getMonth()+1)*100 + d.getDate(); };
-    if (DATA_ASOF && dia(DATA_ASOF) !== dia(novoIso)) RAW_PEND_ANTERIOR = [{ d:dmyShort(DATA_ASOF), k:pendSnapshotNow() }];
+    if (DATA_ASOF && dia(DATA_ASOF) !== dia(novoIso)){
+      RAW_PEND_ANTERIOR = [{ d:dmyShort(DATA_ASOF), k:pendSnapshotNow() }];
+      RAW_MAIN_ANTERIOR = [{ d:dmyShort(DATA_ASOF), p:mainSnapNow() }];
+    }
   } catch(e){ console.warn('foto do resumo de pendencias falhou:', e); }
   DATA_ASOF = novoIso;
 }
@@ -6264,6 +6322,9 @@ function pdfBuild(images){
   return new Blob(chunks, {type:'application/pdf'});
 }
 // nome do anexo do e-mail: Status_SGE_DD_MM_AA_revNN, com a data "Atualizado em" do dashboard e a revisao do campo
+let CMP_EXPORT = false;
+try { CMP_EXPORT = localStorage.getItem('cmpExport')==='1'; } catch(e){}
+{ const cb = document.getElementById('cmp-export'); if (cb){ cb.checked = CMP_EXPORT; cb.addEventListener('change', ()=>{ CMP_EXPORT = cb.checked; try { localStorage.setItem('cmpExport', CMP_EXPORT ? '1' : '0'); } catch(e){} }); } }
 function pdfRev(){
   const el = document.getElementById('pdf-rev');
   const n = Math.min(99, Math.max(0, parseInt(el && el.value, 10) || 0));
@@ -7254,6 +7315,7 @@ window.addEventListener('resize', ()=>{
     RAW_MEDIDO_FR = nd.RAW_MEDIDO_FR;
     RAW_FAD_A_SUBIR = nd.RAW_FAD_A_SUBIR || [];
     if (nd.RAW_PEND_ANTERIOR && nd.RAW_PEND_ANTERIOR.length) RAW_PEND_ANTERIOR = nd.RAW_PEND_ANTERIOR;
+    if (nd.RAW_MAIN_ANTERIOR && nd.RAW_MAIN_ANTERIOR.length) RAW_MAIN_ANTERIOR = nd.RAW_MAIN_ANTERIOR;
     RAW_MEDIDO_FR_DETAIL = nd.RAW_MEDIDO_FR_DETAIL;
     RAW_FIA_MEDIDO = nd.RAW_FIA_MEDIDO;
     RAW_RATEIO_MEDIDO = nd.RAW_RATEIO_MEDIDO;
@@ -7305,7 +7367,7 @@ window.addEventListener('resize', ()=>{
   }
 
   function currentRawValues(){
-    return { RAW_EXTRATO, RAW_PENDENCIAS, RAW_FISCAL_PENDENTE, RAW_FISCAL_PENDENTE_DETAIL, RAW_MEDIDO_FR, RAW_MEDIDO_FR_DETAIL, RAW_FAD_A_SUBIR, RAW_PEND_ANTERIOR,
+    return { RAW_EXTRATO, RAW_PENDENCIAS, RAW_FISCAL_PENDENTE, RAW_FISCAL_PENDENTE_DETAIL, RAW_MEDIDO_FR, RAW_MEDIDO_FR_DETAIL, RAW_FAD_A_SUBIR, RAW_PEND_ANTERIOR, RAW_MAIN_ANTERIOR,
       RAW_FIA_MEDIDO, RAW_RATEIO_MEDIDO, RAW_FIA_MEDIDO_DETAIL, RAW_RATEIO_MEDIDO_DETAIL,
       RAW_FIA_EXTRATO, RAW_RATEIO_EXTRATO, RAW_PEND_APROVACAO_DETAIL, RAW_FRS_EMITIDAS, RAW_RDC_NAO_APROVADA, RAW_RDC_DETAIL,
       RAW_RDC_MOBILE_PENDENTE, RAW_ARIBA, RAW_EVOLUCAO, RAW_UTS, RAW_PEND_FISCAL, RAW_FISCAL_OUTROS, RAW_FIARAT_DETAIL };
