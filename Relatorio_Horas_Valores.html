@@ -418,6 +418,10 @@ td.bi-rdc:hover{background:#eaf3fb;}
   .rdc-grid i{display:none;}
   a.bi-lnk.rdc-at{background:#a9e0a0 !important;color:#0b4d18 !important;font-weight:800;border-radius:4px;padding:0 3px;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
   a.bi-lnk.rdc-in{background:none !important;color:#7a8799 !important;font-weight:400;padding:0 3px;}
+  a.bi-lnk.sg-ok::after{content:" ✔";color:#1e8e3e;}
+  a.bi-lnk.sg-wait::after{content:" ⏳";}
+  a.bi-lnk.sg-none::after{content:" ○";color:#b3261e;}
+  td.pe-disc span.sgt-ok b{color:#1e8e3e;} td.pe-disc span.sgt-wait b{color:#b26a00;} td.pe-disc span.sgt-none b{color:#b3261e;}
   .bi-less{cursor:pointer;font-size:11px;color:#2563a8;font-weight:600;text-decoration:underline;}
   .bi-less::after{content:"mostrar menos ▴";}
 .pend-tbl.pend-no-obs th.pn-obsh,.pend-tbl.pend-no-obs td.pn-obs{display:none;}
@@ -3886,6 +3890,19 @@ function pendDiscHours(set){
   });
   return m;
 }
+// situacao do RDC na aba "Extrato SGE (FAD)" (col N = RDC, col G = Situacao); '' = nao consta; null = sem informacao
+let SIT_CACHE = null, SIT_CACHE_DE = null;
+function sgeSit(rdc){
+  if (SIT_CACHE_DE !== RAW_BI_RDC){ SIT_CACHE_DE = RAW_BI_RDC; SIT_CACHE = new Map(RAW_BI_RDC.map(o=>[String(o.r), o.sit||''])); }
+  const v = SIT_CACHE.get(String(rdc||'').trim().replace(/^RDC_/i,''));
+  return v===undefined ? null : v;
+}
+// 'ok' = aprovado / em medicao / medido; 'wait' = ainda em fluxo; 'none' = nao consta no Extrato SGE
+function sgeSitClasse(s){
+  if (s===null) return '';
+  if (!s) return 'none';
+  return s.split(' / ').every(x=>/^(aprovado|medid|medição)/i.test(x.trim())) ? 'ok' : 'wait';
+}
 function pendDiscList(){
   const s = new Set(); RAW_BI_ROWS.forEach(r=>{ if (r[13]) s.add(RAW_BI_TXT[r[13]]); });
   return Array.from(s).sort((a,b)=>a.localeCompare(b,'pt-BR')).concat('Sem disciplina');
@@ -4122,12 +4139,21 @@ function openPendExtratoModal(id, pr, kind, keep, inline){
       const d = Array.from(pendDiscHours(set)).sort((a,b)=>b[1]-a[1] || a[0].localeCompare(b[0],'pt-BR'));
       return '<td class="pe-disc">'+(d.length ? d.map(x=>'<span>'+esc(x[0])+' <b>'+(x[1]>0 && x[1]<0.5 ? '&lt;1' : fmtInt(x[1]))+' h</b></span>').join(';<br>') : '—')+'</td>';
     };
-    body += '<table class="pe-tbl"><thead><tr><th class="pe-rkh">Ranking</th><th>'+(allFR?'Fiscal / Função / Item':'Fiscal / OS-Entregável')+'</th><th>Mês</th><th class="num">'+(allFR?'Pessoas':'Qtd RDC')+'</th><th>'+(allFR?'Nome / Descrição':'Nº RDC')+'</th>'+(showDisc?'<th title="Horas de atividade apontadas na aba BI para os RDCs da linha (apontamento total do RDC, não é o HH pendente)">Disciplina (h na BI)</th>':'')+(allFR?'<th>Nº FA</th>':'')+'<th class="num">'+(allFR?'Qtd.':'HH')+'</th><th class="num">R$</th><th class="num">%</th><th class="num">% acum.</th></tr></thead><tbody>';
+    // coluna "Situacao no SGE": quantos RDCs da linha em cada situacao
+    const showSit = !allFR && RAW_BI_RDC.length>0;
+    const stTd = set => {
+      if (!showSit) return '';
+      const m = new Map();
+      Array.from(set||[]).forEach(r=>{ const s = sgeSit(r), k = s===null ? 'Sem informação' : s || 'Não consta no SGE', o = m.get(k) || { n:0, c:sgeSitClasse(s) }; o.n++; m.set(k,o); });
+      const a = Array.from(m).sort((x,y)=>y[1].n-x[1].n);
+      return '<td class="pe-disc">'+(a.length ? a.map(x=>'<span class="sgt-'+(x[1].c||'none')+'">'+esc(x[0])+' <b>'+x[1].n+'</b></span>').join(';<br>') : '—')+'</td>';
+    };
+    body += '<table class="pe-tbl"><thead><tr><th class="pe-rkh">Ranking</th><th>'+(allFR?'Fiscal / Função / Item':'Fiscal / OS-Entregável')+'</th><th>Mês</th><th class="num">'+(allFR?'Pessoas':'Qtd RDC')+'</th><th>'+(allFR?'Nome / Descrição':'Nº RDC')+'</th>'+(showSit?'<th title="Situação do RDC na aba Extrato SGE (FAD), coluna G · o número é a quantidade de RDCs">Situação no SGE</th>':'')+(showDisc?'<th title="Horas de atividade apontadas na aba BI para os RDCs da linha (apontamento total do RDC, não é o HH pendente)">Disciplina (h na BI)</th>':'')+(allFR?'<th>Nº FA</th>':'')+'<th class="num">'+(allFR?'Qtd.':'HH')+'</th><th class="num">R$</th><th class="num">%</th><th class="num">% acum.</th></tr></thead><tbody>';
     fis.forEach((f,i)=>{
       acc += f[K]; const pc = tK ? f[K]/tK : 0, ac = tK ? acc/tK : 0;
       const dsc = s => allFR ? ' style="white-space:normal;max-width:480px"' : '';
       const pq = x => allFR ? (x.ppl.size || '—') : (x.rdcs.size || '—');
-      body += '<tr class="pe-fis'+(ac-pc < 0.8 ? ' pe-top' : '')+'"><td class="pe-rk"><span class="pe-medal pe-m'+(i<3?i+1:0)+'">'+(i+1)+'º</span></td><td>'+esc(f.fiscal)+'</td><td>'+esc(mesOrd(f.mes))+'</td><td class="num">'+pq(f)+'</td><td'+dsc()+' title="'+esc(Array.from(f.rdcs).join(', '))+'">'+(allFR ? esc(f.tp.size+' tipo(s) — abra os tipos abaixo') : rdcLinksHTML(rdcArr(f.rdcs)))+'</td>'+dsTd(f.rdcs)+(allFR?'<td></td>':'')+'<td class="num">'+(allFR ? qT(f) : hhT(f.hh))+'</td><td class="num">R$ '+fmtBRL(f.rs)+'</td><td class="num">'+fmtPct(pc)+'</td><td class="num">'+fmtPct(ac)+'</td></tr>';
+      body += '<tr class="pe-fis'+(ac-pc < 0.8 ? ' pe-top' : '')+'"><td class="pe-rk"><span class="pe-medal pe-m'+(i<3?i+1:0)+'">'+(i+1)+'º</span></td><td>'+esc(f.fiscal)+'</td><td>'+esc(mesOrd(f.mes))+'</td><td class="num">'+pq(f)+'</td><td'+dsc()+' title="'+esc(Array.from(f.rdcs).join(', '))+'">'+(allFR ? esc(f.tp.size+' tipo(s) — abra os tipos abaixo') : rdcLinksHTML(rdcArr(f.rdcs)))+'</td>'+stTd(f.rdcs)+dsTd(f.rdcs)+(allFR?'<td></td>':'')+'<td class="num">'+(allFR ? qT(f) : hhT(f.hh))+'</td><td class="num">R$ '+fmtBRL(f.rs)+'</td><td class="num">'+fmtPct(pc)+'</td><td class="num">'+fmtPct(ac)+'</td></tr>';
       if (allFR){
         // nivel por TIPO (col AA): fechado por padrao; clique abre os itens. Qtd = so pessoas (linhas com HH)
         Array.from(f.tp.values()).sort((a,b)=>b.rs-a.rs).forEach(tp=>{
@@ -4143,23 +4169,23 @@ function openPendExtratoModal(id, pr, kind, keep, inline){
         Array.from(f.st.values()).sort((a,b)=> PEND_AR_ORD==='par' ? b[K]-a[K] : stPos(a.status)-stPos(b.status)).forEach(sg=>{
           stAc += sg[K];
           const key = 'S:'+sg.status;
-          body += '<tr class="ar-grp pe-tipo" data-ar="'+esc(key)+'" title="Clique para abrir / fechar o detalhamento por OS"><td></td><td><span class="ar-tg">▸</span> '+esc(sg.status)+'</td><td>'+esc(mesOrd(sg.mes))+'</td><td class="num">'+(sg.rdcs.size||'—')+'</td><td>'+esc(sg.os.size+' OS')+'</td>'+dsTd(sg.rdcs)+'<td class="num">'+hhT(sg.hh)+'</td><td class="num">R$ '+fmtBRL(sg.rs)+'</td><td class="num">'+fmtPct(f.rs?sg.rs/f.rs:0)+'</td><td class="num">'+(PEND_AR_ORD==='par' && f[K] ? fmtPct(stAc/f[K]) : '')+'</td></tr>';
+          body += '<tr class="ar-grp pe-tipo" data-ar="'+esc(key)+'" title="Clique para abrir / fechar o detalhamento por OS"><td></td><td><span class="ar-tg">▸</span> '+esc(sg.status)+'</td><td>'+esc(mesOrd(sg.mes))+'</td><td class="num">'+(sg.rdcs.size||'—')+'</td><td>'+esc(sg.os.size+' OS')+'</td>'+stTd(sg.rdcs)+dsTd(sg.rdcs)+'<td class="num">'+hhT(sg.hh)+'</td><td class="num">R$ '+fmtBRL(sg.rs)+'</td><td class="num">'+fmtPct(f.rs?sg.rs/f.rs:0)+'</td><td class="num">'+(PEND_AR_ORD==='par' && f[K] ? fmtPct(stAc/f[K]) : '')+'</td></tr>';
           Array.from(sg.os.values()).sort((a,b)=>b.rs-a.rs).forEach(o=>{
-            body += '<tr class="pe-os ar-det ar-hide" data-ar="'+esc(key)+'"><td></td><td class="pe-osn">'+esc(o.os)+'</td><td>'+esc(mesOrd(o.mes))+'</td><td class="num">'+(o.rdcs.size||'—')+'</td><td title="'+esc(Array.from(o.rdcs).join(', '))+'">'+rdcLinksHTML(rdcArr(o.rdcs))+'</td>'+dsTd(o.rdcs)+'<td class="num">'+hhT(o.hh)+'</td><td class="num">R$ '+fmtBRL(o.rs)+'</td><td></td><td></td></tr>';
+            body += '<tr class="pe-os ar-det ar-hide" data-ar="'+esc(key)+'"><td></td><td class="pe-osn">'+esc(o.os)+'</td><td>'+esc(mesOrd(o.mes))+'</td><td class="num">'+(o.rdcs.size||'—')+'</td><td title="'+esc(Array.from(o.rdcs).join(', '))+'">'+rdcLinksHTML(rdcArr(o.rdcs))+'</td>'+stTd(o.rdcs)+dsTd(o.rdcs)+'<td class="num">'+hhT(o.hh)+'</td><td class="num">R$ '+fmtBRL(o.rs)+'</td><td></td><td></td></tr>';
           });
         });
       } else {
         Array.from(f.os.values()).sort((a,b)=>b[K]-a[K]).forEach(o=>{
-          body += '<tr class="pe-os"><td></td><td class="pe-osn">'+esc(o.os)+'</td><td>'+esc(mesOrd(o.mes))+'</td><td class="num">'+pq(o)+'</td><td'+dsc()+' title="'+esc(Array.from(o.rdcs).join(', '))+'">'+rdcLinksHTML(rdcArr(o.rdcs))+'</td>'+dsTd(o.rdcs)+'<td class="num">'+hhT(o.hh)+'</td><td class="num">R$ '+fmtBRL(o.rs)+'</td><td></td><td></td></tr>';
+          body += '<tr class="pe-os"><td></td><td class="pe-osn">'+esc(o.os)+'</td><td>'+esc(mesOrd(o.mes))+'</td><td class="num">'+pq(o)+'</td><td'+dsc()+' title="'+esc(Array.from(o.rdcs).join(', '))+'">'+rdcLinksHTML(rdcArr(o.rdcs))+'</td>'+stTd(o.rdcs)+dsTd(o.rdcs)+'<td class="num">'+hhT(o.hh)+'</td><td class="num">R$ '+fmtBRL(o.rs)+'</td><td></td><td></td></tr>';
         });
       }
     });
-    body += '<tr class="fa-total"><td></td><td>Total ('+fis.length+' fiscal'+(fis.length>1?'is':'')+')</td><td>'+esc(scope.mes || mesOrd(allMes))+'</td><td class="num">'+tRDC+'</td><td></td>'+(showDisc?'<td></td>':'')+(allFR?'<td></td>':'')+'<td class="num">'+(allFR ? qT(tn) : hhT(tHH))+'</td><td class="num">R$ '+fmtBRL(tRS)+'</td><td class="num">100,0%</td><td></td></tr></tbody></table>';
+    body += '<tr class="fa-total"><td></td><td>Total ('+fis.length+' fiscal'+(fis.length>1?'is':'')+')</td><td>'+esc(scope.mes || mesOrd(allMes))+'</td><td class="num">'+tRDC+'</td><td></td>'+(showSit?'<td></td>':'')+(showDisc?'<td></td>':'')+(allFR?'<td></td>':'')+'<td class="num">'+(allFR ? qT(tn) : hhT(tHH))+'</td><td class="num">R$ '+fmtBRL(tRS)+'</td><td class="num">100,0%</td><td></td></tr></tbody></table>';
     const falta = pendScopeTotal(scope) - tRS;
     const nota = [];
     if (!inline && !PEND_EXT_FSEL.length && Math.abs(falta) > 1) nota.push('R$ '+fmtBRL(Math.abs(falta))+(falta>0?' do resumo ':' a mais no detalhe ')+'sem detalhamento por Fiscal na planilha (FIA, RATEIO ou itens sem fiscal).');
     nota.push('Linhas em destaque = fiscais que concentram até 80% do valor (Pareto).');
-    if (!allFR && RAW_BI_ROWS.length) nota.push('Nº RDC em verde e negrito = tem horas de atividade na BI · em cinza = só interferências.');
+    if (!allFR && RAW_BI_ROWS.length) nota.push('Nº RDC em verde e negrito = tem horas de atividade na BI · em cinza = só interferências. Ao lado do número: ✔ aprovado, em medição ou medido no Extrato SGE · ⏳ aguardando aprovação / revisão · ○ não consta no Extrato SGE.');
     body += '<div class="pe-note">'+nota.map(esc).join(' ')+'</div>';
   }
   if (inline) return { title:ttl, sub:sbt, body:body };
@@ -4539,7 +4565,8 @@ function rdcLinkOne(n){
   const s = String(n).trim(); if (!(/^\d+$/.test(s) && biHasRdc(s))) return esc(n);
   const g = biBuild().byKey.get(s), at = g.hA>0;   // verde e negrito = tem horas de ATIVIDADE na BI; claro = só interferências
   const tip = (at ? biH2(g.hA)+' h de atividade' : 'sem horas de atividade')+(g.hI>0 ? ' · '+biH2(g.hI)+' h de interferência' : '')+' — clique para ver os apontamentos';
-  return '<a class="bi-lnk '+(at?'rdc-at':'rdc-in')+'" data-bi-open="'+esc(s)+'" title="'+esc(tip)+'">'+esc(s)+'</a>';
+  const st = sgeSit(s), cls = sgeSitClasse(st);
+  return '<a class="bi-lnk '+(at?'rdc-at':'rdc-in')+(cls?' sg-'+cls:'')+'" data-bi-open="'+esc(s)+'" title="'+esc((st===null ? '' : 'Extrato SGE: '+(st||'não consta')+' · ')+tip)+'">'+esc(s)+'</a>';
 }
 function rdcLinksHTML(arr, max){
   max = max || 6; const a = Array.from(arr||[]);
@@ -6369,7 +6396,7 @@ function xlsxExtratoSheet(t, title, sub, root){
   const heads = Array.prototype.map.call(t.tHead.rows[0].cells, txt);
   const kindOf = h => /^R\$$/.test(h) ? 'rs' : /^%/.test(h) ? 'pct' : /^(Qtd|Qtd RDC|HH)$/.test(h) ? 'int' : 'text';
   const kinds = heads.map(kindOf);
-  const W = { 'Ranking':9, 'Fiscal / Função / Item':46, 'Fiscal / OS-Entregável':46, 'Mês':9, 'Qtd':8, 'Qtd RDC':9, 'Nome / Descrição':64, 'Nº FA':14, 'Nº RDC':64, 'Disciplina (h na BI)':44, 'HH':10, 'R$':16, '%':9, '% acum.':10 };
+  const W = { 'Ranking':9, 'Fiscal / Função / Item':46, 'Fiscal / OS-Entregável':46, 'Mês':9, 'Qtd':8, 'Qtd RDC':9, 'Nome / Descrição':64, 'Nº FA':14, 'Nº RDC':64, 'Disciplina (h na BI)':44, 'Situação no SGE':34, 'HH':10, 'R$':16, '%':9, '% acum.':10 };
   const widths = heads.map(h=>W[h]||24);
   const ST = { fis:{text:5,int:6,rs:7,pct:8}, tipo:{text:9,int:10,rs:11,pct:12}, det:{int:14,rs:15,pct:16}, tot:{text:18,int:19,rs:20,pct:21} };
   const num = (s, k) => {
@@ -7685,16 +7712,19 @@ window.addEventListener('resize', ()=>{
           biDate(cellAt(rowB,BIC.dI)), biMin(cellAt(rowB,BIC.hI)), biDate(cellAt(rowB,BIC.dF)), biMin(cellAt(rowB,BIC.hF)), biT(cellAt(rowB,BIC.obs)), (typeof cellAt(rowB,BIC.dur)==='number' ? Math.round(cellAt(rowB,BIC.dur)*1000000)/1000000 : 0), pm.m[pid], biDisc(rowB) ]);
       }
       // fiscal / OS / situacao do RDC (Extrato SGE, col N = numero do RDC sem o prefixo "RDC_")
-      var biInfo = {};
+      var biInfo = {}, querSit = Object.assign({}, biSet);
+      Object.keys(pendFiscAgg).forEach(function(k){ var n = String(pendFiscAgg[k].rdc||'').trim(); if (/^\d+$/.test(n)) querSit[n] = 1; });
       for (var re2=eHdrIdx+1; re2<eRows.length; re2++){
         var rowE = eRows[re2]; if (!rowE) continue;
         var kE = cellAt(rowE,E.rdc); if (isBlankV(kE)) continue; kE = String(kE).trim();
-        if (!biSet[kE]) continue;
-        var inf = biInfo[kE]; if (!inf){ inf = biInfo[kE] = { r:kE, f:titleCaseName(txtOrBlank(cellAt(rowE,E.fiscal))), os:txtOrBlank(cellAt(rowE,E.numOS)), sit:txtOrBlank(cellAt(rowE,E.sit)), mes:'', hh:0, rs:0 }; var mE = dataReferenciaToMesAno(cellAt(rowE,E.dataRef)); inf.mes = mE || ''; }
+        if (!querSit[kE]) continue;
+        var sE = txtOrBlank(cellAt(rowE,E.sit));
+        var inf = biInfo[kE]; if (inf && sE && inf.sits.indexOf(sE)===-1) inf.sits.push(sE);
+        if (!inf){ inf = biInfo[kE] = { r:kE, f:titleCaseName(txtOrBlank(cellAt(rowE,E.fiscal))), os:txtOrBlank(cellAt(rowE,E.numOS)), sit:txtOrBlank(cellAt(rowE,E.sit)), mes:'', hh:0, rs:0 }; var mE = dataReferenciaToMesAno(cellAt(rowE,E.dataRef)); inf.mes = mE || ''; inf.sits = sE ? [sE] : []; }
         var hv = cellAt(rowE,E.hh), rv = cellAt(rowE,E.rs);
         inf.hh += horasDec(hv); if (typeof rv==='number') inf.rs += rv;
       }
-      Object.keys(biSet).forEach(function(k){ var o = biInfo[k] || { r:k, f:'', os:'', sit:'', mes:'', hh:0, rs:0 }; o.hh = Math.round(o.hh*100)/100; o.rs = Math.round(o.rs*100)/100; o.p = biPpl[k] ? biPpl[k].n : 0; if (biPpl[k] && biPpl[k].nm) o.n = biPpl[k].nm; biRdc.push(o); });
+      Object.keys(querSit).forEach(function(k){ var o = biInfo[k] || { r:k, f:'', os:'', sit:'', mes:'', hh:0, rs:0 }; if (o.sits){ if (o.sits.length>1) o.sit = o.sits.join(' / '); delete o.sits; } o.hh = Math.round(o.hh*100)/100; o.rs = Math.round(o.rs*100)/100; o.p = biPpl[k] ? biPpl[k].n : 0; if (biPpl[k] && biPpl[k].nm) o.n = biPpl[k].nm; biRdc.push(o); });
     }
 
     function vals(o){ return Object.keys(o).map(function(k){ return o[k]; }); }
