@@ -416,6 +416,8 @@ td.bi-rdc:hover{background:#eaf3fb;}
 .fa-modal table.bi-det td.bi-wrap{white-space:normal;min-width:220px;max-width:420px;}
   .rdc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(60px,1fr));gap:2px 10px;width:min(620px,46vw);min-width:260px;max-height:230px;overflow:auto;white-space:normal;padding:6px 8px;background:#fff;border:1px solid #e3d48a;border-radius:6px;font-variant-numeric:tabular-nums;}
   .rdc-grid i{display:none;}
+  a.bi-lnk.rdc-at{background:#a9e0a0 !important;color:#0b4d18 !important;font-weight:800;border-radius:4px;padding:0 3px;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+  a.bi-lnk.rdc-in{background:none !important;color:#7a8799 !important;font-weight:400;padding:0 3px;}
   .bi-less{cursor:pointer;font-size:11px;color:#2563a8;font-weight:600;text-decoration:underline;}
   .bi-less::after{content:"mostrar menos ▴";}
 .pend-tbl.pend-no-obs th.pn-obsh,.pend-tbl.pend-no-obs td.pn-obs{display:none;}
@@ -4066,6 +4068,7 @@ function openPendExtratoModal(id, pr, kind, keep, inline){
     const nota = [];
     if (!inline && !PEND_EXT_FSEL.length && Math.abs(falta) > 1) nota.push('R$ '+fmtBRL(Math.abs(falta))+(falta>0?' do resumo ':' a mais no detalhe ')+'sem detalhamento por Fiscal na planilha (FIA, RATEIO ou itens sem fiscal).');
     nota.push('Linhas em destaque = fiscais que concentram até 80% do valor (Pareto).');
+    if (!allFR && RAW_BI_ROWS.length) nota.push('Nº RDC em verde e negrito = tem horas de atividade na BI · em cinza = só interferências.');
     body += '<div class="pe-note">'+nota.map(esc).join(' ')+'</div>';
   }
   if (inline) return { title:ttl, sub:sbt, body:body };
@@ -4441,7 +4444,12 @@ function pkPanel(title, per, tiles, extra, cols){
 // RDC clicável nas janelas de detalhe (extrato por Fiscal etc.): abre os apontamentos da BI; "Voltar" retorna à janela anterior
 let BI_BACK = null;
 function biHasRdc(n){ if (!RAW_BI_ROWS.length) return false; const C = biBuild(); if (!C.byKey) C.byKey = new Map(C.list.map(g=>[g.key,g])); return C.byKey.has(String(n).trim()); }
-function rdcLinkOne(n){ const s = String(n).trim(); return /^\d+$/.test(s) && biHasRdc(s) ? '<a class="bi-lnk" data-bi-open="'+esc(s)+'" title="Ver os apontamentos deste RDC (BI)">'+esc(s)+'</a>' : esc(n); }
+function rdcLinkOne(n){
+  const s = String(n).trim(); if (!(/^\d+$/.test(s) && biHasRdc(s))) return esc(n);
+  const g = biBuild().byKey.get(s), at = g.hA>0;   // verde e negrito = tem horas de ATIVIDADE na BI; claro = só interferências
+  const tip = (at ? biH2(g.hA)+' h de atividade' : 'sem horas de atividade')+(g.hI>0 ? ' · '+biH2(g.hI)+' h de interferência' : '')+' — clique para ver os apontamentos';
+  return '<a class="bi-lnk '+(at?'rdc-at':'rdc-in')+'" data-bi-open="'+esc(s)+'" title="'+esc(tip)+'">'+esc(s)+'</a>';
+}
 function rdcLinksHTML(arr, max){
   max = max || 6; const a = Array.from(arr||[]);
   if (!a.length) return '—';
