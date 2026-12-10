@@ -464,6 +464,7 @@ table.pend-tbl tr.pn-click:hover td{filter:brightness(.96);}
 table.pe-tbl{border-collapse:collapse;font-size:12.5px;background:var(--surface);}
 table.pe-tbl th{background:var(--navy-100);color:var(--navy);padding:6px 10px;border:1px solid var(--border);text-align:left;white-space:nowrap;}
 table.pe-tbl td{padding:5px 10px;border:1px solid var(--border);white-space:nowrap;}
+table.pe-tbl td.pe-disc span{white-space:nowrap;}
 table.pe-tbl td.pe-disc{white-space:normal;min-width:180px;max-width:300px;font-size:.92em;line-height:1.45;}
 table.pe-tbl th.num,table.pe-tbl td.num{text-align:right;font-variant-numeric:tabular-nums;}
 table.pe-tbl tr.pe-fis td{background:#f1f6fb;font-weight:800;color:var(--navy);}
@@ -3803,6 +3804,16 @@ function pendRdcDiscs(rdc){
   const g = C.byKey.get(String(rdc||'').trim()), a = g ? Array.from(g.discs).filter(n=>n!==BI_SEM_INTERF && n!=='Sem disciplina') : [];
   return a.length ? a : ['Sem disciplina'];
 }
+// horas de atividade (aba BI) por disciplina de um conjunto de RDCs; cada RDC conta uma vez
+function pendDiscHours(set){
+  const C = biBuild(); if (!C.byKey) C.byKey = new Map(C.list.map(g=>[g.key,g]));
+  const m = new Map(), seen = new Set();
+  Array.from(set||[]).forEach(rdc=>{
+    const g = C.byKey.get(String(rdc||'').trim()); if (!g || seen.has(g.key)) return; seen.add(g.key);
+    g.idx.forEach(i=>{ const r = RAW_BI_ROWS[i], n = biDiscNm(r); if (r[2] || n===BI_SEM_INTERF || n==='Sem disciplina') return; m.set(n, (m.get(n)||0)+(r[11]||0)); });
+  });
+  return m;
+}
 function pendDiscList(){
   const s = new Set(); RAW_BI_ROWS.forEach(r=>{ if (r[13]) s.add(RAW_BI_TXT[r[13]]); });
   return Array.from(s).sort((a,b)=>a.localeCompare(b,'pt-BR')).concat('Sem disciplina');
@@ -4032,14 +4043,14 @@ function openPendExtratoModal(id, pr, kind, keep, inline){
       '<div class="pe-card"><span>'+(allFR?'PESSOAS (HH)':'RDC')+'</span><b>'+tRDC+'</b></div>'+
       '<div class="pe-card"><span>MAIOR VOLUME '+(K==='hh'?'HH':'R$')+'</span><b class="pe-card-nm">'+esc(fis[0].fiscal)+'</b><small>'+fv(fis[0])+' · '+fmtPct(tK?fis[0][K]/tK:0)+'</small></div>'+
       '</div>';
-    // coluna "Disciplina": disciplinas (aba BI) envolvidas nos RDCs da linha
+    // coluna "Disciplina": disciplinas (aba BI) dos RDCs da linha, com as horas de atividade apontadas em cada uma
     const showDisc = !allFR && biHasDisc();
     const dsTd = set => {
       if (!showDisc) return '';
-      const d = new Set(); Array.from(set||[]).forEach(r=>pendRdcDiscs(r).forEach(x=>{ if (x!=='Sem disciplina') d.add(x); }));
-      return '<td class="pe-disc">'+(d.size ? esc(Array.from(d).sort((a,b)=>a.localeCompare(b,'pt-BR')).join(', ')) : '—')+'</td>';
+      const d = Array.from(pendDiscHours(set)).sort((a,b)=>b[1]-a[1] || a[0].localeCompare(b[0],'pt-BR'));
+      return '<td class="pe-disc">'+(d.length ? d.map(x=>'<span>'+esc(x[0])+' <b>'+(x[1]>0 && x[1]<0.5 ? '&lt;1' : fmtInt(x[1]))+' h</b></span>').join(';<br>') : '—')+'</td>';
     };
-    body += '<table class="pe-tbl"><thead><tr><th class="pe-rkh">Ranking</th><th>'+(allFR?'Fiscal / Função / Item':'Fiscal / OS-Entregável')+'</th><th>Mês</th><th class="num">'+(allFR?'Pessoas':'Qtd RDC')+'</th><th>'+(allFR?'Nome / Descrição':'Nº RDC')+'</th>'+(showDisc?'<th>Disciplina</th>':'')+(allFR?'<th>Nº FA</th>':'')+'<th class="num">'+(allFR?'Qtd.':'HH')+'</th><th class="num">R$</th><th class="num">%</th><th class="num">% acum.</th></tr></thead><tbody>';
+    body += '<table class="pe-tbl"><thead><tr><th class="pe-rkh">Ranking</th><th>'+(allFR?'Fiscal / Função / Item':'Fiscal / OS-Entregável')+'</th><th>Mês</th><th class="num">'+(allFR?'Pessoas':'Qtd RDC')+'</th><th>'+(allFR?'Nome / Descrição':'Nº RDC')+'</th>'+(showDisc?'<th title="Horas de atividade apontadas na aba BI para os RDCs da linha (apontamento total do RDC, não é o HH pendente)">Disciplina (h na BI)</th>':'')+(allFR?'<th>Nº FA</th>':'')+'<th class="num">'+(allFR?'Qtd.':'HH')+'</th><th class="num">R$</th><th class="num">%</th><th class="num">% acum.</th></tr></thead><tbody>';
     fis.forEach((f,i)=>{
       acc += f[K]; const pc = tK ? f[K]/tK : 0, ac = tK ? acc/tK : 0;
       const dsc = s => allFR ? ' style="white-space:normal;max-width:480px"' : '';
@@ -6286,7 +6297,7 @@ function xlsxExtratoSheet(t, title, sub, root){
   const heads = Array.prototype.map.call(t.tHead.rows[0].cells, txt);
   const kindOf = h => /^R\$$/.test(h) ? 'rs' : /^%/.test(h) ? 'pct' : /^(Qtd|Qtd RDC|HH)$/.test(h) ? 'int' : 'text';
   const kinds = heads.map(kindOf);
-  const W = { 'Ranking':9, 'Fiscal / Função / Item':46, 'Fiscal / OS-Entregável':46, 'Mês':9, 'Qtd':8, 'Qtd RDC':9, 'Nome / Descrição':64, 'Nº FA':14, 'Nº RDC':64, 'HH':10, 'R$':16, '%':9, '% acum.':10 };
+  const W = { 'Ranking':9, 'Fiscal / Função / Item':46, 'Fiscal / OS-Entregável':46, 'Mês':9, 'Qtd':8, 'Qtd RDC':9, 'Nome / Descrição':64, 'Nº FA':14, 'Nº RDC':64, 'Disciplina (h na BI)':44, 'HH':10, 'R$':16, '%':9, '% acum.':10 };
   const widths = heads.map(h=>W[h]||24);
   const ST = { fis:{text:5,int:6,rs:7,pct:8}, tipo:{text:9,int:10,rs:11,pct:12}, det:{int:14,rs:15,pct:16}, tot:{text:18,int:19,rs:20,pct:21} };
   const num = (s, k) => {
