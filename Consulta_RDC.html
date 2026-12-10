@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Consulta por RDC (BI)</title>
 <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script><style id="plotly.js-style-global">.aj33{ font-size:10px; font-weight:400; color:#9a6700; }
+.conc-tog{ width:18px; height:18px; margin-right:8px; padding:0; line-height:14px; font-weight:700; border:1px solid #9a6700; border-radius:4px; background:#fff; color:#9a6700; cursor:pointer; }
 </style><style id="plotly.js-style-global"></style><style id="plotly.js-style-global"></style><style id="plotly.js-style-global"></style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
@@ -1412,6 +1413,12 @@ function pctOf(val, base){
 // totais da planilha). FIA, RATEIO, 3.3 Medido e "Horas a subir" nao tem OS na planilha e ficam zerados enquanto o filtro estiver ligado.
 let MAIN_OS_OFF = [], MAIN_OS_OPEN = false, MAIN_OS_Q = '', OS_IGNORE = false;
 const AJ33_BASE = '09/12/26'; let AJ33_IGNORE = false;
+let CONC_FECHADO = false; try { CONC_FECHADO = localStorage.getItem('concFechado')==='1'; } catch(e){}
+document.addEventListener('click', e=>{
+  if (!(e.target.closest && e.target.closest('[data-conc-tog]'))) return;
+  CONC_FECHADO = !CONC_FECHADO; try { localStorage.setItem('concFechado', CONC_FECHADO ? '1' : '0'); } catch(_){}
+  render();
+});
 try { const s = JSON.parse(localStorage.getItem('osOff')||'[]'); if (Array.isArray(s)) MAIN_OS_OFF = s.map(String); } catch(e){}
 function osSave(){ try { localStorage.setItem('osOff', JSON.stringify(MAIN_OS_OFF)); } catch(e){} }
 function buildTable(proj, useOs){
@@ -1699,7 +1706,7 @@ function renderTableHTML(data, printMode){
   // o que mudou de lugar fora dos itens ("Medida" no SGE) e o que e novo na base; com essas parcelas o saldo da zero.
   function fechamentoRows(){
     const ext = RAW_EXT_ANTERIOR && RAW_EXT_ANTERIOR[0];
-    if (data.aj33 || !cmpOn || !cmpAnt.p || !ext || ext.d!==cmpAnt.d || (data.osOff||[]).length || ![1,2,3].every(n=>SELECTED_SECTIONS.has(n))) return '';
+    if (!cmpOn || !cmpAnt.p || !ext || ext.d!==cmpAnt.d || (data.osOff||[]).length || ![1,2,3].every(n=>SELECTED_SECTIONS.has(n))) return '';
     const meses = data.cols.filter(c=>c!=='__TOTAL__');
     const delta = (values, sk) => {
       const cur = values['__TOTAL__'] || { hh:0, rs:0 }, snap = (cmpAnt.p[proj]||{})[sk] || {};
@@ -1718,7 +1725,7 @@ function renderTableHTML(data, printMode){
     const calc = j => {
       const entrou = itens.reduce((s,d)=>s+Math.max(d[j],0),0), saiu = itens.reduce((s,d)=>s+Math.min(d[j],0),0), medida = med[j];
       const novo = sge[j] + sec1.reduce((s,d)=>s+d[j],0) + fr[j];
-      const saldo = entrou + saiu + medida - novo, ok = Math.abs(saldo)<1;
+      const saldo = data.aj33 ? entrou + saiu : entrou + saiu + medida - novo, ok = Math.abs(saldo)<1;
       const E = Math.round(entrou), S = Math.round(saiu), M = Math.round(medida);
       return { E, S, M, N: ok ? E+S+M : Math.round(novo), saldo: ok ? 0 : saldo };
     };
@@ -1726,12 +1733,18 @@ function renderTableHTML(data, printMode){
     const cel = (x, money) => { if (!Math.round(x)) return '<td class="num cmp-dlt cmp-zero">—</td>'; return '<td class="num cmp-dlt">'+(x>0?'+':'−')+(money?fmtBRL(Math.abs(x)):fmtInt(Math.abs(x)))+'</td>'; };
     const linha = (cls, txt, h, r) => '<tr class="conc '+cls+'"><td class="item-idx"></td><td class="desc" colspan="'+(1+data.cols.length*3)+'">'+txt+'</td><td class="cmp-ant" colspan="2"></td>'+h+r+'<td class="obs"></td></tr>';
     const zero = v => '<td class="num cmp-dlt '+(v.saldo ? 'cmp-dn' : 'conc-zero')+'">';
-    return linha('conc-tit', 'Fechamento do Δ desde '+esc(cmpAnt.d)+' — o que entrou × o que saiu', '<td class="num cmp-dlt">HH</td>', '<td class="num cmp-dlt">R$</td>')+
-      linha('', 'Entrou (itens que subiram)', cel(H.E), cel(R.E, true))+
+    // botao -/+ no titulo recolhe o resumo (fica so o titulo com o saldo); a escolha fica salva neste navegador
+    const botao = (printMode || EXPORT_CONTEXT) ? '' : '<button type="button" class="conc-tog" data-conc-tog="1" title="'+(CONC_FECHADO?'Abrir':'Fechar')+' o fechamento">'+(CONC_FECHADO?'+':'−')+'</button>';
+    const sH = zero(H)+(H.saldo ? fmtInt(H.saldo) : '0 ✔')+'</td>', sR = zero(R)+(R.saldo ? fmtBRL(R.saldo) : '0 ✔')+'</td>';
+    const titulo = botao+'Fechamento do Δ desde '+esc(cmpAnt.d)+' — o que entrou × o que saiu';
+    if (CONC_FECHADO) return linha('conc-tit', titulo+' · saldo', sH, sR);
+    return linha('conc-tit', titulo, '<td class="num cmp-dlt">HH</td>', '<td class="num cmp-dlt">R$</td>')+
+      linha('', 'Entrou (itens que subiram'+(data.aj33 ? ', já com o ajuste do 3.3' : '')+')', cel(H.E), cel(R.E, true))+
       linha('', 'Saiu (itens que caíram)', cel(H.S), cel(R.S, true))+
+      (data.aj33 ? '' :
       linha('', 'Foi para "Medida" no SGE (saiu da tabela)', cel(H.M), cel(R.M, true))+
-      linha('', 'Lançamentos novos e ajustes na base (descontados)', cel(-H.N), cel(-R.N, true))+
-      linha('conc-saldo', 'Saldo do fechamento', zero(H)+(H.saldo ? fmtInt(H.saldo) : '0 ✔')+'</td>', zero(R)+(R.saldo ? fmtBRL(R.saldo) : '0 ✔')+'</td>');
+      linha('', 'Lançamentos novos e ajustes na base (descontados)', cel(-H.N), cel(-R.N, true)))+
+      linha('conc-saldo', 'Saldo do fechamento', sH, sR);
   }
   function rowCellsX(values, base, opts, sk){
     opts = opts || {};
