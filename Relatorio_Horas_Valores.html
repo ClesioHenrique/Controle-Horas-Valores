@@ -414,6 +414,10 @@ td.bi-rdc:hover{background:#eaf3fb;}
 .fa-modal table.bi-det tr.fa-total td{font-weight:800;background:var(--navy-100);color:var(--navy);}
 .bi-sel{padding:5px 8px;border:1px solid var(--border);border-radius:7px;font-size:12.5px;background:#fff;}
 .fa-modal table.bi-det td.bi-wrap{white-space:normal;min-width:220px;max-width:420px;}
+  .rdc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(60px,1fr));gap:2px 10px;width:min(620px,46vw);min-width:260px;max-height:230px;overflow:auto;white-space:normal;padding:6px 8px;background:#fff;border:1px solid #e3d48a;border-radius:6px;font-variant-numeric:tabular-nums;}
+  .rdc-grid i{display:none;}
+  .bi-less{cursor:pointer;font-size:11px;color:#2563a8;font-weight:600;text-decoration:underline;}
+  .bi-less::after{content:"mostrar menos ▴";}
 .pend-tbl.pend-no-obs th.pn-obsh,.pend-tbl.pend-no-obs td.pn-obs{display:none;}
 td.pn-obs-ed{min-width:120px;cursor:text;outline:none;}
 td.pn-obs-ed:empty::before{content:'escrever…';color:#8a9bb0;font-style:italic;font-size:11px;}
@@ -3582,7 +3586,7 @@ function pendRefresh(){ const w = document.getElementById('pend-wrap'); if (w) w
 function pendOsRefresh(){ const o = document.getElementById('pend-os-wrap'); if (o) o.innerHTML = pendOsPanelHTML(); }
 // Painel "OS" (destacado em amarelo): tudo que as FADS tem referenciado a OS digitada -> Status > Fiscal (mes, RDC, HH, R$)
 function pendOsPanelHTML(){
-  if (!PEND_OS && !PEND_FISC) return '';
+  if (!PEND_OS && !PEND_FISC && !PEND_DISC_SEL.length) return '';
   return pendWithMonths(()=>{
     // mesmo modelo "bonito" do extrato por Fiscal (cards + ranking + OS), aplicado ao filtro de OS / Fiscal
     const B = pendBuild(), sec0 = B.secs.find(s=>s.idx===0);
@@ -3591,7 +3595,7 @@ function pendOsPanelHTML(){
     PEND_SCOPES['__panel'] = { title:'FADS', items:items, mes:null };
     const r = openPendExtratoModal('__panel', 'tot', 'rs', true, true);
     if (!r) return '';
-    const filt = (PEND_OS?'<b>'+esc(PEND_OS)+'</b> ':'')+(PEND_FISC?'Fiscal <b>'+esc(PEND_FISC)+'</b>':'');
+    const filt = (PEND_OS?'<b>'+esc(PEND_OS)+'</b> ':'')+(PEND_FISC?'Fiscal <b>'+esc(PEND_FISC)+'</b>':'')+(PEND_DISC_SEL.length?' Disciplina <b>'+esc(PEND_DISC_SEL.join(', '))+'</b> (RDCs que têm a disciplina; HH e R$ do RDC inteiro)':'');
     return '<div class="pend-ospanel pend-xlpanel" data-xl-title="'+esc(r.title)+'" data-xl-sub="'+esc(r.sub)+'">'+
       '<div class="pop-h" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span style="flex:1 1 auto"><span style="font-size:15px;font-weight:700;color:var(--navy)">'+esc(r.title)+'</span><br><span style="font-weight:400;font-size:12px">Filtro: '+filt+' — o que as FADS têm referenciado</span></span>'+
       '<button type="button" class="pend-xlbtn" data-pn-prt="1" title="Imprimir este resumo exatamente como está na tela (linhas abertas / fechadas)">🖨</button>'+
@@ -3616,7 +3620,7 @@ document.getElementById('content').addEventListener('click', e=>{
     '<style>@page{size:A4 landscape;margin:8mm}html,body{background:#fff !important;margin:0;zoom:1 !important}'+
     '.pend-ospanel{overflow:visible !important;margin:0 !important;box-shadow:none !important}'+
     '*{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important}'+
-    'tr{break-inside:avoid}thead{display:table-header-group}</style></head><body>'+cl.outerHTML+'</body></html>');
+    'tr{break-inside:avoid}thead{display:table-header-group}.rdc-grid{max-height:none !important;overflow:visible !important;width:340px !important}.bi-less{display:none}</style></head><body>'+cl.outerHTML+'</body></html>');
   d.close();
   setTimeout(()=>{ try{ fr.contentWindow.focus(); fr.contentWindow.print(); }catch(_){} }, 400);
 });
@@ -3657,7 +3661,8 @@ function pendFiltersHTML(){
     '<span id="pend-ms-os">'+pendMsHTML('os')+'</span>'+
     '<span class="evol-flbl" style="margin-left:14px">Fiscal devedor</span>'+
     '<span id="pend-ms-fisc">'+pendMsHTML('fisc')+'</span>'+
-    '<button type="button" class="evol-quick" id="pend-os-clr"'+((PEND_OS||PEND_FISC)?'':' style="display:none"')+'>Limpar OS / Fiscal</button>'+
+    (biHasDisc() ? '<span class="evol-flbl" style="margin-left:14px">Disciplina do RDC</span><span id="pend-ms-disc">'+pendMsHTML('disc')+'</span>' : '')+
+    '<button type="button" class="evol-quick" id="pend-os-clr"'+((PEND_OS||PEND_FISC||PEND_DISC_SEL.length)?'':' style="display:none"')+'>Limpar OS / Fiscal</button>'+
     '<span class="pend-hint">os totais somam só o que estiver marcado · HH só existe no FADS (FIA e RATEIO ficam n/a) · a OS filtra o extrato por Fiscal ao clicar num valor</span></div>';
 }
 // ---- foto do Resumo de Pendencias (base do "Total anterior") ----
@@ -3787,16 +3792,28 @@ document.getElementById('content').addEventListener('change', e=>{
 });
 /* ---- filtros multi-selecao de OS e Fiscal devedor (lista suspensa com busca e caixas de selecao) ---- */
 let PEND_OS_SEL = [], PEND_FISC_SEL = [], PEND_MS_OPEN = null, PEND_MS_Q = '';
+let PEND_DISC_SEL = [];
+const pendMsArr = k => k==='os' ? PEND_OS_SEL : k==='disc' ? PEND_DISC_SEL : PEND_FISC_SEL;
+// disciplinas (aba BI) de um RDC; RDC fora da BI ou só com interferências = "Sem disciplina"
+function pendRdcDiscs(rdc){
+  const C = biBuild(); if (!C.byKey) C.byKey = new Map(C.list.map(g=>[g.key,g]));
+  const g = C.byKey.get(String(rdc||'').trim()), a = g ? Array.from(g.discs).filter(n=>n!==BI_SEM_INTERF && n!=='Sem disciplina') : [];
+  return a.length ? a : ['Sem disciplina'];
+}
+function pendDiscList(){
+  const s = new Set(); RAW_BI_ROWS.forEach(r=>{ if (r[13]) s.add(RAW_BI_TXT[r[13]]); });
+  return Array.from(s).sort((a,b)=>a.localeCompare(b,'pt-BR')).concat('Sem disciplina');
+}
 function pendSelSync(){
   const t = (a, un) => !a.length ? '' : (a.length<=2 ? a.join(', ') : a.length+' '+un+' selecionad'+(un==='OS'?'as':'os'));
   PEND_OS = t(PEND_OS_SEL,'OS'); PEND_FISC = t(PEND_FISC_SEL,'fiscais');
 }
 function pendMsHTML(kind){
-  const sel = kind==='os' ? PEND_OS_SEL : PEND_FISC_SEL, txt = kind==='os' ? PEND_OS : PEND_FISC;
-  const lbl = txt ? txt : (kind==='os' ? 'Todas as OS' : 'Todos os fiscais');
+  const sel = pendMsArr(kind), txt = kind==='os' ? PEND_OS : kind==='disc' ? (sel.length>2 ? sel.length+' disciplinas' : sel.join(', ')) : PEND_FISC;
+  const lbl = txt ? txt : (kind==='os' ? 'Todas as OS' : kind==='disc' ? 'Todas as disciplinas' : 'Todos os fiscais');
   let h = '<span class="pn-mdrop"><button type="button" class="evol-chip'+(sel.length?' on':'')+' pn-mbtn" data-pn-msopen="'+kind+'">'+esc(lbl)+' ▾</button>';
   if (PEND_MS_OPEN===kind){
-    const all = kind==='os' ? pendOsList() : pendFiscList(), q = PEND_MS_Q.toLowerCase();
+    const all = kind==='os' ? pendOsList() : kind==='disc' ? pendDiscList() : pendFiscList(), q = PEND_MS_Q.toLowerCase();
     h += '<div class="pn-mspanel pn-mpanel"><input type="text" class="pn-msq" data-pn-msq="1" placeholder="buscar…" value="'+esc(PEND_MS_Q)+'">'+
       '<div class="pn-mq"><button type="button" class="evol-quick" data-pn-msall="'+kind+'">Marcar listados</button><button type="button" class="evol-quick" data-pn-msclr="'+kind+'">Limpar (todos)</button></div>'+
       '<div class="pn-stlist">'+all.map(l=>'<label'+(q && !l.toLowerCase().includes(q)?' style="display:none"':'')+'><input type="checkbox" data-pn-ms="'+kind+'" value="'+esc(l)+'"'+(sel.includes(l)?' checked':'')+'> '+esc(l)+'</label>').join('')+'</div></div>';
@@ -3807,7 +3824,8 @@ function pendMsRefresh(full){
   pendSelSync();
   const a = document.getElementById('pend-ms-os'), b = document.getElementById('pend-ms-fisc');
   if (a) a.innerHTML = pendMsHTML('os'); if (b) b.innerHTML = pendMsHTML('fisc');
-  const c = document.getElementById('pend-os-clr'); if (c) c.style.display = (PEND_OS||PEND_FISC) ? '' : 'none';
+  const dw = document.getElementById('pend-ms-disc'); if (dw) dw.innerHTML = pendMsHTML('disc');
+  const c = document.getElementById('pend-os-clr'); if (c) c.style.display = (PEND_OS||PEND_FISC||PEND_DISC_SEL.length) ? '' : 'none';
   if (full) pendOsRefresh();
   const qi = document.querySelector('.pn-msq'); if (qi && PEND_MS_Q && document.activeElement!==qi){ qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); }
 }
@@ -3819,17 +3837,17 @@ document.getElementById('content').addEventListener('click', e=>{
   if (op){ const k = op.dataset.pnMsopen; PEND_MS_OPEN = PEND_MS_OPEN===k ? null : k; PEND_MS_Q = ''; pendMsRefresh(false); return; }
   const al = e.target.closest('[data-pn-msall]');
   if (al){
-    const k = al.dataset.pnMsall, arr = k==='os' ? PEND_OS_SEL : PEND_FISC_SEL, q = PEND_MS_Q.toLowerCase();
-    (k==='os' ? pendOsList() : pendFiscList()).forEach(l=>{ if ((!q || l.toLowerCase().includes(q)) && !arr.includes(l)) arr.push(l); });
+    const k = al.dataset.pnMsall, arr = pendMsArr(k), q = PEND_MS_Q.toLowerCase();
+    (k==='os' ? pendOsList() : k==='disc' ? pendDiscList() : pendFiscList()).forEach(l=>{ if ((!q || l.toLowerCase().includes(q)) && !arr.includes(l)) arr.push(l); });
     pendMsRefresh(true); return;
   }
   const cl = e.target.closest('[data-pn-msclr]');
-  if (cl){ if (cl.dataset.pnMsclr==='os') PEND_OS_SEL = []; else PEND_FISC_SEL = []; pendMsRefresh(true); return; }
-  if (e.target.closest('#pend-os-clr')){ PEND_OS_SEL = []; PEND_FISC_SEL = []; PEND_MS_OPEN = null; pendMsRefresh(true); }
+  if (cl){ pendMsArr(cl.dataset.pnMsclr).length = 0; pendMsRefresh(true); return; }
+  if (e.target.closest('#pend-os-clr')){ PEND_OS_SEL = []; PEND_FISC_SEL = []; PEND_DISC_SEL = []; PEND_MS_OPEN = null; pendMsRefresh(true); }
 });
 document.getElementById('content').addEventListener('change', e=>{
   const cb = e.target.closest && e.target.closest('input[data-pn-ms]'); if (!cb) return;
-  const arr = cb.dataset.pnMs==='os' ? PEND_OS_SEL : PEND_FISC_SEL, i = arr.indexOf(cb.value);
+  const arr = pendMsArr(cb.dataset.pnMs), i = arr.indexOf(cb.value);
   if (cb.checked && i===-1) arr.push(cb.value); else if (!cb.checked && i!==-1) arr.splice(i,1);
   pendMsRefresh(true);
 });
@@ -3924,7 +3942,8 @@ function openPendExtratoModal(id, pr, kind, keep, inline){
   const rowsAll = pendDetailRowsFor(scope);
   const fiscAll = Array.from(new Set(rowsAll.map(r=>r.fiscal))).sort((a,b)=>String(a).localeCompare(String(b),'pt-BR'));
   if (!inline) PEND_EXT_FSEL = PEND_EXT_FSEL.filter(f=>fiscAll.includes(f));
-  const rows = (PEND_EXT_FSEL.length && !inline) ? rowsAll.filter(r=>PEND_EXT_FSEL.includes(r.fiscal)) : rowsAll;
+  let rows = (PEND_EXT_FSEL.length && !inline) ? rowsAll.filter(r=>PEND_EXT_FSEL.includes(r.fiscal)) : rowsAll;
+  if (inline && PEND_DISC_SEL.length) rows = rows.filter(r=>pendRdcDiscs(r.rdc).some(d=>PEND_DISC_SEL.includes(d)));
   const fiscFilterHTML = (!fiscAll.length || inline) ? '' :
     '<div class="pe-ffilter"><span class="pe-flbl">Fiscal:</span><div class="pn-mdrop"><button type="button" class="pn-mbtn" data-pe-open>'+(PEND_EXT_FSEL.length ? PEND_EXT_FSEL.length+' selecionado'+(PEND_EXT_FSEL.length>1?'s':'') : 'Todos os fiscais ('+fiscAll.length+')')+' ▾</button>'+
     (PEND_EXT_FOPEN ? '<div class="pn-mpanel pe-fpanel"><input type="text" class="pn-mq" data-pe-q placeholder="Buscar fiscal…"><div class="pn-mgrid">'+fiscAll.map(f=>'<label class="pe-fitem"><input type="checkbox" data-pe-f="'+esc(f)+'"'+(PEND_EXT_FSEL.includes(f)?' checked':'')+'> '+esc(f)+'</label>').join('')+'</div><div class="pe-fact"><button type="button" data-pe-all>Marcar todos</button><button type="button" data-pe-clr>Limpar</button></div></div>' : '')+
@@ -3941,7 +3960,7 @@ function openPendExtratoModal(id, pr, kind, keep, inline){
   if (!inline){ document.getElementById('fa-modal-title').textContent = ttl; document.getElementById('fa-modal-sub').textContent = sbt; }
   let body = '';
   if (!rows.length){
-    body = '<div class="fiscal-empty">'+(PEND_OS ? 'Nenhum registro da OS <b>'+esc(PEND_OS)+'</b> nesta linha. Limpe o filtro de OS (na barra de filtros) para ver todos os fiscais.' : 'Esta linha não tem Fiscal vinculado na planilha (FIA, RATEIO ou itens sem detalhamento por Fiscal).')+'</div>';
+    body = '<div class="fiscal-empty">'+(inline && PEND_DISC_SEL.length ? 'Nenhum RDC pendente com a disciplina escolhida neste recorte.' : PEND_OS ? 'Nenhum registro da OS <b>'+esc(PEND_OS)+'</b> nesta linha. Limpe o filtro de OS (na barra de filtros) para ver todos os fiscais.' : 'Esta linha não tem Fiscal vinculado na planilha (FIA, RATEIO ou itens sem detalhamento por Fiscal).')+'</div>';
   } else {
     // FIA / RATEIO: coluna "Qtd." = quantidade prevista da base (col K "Avanço UN"); so vale quando todas as linhas somadas tem a mesma unidade
     // e a col K nao repete o R$ (verba). Senao "—".
@@ -4098,7 +4117,7 @@ async function biUnpack(b64){
   RAW_BI_TXT = o.t; RAW_BI_ROWS = o.r; RAW_BI_RDC = o.c; BI_CACHE = null;
 }
 let BI_LOADING = !!RAW_BI_Z;
-if (RAW_BI_Z) biUnpack(RAW_BI_Z).catch(e=>console.warn('BI: falha ao descompactar', e)).then(()=>{ BI_LOADING = false; const a = document.querySelector('.tab-btn.active'); if (a && a.dataset.proj==='BIRDC') render(); });
+if (RAW_BI_Z) biUnpack(RAW_BI_Z).catch(e=>console.warn('BI: falha ao descompactar', e)).then(()=>{ BI_LOADING = false; const a = document.querySelector('.tab-btn.active'); if (a) render(); });
 const BI_SEM_INTERF = 'Interferências (sem disciplina)';
 const biDiscNm = r => (r[13] && RAW_BI_TXT[r[13]]) || (r[2] ? BI_SEM_INTERF : 'Sem disciplina');
 const biHasDisc = () => RAW_BI_ROWS.some(r=>r[13]);
@@ -4415,7 +4434,8 @@ function rdcLinksHTML(arr, max){
 }
 document.addEventListener('click', e=>{
   const o = e.target.closest('[data-bi-open]'); if (o){ e.preventDefault(); biOpen(o.dataset.biOpen); return; }
-  const m = e.target.closest('[data-bi-all]'); if (m){ const td = m.parentElement; td.innerHTML = m.dataset.biAll.split('|').map(rdcLinkOne).join(', '); return; }
+  const m = e.target.closest('[data-bi-all]'); if (m){ const td = m.parentElement; td.dataset.rdcShort = td.innerHTML; td.innerHTML = '<div class="rdc-grid">'+m.dataset.biAll.split('|').map(n=>'<span>'+rdcLinkOne(n)+'<i>, </i></span>').join('')+'</div><span class="bi-less" title="Recolher a lista"></span>'; return; }
+  const ls = e.target.closest('.bi-less'); if (ls){ const td = ls.parentElement; td.innerHTML = td.dataset.rdcShort; return; }
   if (e.target.closest('[data-bi-back]') && BI_BACK){
     document.getElementById('fa-modal-title').textContent = BI_BACK.t; document.getElementById('fa-modal-sub').textContent = BI_BACK.s; document.getElementById('fa-modal-body').innerHTML = BI_BACK.b; BI_BACK = null;
   }
