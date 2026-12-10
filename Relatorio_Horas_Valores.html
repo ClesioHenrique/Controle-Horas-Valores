@@ -3804,6 +3804,18 @@ function pendDiscList(){
   const s = new Set(); RAW_BI_ROWS.forEach(r=>{ if (r[13]) s.add(RAW_BI_TXT[r[13]]); });
   return Array.from(s).sort((a,b)=>a.localeCompare(b,'pt-BR')).concat('Sem disciplina');
 }
+// quadro amarelo: ordem dos status = a do Resumo ('res', padrao) ou do maior para o menor valor ('par', Pareto)
+let PEND_AR_ORD = 'res';
+try { if (localStorage.getItem('pendArOrd')==='par') PEND_AR_ORD = 'par'; } catch(e){}
+document.addEventListener('click', e=>{
+  const b = e.target.closest('[data-ar-ord]'); if (!b || b.dataset.arOrd===PEND_AR_ORD) return;
+  PEND_AR_ORD = b.dataset.arOrd; try { localStorage.setItem('pendArOrd', PEND_AR_ORD); } catch(err){}
+  // mantem abertos os status que estavam abertos
+  const wrap = () => document.getElementById('pend-os-wrap');
+  const open = Array.from(wrap().querySelectorAll('tr.ar-grp')).filter(r=>r.nextElementSibling && r.nextElementSibling.classList.contains('ar-det') && !r.nextElementSibling.classList.contains('ar-hide')).map(r=>r.dataset.ar);
+  pendOsRefresh();
+  Array.from(wrap().querySelectorAll('tr.ar-grp')).forEach(r=>{ if (open.includes(r.dataset.ar)) r.click(); });
+});
 function pendSelSync(){
   const t = (a, un) => !a.length ? '' : (a.length<=2 ? a.join(', ') : a.length+' '+un+' selecionad'+(un==='OS'?'as':'os'));
   PEND_OS = t(PEND_OS_SEL,'OS'); PEND_FISC = t(PEND_FISC_SEL,'fiscais');
@@ -4009,7 +4021,8 @@ function openPendExtratoModal(id, pr, kind, keep, inline){
     let acc = 0;
     const top3 = fis.slice(0,3).reduce((s,f)=>s+f[K],0);
     const fv = x => K==='hh' ? fmtInt(x.hh)+' HH' : 'R$ '+fmtBRL(x.rs);
-    body = fiscFilterHTML + (inline && !allFR ? '<div class="ar-bar"><button type="button" data-ar-all="1">Abrir todos os status</button><button type="button" data-ar-all="0">Fechar todos</button></div>' : '') + (allFR ? '<div class="ar-bar"><button type="button" data-ar-all="1">Abrir todos os tipos</button><button type="button" data-ar-all="0">Fechar todos</button></div>' : '') + '<div class="pe-sum">'+
+    const ordBtn = (k, txt, tip) => '<button type="button" data-ar-ord="'+k+'" title="'+tip+'"'+(PEND_AR_ORD===k ? ' style="background:#12305a;color:#fff;font-weight:700"' : '')+'>'+txt+'</button>';
+    body = fiscFilterHTML + (inline && !allFR ? '<div class="ar-bar"><button type="button" data-ar-all="1">Abrir todos os status</button><button type="button" data-ar-all="0">Fechar todos</button><span style="margin-left:14px;font-size:12px">Ordenar status:</span>'+ordBtn('res','Ordem do Resumo','Mesma sequência da planilha resumo')+ordBtn('par','Pareto','Do maior para o menor valor, com % acumulado')+'</div>' : '') + (allFR ? '<div class="ar-bar"><button type="button" data-ar-all="1">Abrir todos os tipos</button><button type="button" data-ar-all="0">Fechar todos</button></div>' : '') + '<div class="pe-sum">'+
       '<div class="pe-card pe-card-main"><span>TOTAL PENDENTE · '+esc(projTxt)+' · '+esc(scope.mes || mesOrd(allMes))+'</span><b>'+(K==='hh' ? fmtInt(tHH)+' HH' : 'R$ '+fmtBRL(tRS))+'</b></div>'+
       '<div class="pe-card"><span>'+(K==='hh'?'R$':'HH')+'</span><b>'+(K==='hh' ? 'R$ '+fmtBRL(tRS) : (allFR && !(tHH>0) ? 'n/a' : fmtInt(tHH)))+'</b></div>'+
       '<div class="pe-card"><span>FISCAIS</span><b>'+fis.length+'</b></div>'+
@@ -4032,9 +4045,12 @@ function openPendExtratoModal(id, pr, kind, keep, inline){
           });
         });
       } else if (inline){
-        Array.from(f.st.values()).sort((a,b)=>b.rs-a.rs).forEach(sg=>{
+        const stPos = s => { const i = scope.items.findIndex(it=>it.label===s); return i<0 ? 999 : i; };
+        let stAc = 0;
+        Array.from(f.st.values()).sort((a,b)=> PEND_AR_ORD==='par' ? b[K]-a[K] : stPos(a.status)-stPos(b.status)).forEach(sg=>{
+          stAc += sg[K];
           const key = 'S:'+sg.status;
-          body += '<tr class="ar-grp pe-tipo" data-ar="'+esc(key)+'" title="Clique para abrir / fechar o detalhamento por OS"><td></td><td><span class="ar-tg">▸</span> '+esc(sg.status)+'</td><td>'+esc(mesOrd(sg.mes))+'</td><td class="num">'+(sg.rdcs.size||'—')+'</td><td>'+esc(sg.os.size+' OS')+'</td><td class="num">'+hhT(sg.hh)+'</td><td class="num">R$ '+fmtBRL(sg.rs)+'</td><td class="num">'+fmtPct(f.rs?sg.rs/f.rs:0)+'</td><td></td></tr>';
+          body += '<tr class="ar-grp pe-tipo" data-ar="'+esc(key)+'" title="Clique para abrir / fechar o detalhamento por OS"><td></td><td><span class="ar-tg">▸</span> '+esc(sg.status)+'</td><td>'+esc(mesOrd(sg.mes))+'</td><td class="num">'+(sg.rdcs.size||'—')+'</td><td>'+esc(sg.os.size+' OS')+'</td><td class="num">'+hhT(sg.hh)+'</td><td class="num">R$ '+fmtBRL(sg.rs)+'</td><td class="num">'+fmtPct(f.rs?sg.rs/f.rs:0)+'</td><td class="num">'+(PEND_AR_ORD==='par' && f[K] ? fmtPct(stAc/f[K]) : '')+'</td></tr>';
           Array.from(sg.os.values()).sort((a,b)=>b.rs-a.rs).forEach(o=>{
             body += '<tr class="pe-os ar-det ar-hide" data-ar="'+esc(key)+'"><td></td><td class="pe-osn">'+esc(o.os)+'</td><td>'+esc(mesOrd(o.mes))+'</td><td class="num">'+(o.rdcs.size||'—')+'</td><td title="'+esc(Array.from(o.rdcs).join(', '))+'">'+rdcLinksHTML(rdcArr(o.rdcs))+'</td><td class="num">'+hhT(o.hh)+'</td><td class="num">R$ '+fmtBRL(o.rs)+'</td><td></td><td></td></tr>';
           });
