@@ -464,6 +464,7 @@ table.pend-tbl tr.pn-click:hover td{filter:brightness(.96);}
 table.pe-tbl{border-collapse:collapse;font-size:12.5px;background:var(--surface);}
 table.pe-tbl th{background:var(--navy-100);color:var(--navy);padding:6px 10px;border:1px solid var(--border);text-align:left;white-space:nowrap;}
 table.pe-tbl td{padding:5px 10px;border:1px solid var(--border);white-space:nowrap;}
+table.pe-tbl td.pe-disc{white-space:normal;min-width:180px;max-width:300px;font-size:.92em;line-height:1.45;}
 table.pe-tbl th.num,table.pe-tbl td.num{text-align:right;font-variant-numeric:tabular-nums;}
 table.pe-tbl tr.pe-fis td{background:#f1f6fb;font-weight:800;color:var(--navy);}
 table.pe-tbl tr.pe-fis.pe-top td{background:#fff3cd;}
@@ -4031,12 +4032,19 @@ function openPendExtratoModal(id, pr, kind, keep, inline){
       '<div class="pe-card"><span>'+(allFR?'PESSOAS (HH)':'RDC')+'</span><b>'+tRDC+'</b></div>'+
       '<div class="pe-card"><span>MAIOR VOLUME '+(K==='hh'?'HH':'R$')+'</span><b class="pe-card-nm">'+esc(fis[0].fiscal)+'</b><small>'+fv(fis[0])+' · '+fmtPct(tK?fis[0][K]/tK:0)+'</small></div>'+
       '</div>';
-    body += '<table class="pe-tbl"><thead><tr><th class="pe-rkh">Ranking</th><th>'+(allFR?'Fiscal / Função / Item':'Fiscal / OS-Entregável')+'</th><th>Mês</th><th class="num">'+(allFR?'Pessoas':'Qtd RDC')+'</th><th>'+(allFR?'Nome / Descrição':'Nº RDC')+'</th>'+(allFR?'<th>Nº FA</th>':'')+'<th class="num">'+(allFR?'Qtd.':'HH')+'</th><th class="num">R$</th><th class="num">%</th><th class="num">% acum.</th></tr></thead><tbody>';
+    // coluna "Disciplina": disciplinas (aba BI) envolvidas nos RDCs da linha
+    const showDisc = !allFR && biHasDisc();
+    const dsTd = set => {
+      if (!showDisc) return '';
+      const d = new Set(); Array.from(set||[]).forEach(r=>pendRdcDiscs(r).forEach(x=>{ if (x!=='Sem disciplina') d.add(x); }));
+      return '<td class="pe-disc">'+(d.size ? esc(Array.from(d).sort((a,b)=>a.localeCompare(b,'pt-BR')).join(', ')) : '—')+'</td>';
+    };
+    body += '<table class="pe-tbl"><thead><tr><th class="pe-rkh">Ranking</th><th>'+(allFR?'Fiscal / Função / Item':'Fiscal / OS-Entregável')+'</th><th>Mês</th><th class="num">'+(allFR?'Pessoas':'Qtd RDC')+'</th><th>'+(allFR?'Nome / Descrição':'Nº RDC')+'</th>'+(showDisc?'<th>Disciplina</th>':'')+(allFR?'<th>Nº FA</th>':'')+'<th class="num">'+(allFR?'Qtd.':'HH')+'</th><th class="num">R$</th><th class="num">%</th><th class="num">% acum.</th></tr></thead><tbody>';
     fis.forEach((f,i)=>{
       acc += f[K]; const pc = tK ? f[K]/tK : 0, ac = tK ? acc/tK : 0;
       const dsc = s => allFR ? ' style="white-space:normal;max-width:480px"' : '';
       const pq = x => allFR ? (x.ppl.size || '—') : (x.rdcs.size || '—');
-      body += '<tr class="pe-fis'+(ac-pc < 0.8 ? ' pe-top' : '')+'"><td class="pe-rk"><span class="pe-medal pe-m'+(i<3?i+1:0)+'">'+(i+1)+'º</span></td><td>'+esc(f.fiscal)+'</td><td>'+esc(mesOrd(f.mes))+'</td><td class="num">'+pq(f)+'</td><td'+dsc()+' title="'+esc(Array.from(f.rdcs).join(', '))+'">'+(allFR ? esc(f.tp.size+' tipo(s) — abra os tipos abaixo') : rdcLinksHTML(rdcArr(f.rdcs)))+'</td>'+(allFR?'<td></td>':'')+'<td class="num">'+(allFR ? qT(f) : hhT(f.hh))+'</td><td class="num">R$ '+fmtBRL(f.rs)+'</td><td class="num">'+fmtPct(pc)+'</td><td class="num">'+fmtPct(ac)+'</td></tr>';
+      body += '<tr class="pe-fis'+(ac-pc < 0.8 ? ' pe-top' : '')+'"><td class="pe-rk"><span class="pe-medal pe-m'+(i<3?i+1:0)+'">'+(i+1)+'º</span></td><td>'+esc(f.fiscal)+'</td><td>'+esc(mesOrd(f.mes))+'</td><td class="num">'+pq(f)+'</td><td'+dsc()+' title="'+esc(Array.from(f.rdcs).join(', '))+'">'+(allFR ? esc(f.tp.size+' tipo(s) — abra os tipos abaixo') : rdcLinksHTML(rdcArr(f.rdcs)))+'</td>'+dsTd(f.rdcs)+(allFR?'<td></td>':'')+'<td class="num">'+(allFR ? qT(f) : hhT(f.hh))+'</td><td class="num">R$ '+fmtBRL(f.rs)+'</td><td class="num">'+fmtPct(pc)+'</td><td class="num">'+fmtPct(ac)+'</td></tr>';
       if (allFR){
         // nivel por TIPO (col AA): fechado por padrao; clique abre os itens. Qtd = so pessoas (linhas com HH)
         Array.from(f.tp.values()).sort((a,b)=>b.rs-a.rs).forEach(tp=>{
@@ -4052,18 +4060,18 @@ function openPendExtratoModal(id, pr, kind, keep, inline){
         Array.from(f.st.values()).sort((a,b)=> PEND_AR_ORD==='par' ? b[K]-a[K] : stPos(a.status)-stPos(b.status)).forEach(sg=>{
           stAc += sg[K];
           const key = 'S:'+sg.status;
-          body += '<tr class="ar-grp pe-tipo" data-ar="'+esc(key)+'" title="Clique para abrir / fechar o detalhamento por OS"><td></td><td><span class="ar-tg">▸</span> '+esc(sg.status)+'</td><td>'+esc(mesOrd(sg.mes))+'</td><td class="num">'+(sg.rdcs.size||'—')+'</td><td>'+esc(sg.os.size+' OS')+'</td><td class="num">'+hhT(sg.hh)+'</td><td class="num">R$ '+fmtBRL(sg.rs)+'</td><td class="num">'+fmtPct(f.rs?sg.rs/f.rs:0)+'</td><td class="num">'+(PEND_AR_ORD==='par' && f[K] ? fmtPct(stAc/f[K]) : '')+'</td></tr>';
+          body += '<tr class="ar-grp pe-tipo" data-ar="'+esc(key)+'" title="Clique para abrir / fechar o detalhamento por OS"><td></td><td><span class="ar-tg">▸</span> '+esc(sg.status)+'</td><td>'+esc(mesOrd(sg.mes))+'</td><td class="num">'+(sg.rdcs.size||'—')+'</td><td>'+esc(sg.os.size+' OS')+'</td>'+dsTd(sg.rdcs)+'<td class="num">'+hhT(sg.hh)+'</td><td class="num">R$ '+fmtBRL(sg.rs)+'</td><td class="num">'+fmtPct(f.rs?sg.rs/f.rs:0)+'</td><td class="num">'+(PEND_AR_ORD==='par' && f[K] ? fmtPct(stAc/f[K]) : '')+'</td></tr>';
           Array.from(sg.os.values()).sort((a,b)=>b.rs-a.rs).forEach(o=>{
-            body += '<tr class="pe-os ar-det ar-hide" data-ar="'+esc(key)+'"><td></td><td class="pe-osn">'+esc(o.os)+'</td><td>'+esc(mesOrd(o.mes))+'</td><td class="num">'+(o.rdcs.size||'—')+'</td><td title="'+esc(Array.from(o.rdcs).join(', '))+'">'+rdcLinksHTML(rdcArr(o.rdcs))+'</td><td class="num">'+hhT(o.hh)+'</td><td class="num">R$ '+fmtBRL(o.rs)+'</td><td></td><td></td></tr>';
+            body += '<tr class="pe-os ar-det ar-hide" data-ar="'+esc(key)+'"><td></td><td class="pe-osn">'+esc(o.os)+'</td><td>'+esc(mesOrd(o.mes))+'</td><td class="num">'+(o.rdcs.size||'—')+'</td><td title="'+esc(Array.from(o.rdcs).join(', '))+'">'+rdcLinksHTML(rdcArr(o.rdcs))+'</td>'+dsTd(o.rdcs)+'<td class="num">'+hhT(o.hh)+'</td><td class="num">R$ '+fmtBRL(o.rs)+'</td><td></td><td></td></tr>';
           });
         });
       } else {
         Array.from(f.os.values()).sort((a,b)=>b[K]-a[K]).forEach(o=>{
-          body += '<tr class="pe-os"><td></td><td class="pe-osn">'+esc(o.os)+'</td><td>'+esc(mesOrd(o.mes))+'</td><td class="num">'+pq(o)+'</td><td'+dsc()+' title="'+esc(Array.from(o.rdcs).join(', '))+'">'+rdcLinksHTML(rdcArr(o.rdcs))+'</td><td class="num">'+hhT(o.hh)+'</td><td class="num">R$ '+fmtBRL(o.rs)+'</td><td></td><td></td></tr>';
+          body += '<tr class="pe-os"><td></td><td class="pe-osn">'+esc(o.os)+'</td><td>'+esc(mesOrd(o.mes))+'</td><td class="num">'+pq(o)+'</td><td'+dsc()+' title="'+esc(Array.from(o.rdcs).join(', '))+'">'+rdcLinksHTML(rdcArr(o.rdcs))+'</td>'+dsTd(o.rdcs)+'<td class="num">'+hhT(o.hh)+'</td><td class="num">R$ '+fmtBRL(o.rs)+'</td><td></td><td></td></tr>';
         });
       }
     });
-    body += '<tr class="fa-total"><td></td><td>Total ('+fis.length+' fiscal'+(fis.length>1?'is':'')+')</td><td>'+esc(scope.mes || mesOrd(allMes))+'</td><td class="num">'+tRDC+'</td><td></td>'+(allFR?'<td></td>':'')+'<td class="num">'+(allFR ? qT(tn) : hhT(tHH))+'</td><td class="num">R$ '+fmtBRL(tRS)+'</td><td class="num">100,0%</td><td></td></tr></tbody></table>';
+    body += '<tr class="fa-total"><td></td><td>Total ('+fis.length+' fiscal'+(fis.length>1?'is':'')+')</td><td>'+esc(scope.mes || mesOrd(allMes))+'</td><td class="num">'+tRDC+'</td><td></td>'+(showDisc?'<td></td>':'')+(allFR?'<td></td>':'')+'<td class="num">'+(allFR ? qT(tn) : hhT(tHH))+'</td><td class="num">R$ '+fmtBRL(tRS)+'</td><td class="num">100,0%</td><td></td></tr></tbody></table>';
     const falta = pendScopeTotal(scope) - tRS;
     const nota = [];
     if (!inline && !PEND_EXT_FSEL.length && Math.abs(falta) > 1) nota.push('R$ '+fmtBRL(Math.abs(falta))+(falta>0?' do resumo ':' a mais no detalhe ')+'sem detalhamento por Fiscal na planilha (FIA, RATEIO ou itens sem fiscal).');
