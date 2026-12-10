@@ -7821,9 +7821,14 @@ window.addEventListener('resize', ()=>{
     var doc = PRISTINE_HTML;
     names.forEach(function(name){
       var re = new RegExp('(?:const|let)\\s+'+name+'\\s*=\\s*\\[[\\s\\S]*?\\];');
-      doc = doc.replace(re, 'let '+name+' = '+JSON.stringify(current[name])+';');
+      doc = doc.replace(re, function(){ return 'let '+name+' = '+JSON.stringify(current[name])+';'; });
     });
     doc = doc.replace(/let DATA_EMBEDDED_AT = '[^']*';/, function(){ return "let DATA_EMBEDDED_AT = '"+new Date().toISOString()+"';"; });
+    // PRISTINE_HTML e fotografado no inicio do script principal e nao inclui o que vem depois dele
+    // (soma de celulas e menu da engrenagem): recoloca esse bloco no fim do arquivo
+    var pos = document.getElementById('pos-script');
+    if (pos) doc = doc.replace(/<\/body><\/html>\s*$/, function(){ return pos.outerHTML + '\n</body></html>'; });
+    doc = doc.replace(/^(<html[^>]*?) class="dark-theme"/, '$1');   // o tema escuro e escolha de quem abre, nao vai no arquivo
     return '<!doctype html>\n' + doc;
   }
 
@@ -8108,7 +8113,7 @@ if (bannerEl && 'ResizeObserver' in window){
 } else {
   window.addEventListener('resize', updateBannerHeightVar);
 }
-</script><script>
+</script><script id="pos-script">
 /* Soma de celulas selecionadas (pedido do usuario em 09/10/2026): Ctrl/Cmd+clique numa celula numerica
    marca/desmarca (fica verde) e, arrastando o mouse por varias celulas, todas as numericas entram na
    soma. Barra fixa embaixo mostra a soma e a quantidade; vale em todas as abas, resumos e popups.
