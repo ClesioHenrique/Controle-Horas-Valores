@@ -3642,10 +3642,41 @@ function pendOsPanelHTML(){
     return '<div class="pend-ospanel pend-xlpanel" data-xl-title="'+esc(r.title)+'" data-xl-sub="'+esc(r.sub)+'">'+
       '<div class="pop-h" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span style="flex:1 1 auto"><span style="font-size:15px;font-weight:700;color:var(--navy)">'+esc(r.title)+'</span><br><span style="font-weight:400;font-size:12px">Filtro: '+filt+' — o que as FADS têm referenciado</span></span>'+
       '<button type="button" class="pend-xlbtn" data-pn-prt="1" title="Imprimir este resumo exatamente como está na tela (linhas abertas / fechadas)">🖨</button>'+
+      '<button type="button" class="pend-xlbtn" data-pn-img="1" title="Copiar este quadro como imagem (colar no e-mail / WhatsApp com Ctrl+V)">📷</button>'+
       '<button type="button" class="pend-xlbtn" data-pn-xlc="1" title="Copiar para colar no Excel (mantém o visual)">📋</button>'+
       '<button type="button" class="pend-xlbtn" data-pn-xl="1" title="Baixar em Excel (.xlsx), com as OS agrupadas">📊</button></div>'+r.body+'</div>';
   });
 }
+// 📷 do painel amarelo: copia o quadro como imagem, com as linhas abertas / fechadas como estao na tela
+document.getElementById('content').addEventListener('click', e=>{
+  const b = e.target.closest('[data-pn-img]'); if (!b || b.disabled) return;
+  const box = b.closest('.pend-xlpanel'); if (!box) return;
+  const cl = box.cloneNode(true);
+  cl.querySelectorAll('.pend-xlbtn,.ar-bar,.bi-less').forEach(n=>n.remove());
+  cl.querySelectorAll('.rdc-grid').forEach(n=>{ n.style.maxHeight = 'none'; n.style.overflow = 'visible'; n.style.width = '420px'; });
+  const holder = document.createElement('div');
+  holder.style.cssText = 'position:absolute;left:-20000px;top:0;';
+  cl.style.overflow = 'visible'; cl.style.margin = '0'; cl.style.width = 'max-content';
+  holder.appendChild(cl); box.parentNode.appendChild(holder);
+  const t2 = cl.querySelector('table.pe-tbl'); if (t2) cl.style.width = Math.max(900, t2.offsetWidth + 36)+'px';   // sem a sobra amarela a direita
+  b.disabled = true; b.textContent = '⏳';
+  const png = (async ()=>{
+    const w = cl.scrollWidth, canvas = await html2canvas(cl, { scale: w>1600 ? 1.5 : 2, backgroundColor:'#ffffff', width:w, windowWidth:Math.max(w, document.documentElement.clientWidth) });
+    return await new Promise((ok, no)=>canvas.toBlob(x=> x ? ok(x) : no(new Error('imagem vazia')), 'image/png'));
+  })();
+  const fim = txt => { holder.remove(); b.textContent = txt; setTimeout(()=>{ b.textContent = '📷'; b.disabled = false; }, 3500); };
+  // o ClipboardItem recebe a promessa ainda dentro do clique, para o navegador nao negar a copia
+  let copia;
+  try { copia = navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]); } catch(err){ copia = Promise.reject(err); }
+  copia.then(()=>fim('✅ Copiado'), async ()=>{
+    try {
+      const url = URL.createObjectURL(await png), a = document.createElement('a');
+      a.href = url; a.download = 'Extrato_por_Fiscal.png'; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url), 4000);
+      fim('💾 Baixado');
+    } catch(err){ console.error(err); fim('❌ Falhou'); }
+  });
+});
 // 📋 / 📊 do painel amarelo (OS / Fiscal): usam as mesmas rotinas do extrato em janela
 // 🖨 do painel amarelo: imprime o painel como esta na tela (iframe oculto com os mesmos estilos, A4 paisagem)
 document.getElementById('content').addEventListener('click', e=>{
