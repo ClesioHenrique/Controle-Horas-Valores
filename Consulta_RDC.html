@@ -1187,9 +1187,9 @@ try { if (localStorage.getItem('darkTheme') === '1') document.documentElement.cl
       <li><b>Secao 3 ("Aprovado") agora e a soma das linhas 3.1 + 3.2 + 3.3.</b> Linhas 3.1 "Aprovado - SGE" e 3.2 "Medicao em Andamento - SGE" usam a aba "Extrato SGE" (coluna Situacao), com o mesmo criterio da Secao 2 — hoje aparecem zeradas porque a base ainda nao tem lancamentos com essas situacoes exatas; assim que existirem, entram automaticamente no calculo. <b>Linha 3.3 "Medido - Para emitir FR - SAP":</b> calculada a partir da aba "FAD_FIA &amp; RATEIO", filtrando FAD_FIA_RAT="FAD" + Situacao="Medida" + Faturado SIM ou NAO="Nao faturado", agrupado por Projeto.</li>
       <li>A linha "FR" (ajuste de faturamento ja emitido) do modelo original nao foi reproduzida — depende de valores de ajuste manual que nao encontrei na base.</li>
       <li><b>Blocos "FIA" e "RATEIO"</b> (abaixo do Total Geral "FADS"): vem da aba "FAD_FIA &amp; RATEIO", coluna FAD_FIA_RAT="FIA" ou "RAT". Em ambos, so entram linhas com a coluna "TCT ou USM" = "TECHINT" ou "TECHINT_RATEIO_RETROATIVO" (linhas de responsabilidade Usiminas ficam de fora). Nao ha coluna de HH nessa aba, por isso o HH aparece como "n/a" — so R$ (coluna "Valor Avanco") e calculado.</li>
-      <li><b>Item 1.5 "Medido - Para emitir FR - SAP" (FIA):</b> Situacao(F)="Medida" + Faturado SIM ou NAO(AB)="Nao faturado". <b>Item 2.5 (RATEIO):</b> Situacao(F)="Concluido" + Faturado SIM ou NAO(AB)="Nao faturado" (equivalente ao "Medida" da FIA/FAD, ja que "Concluido" e o status final da RATEIO). Itens <b>1.1-1.4</b> e <b>2.1-2.4</b> seguem o mesmo principio de 3.1/3.2 — casam pelo texto exato da Situacao — mas hoje a base so tem "Medida" p/ FIA e "Aprovacao"/"Cancelado-Reprovado"/"Concluido" p/ RATEIO, entao aparecem zerados ate a base trazer esses status com o texto exato.</li>
+      <li><b>Item 1.6 "Medido - Para emitir FR - SAP" (FIA):</b> Situacao(F)="Medida" + Faturado SIM ou NAO(AB)="Nao faturado". <b>Item 2.5 (RATEIO):</b> Situacao(F)="Concluido" + Faturado SIM ou NAO(AB)="Nao faturado" (equivalente ao "Medida" da FIA/FAD, ja que "Concluido" e o status final da RATEIO). Itens <b>1.1-1.4</b> e <b>2.1-2.4</b> seguem o mesmo principio de 3.1/3.2 — casam pelo texto exato da Situacao — mas hoje a base so tem "Medida" p/ FIA e "Aprovacao"/"Cancelado-Reprovado"/"Concluido" p/ RATEIO, entao aparecem zerados ate a base trazer esses status com o texto exato.</li>
       <li><b>(%) do bloco FIA/RATEIO:</b> os subitens (1.1-1.5 / 2.1-2.5) sao % do total da <b>propria</b> secao (FIA ou RATEIO); as linhas "1 FIA" e "2 RATEIO" sao % do "Total Geral (FIA + RATEIO)"; e "Total Geral (FIA+RATEIO)" e "Total Medido" sao % do "Total Global (FADS FIA &amp; RATEIO)".</li>
-      <li><b>Linha "Total Medido - Para emitir FR"</b> (destaque azul) = soma de todas as linhas "Medido - Para emitir FR - SAP" do relatorio (3.3 do FAD + 1.5 da FIA + 2.5 do RATEIO) — o total pronto para faturar (FR liberada).</li>
+      <li><b>Linha "Total Medido - Para emitir FR"</b> (destaque azul) = soma de todas as linhas "Medido - Para emitir FR - SAP" do relatorio (3.3 do FAD + 1.6 da FIA + 2.5 do RATEIO) — o total pronto para faturar (FR liberada).</li>
       <li>Nos itens <b>1.5 (FIA)</b> e <b>2.5 (RATEIO)</b>, valores diferentes de zero aceitam <b>duplo-clique</b> no R$ para abrir a lista dos numeros de FIA/RATEIO (coluna "Nº FA") junto com o "Nº SAP Med." (coluna H, tratado aqui como FR) de cada um — quando a base ainda nao tem esse numero preenchido aparece "—". O item <b>3.3 (FAD)</b> tambem aceita duplo-clique, mostrando o "Nº Med." (coluna G) e o "Nº SAP Med." (coluna H) de cada medicao.</li>
       <li><b>"FR'S Emitidas"</b> vem da aba homonima da planilha (montada manualmente pelo usuario) — mostra o resumo por FAD/FIA/RATEIO (valores ja emitidos/faturados) nas tres abas, inclusive na Geral (combinado MOA + PCI). <b>Duplo-clique</b> no R$ de uma linha abre o detalhe por BM e periodo daquele tipo. Uma linha (FAD/FIA/RATEIO) so aparece se tiver valor emitido — quando esta zerada (nada digitado naquela aba/subitem) ela some sozinha, em vez de mostrar "0"; se as tres estiverem zeradas, o bloco inteiro (incluindo o cartao "FR'S Emitidas" no topo) some junto. O botao <b>"👁️ FR'S Emitidas"</b> na barra de ferramentas oculta manualmente o bloco inteiro (tabela e cartao) em todas as abas, mesmo quando ha valores.</li>
       <li><b>Coluna "Observações"</b> (Techint/Usiminas) indica a responsabilidade de cada etapa, com base no print de referencia. Para a Secao 1 ("Apresentou pendência") nao havia exemplo no print — assumi "TECHINT" por serem etapas internas de cadastro/regularizacao; ajuste se estiver incorreto.</li>
@@ -1342,6 +1342,7 @@ const OBS_RATEIO = "Usiminas";
 
 const FIA_ITEMS = [
   { label:"Em criação OS para FIA", obs:"Techint" },   /* a Techint cria a OS da FIA; o RATEIO e criado pela Usiminas */
+  { label:"FIA criada", obs:OBS_FIA },   /* OS da FIA ja criada, aguardando a Aprovação Financeira */
   { label:"Aprovação Financeira", obs:OBS_FIA },
   { label:"Aprovado - SGE", obs:OBS_FIA },
   { label:"Medição em Andamento - SGE", obs:OBS_FIA }
@@ -1502,7 +1503,7 @@ function buildTable(proj, useOs){
   // na aba FAD_FIA & RATEIO e somado no 3.3, para o Total Geral "FADS" fechar com o anterior. Encolhe sozinho quando o 3.3 for lancado na planilha e
   // deixa de valer quando a base de comparacao mudar (outro dia). Nao entra nas fotos (AJ33_IGNORE).
   let aj33 = null;
-  { const a = RAW_MAIN_ANTERIOR && RAW_MAIN_ANTERIOR[0], snap = a && a.d===AJ33_BASE && a.p && a.p[proj];
+  { const a = mainAntFix(RAW_MAIN_ANTERIOR && RAW_MAIN_ANTERIOR[0]), snap = a && a.d===AJ33_BASE && a.p && a.p[proj];
     if (snap && !AJ33_IGNORE && !osOn && [1,2,3].every(n=>SELECTED_SECTIONS.has(n))){
       const keys = s1items.map((l,i)=>'s1_'+i).concat(SGE_SEC2.map((s,i)=>'s2_'+i), ['s3_1','s3_2','s3_3']);
       const falta = {}, tot = { hh:0, rs:0 };
@@ -1853,7 +1854,7 @@ function renderTableHTML(data, printMode){
     FIA_ITEMS.forEach((it,i)=>{
       html += '<tr class="fia bgwhite"><td class="item-idx">1.'+(i+1)+'</td><td class="desc">'+esc(it.label)+'</td>'+rowCellsX(data.fiaSubvalues[i], data.fiaTotal, {noHH:true, status:{kind:'FIA', sit:it.label}}, 'f1_'+i)+obsCell(it.obs)+'</tr>';
     });
-    html += '<tr class="fia blue medido-row"><td class="item-idx">1.5</td><td class="desc">Medido - Para emitir FR - SAP</td>'+rowCellsX(data.fiaSub5values, data.fiaTotal, {noHH:true, detail:'fia'}, 'f1_5')+obsCell(OBS_FIA)+'</tr>';
+    html += '<tr class="fia blue medido-row"><td class="item-idx">1.6</td><td class="desc">Medido - Para emitir FR - SAP</td>'+rowCellsX(data.fiaSub5values, data.fiaTotal, {noHH:true, detail:'fia'}, 'f1_5')+obsCell(OBS_FIA)+'</tr>';
     }
 
     // RATEIO
@@ -3886,7 +3887,9 @@ function pendFiltersHTML(){
 let PEND_SNAP_OUT = null;
 const pendSnapVals = v => [Math.round((v.hMoa||0)*100)/100, Math.round((v.moa||0)*100)/100, Math.round((v.hPci||0)*100)/100, Math.round((v.pci||0)*100)/100];
 const dmyShort = iso => { const d = new Date(iso); return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+String(d.getFullYear()).slice(-2); };
-function mainAntInfo(){ const a = RAW_MAIN_ANTERIOR && RAW_MAIN_ANTERIOR[0]; return a && a.p ? { d:a.d, p:a.p, x:a.x||null } : { d:dmyShort(DATA_ASOF), p:null, x:null }; }
+/* Fotos antigas (sem fv:2) tinham a FIA com 4 itens; com "FIA criada" (1.2) os itens f1_1..f1_3 passam a f1_2..f1_4 */
+function mainAntFix(a){ if (a && a.p && a.fv!==2){ Object.keys(a.p).forEach(pj=>{ const o = a.p[pj]; if (!o) return; if (o.f1_3) o.f1_4 = o.f1_3; if (o.f1_2) o.f1_3 = o.f1_2; if (o.f1_1) o.f1_2 = o.f1_1; delete o.f1_1; }); a.fv = 2; } return a; }
+function mainAntInfo(){ const a = mainAntFix(RAW_MAIN_ANTERIOR && RAW_MAIN_ANTERIOR[0]); return a && a.p ? { d:a.d, p:a.p, x:a.x||null } : { d:dmyShort(DATA_ASOF), p:null, x:null }; }
 // valores por linha e por mes da tabela principal (todos os meses e itens), independente dos filtros da tela
 function mainSnapNow(useOs){
   const sv = { m:DISPLAY_MONTHS, s:SELECTED_SECTIONS }, out = {};
@@ -3948,7 +3951,7 @@ function pendFotoAntesDeAtualizar(novoIso){
       const sx = snapPorOS();
       RAW_PEND_ANTERIOR = [{ d:dmyShort(DATA_ASOF), k:pendSnapshotNow(), x:sx.pend }];
       RAW_MOBILE_ANTERIOR = [{ d:dmyShort(DATA_ASOF), k:mobileSnapNow() }];
-      RAW_MAIN_ANTERIOR = [{ d:dmyShort(DATA_ASOF), p:mainSnapNow(), x:sx.main }];
+      RAW_MAIN_ANTERIOR = [{ d:dmyShort(DATA_ASOF), p:mainSnapNow(), x:sx.main, fv:2 }];
       RAW_EXT_ANTERIOR = [{ d:dmyShort(DATA_ASOF), k:extSnapNow() }];
       RAW_RDC_ANTERIOR = [{ d:dmyShort(DATA_ASOF), k:rdcSnapNow() }];
       RAW_SGE_ANTERIOR = [{ d:dmyShort(DATA_ASOF), k:sgeSnapNow() }];
@@ -5241,7 +5244,7 @@ function renderFluxoHTML(forPrint){
       '<div class="fx-grp"><div class="fx-gl">3 · Aprovado / medição</div><div class="fx-col">'+st(0,'Aprovado - SGE','USM')+st(0,'Medição em Andamento - SGE','USM')+st(0,'Medido - Para emitir FR - SAP','USM','', 'Medido — para emitir FR')+'</div></div>'
     ])+
     lane('fx-fia','FIA — equipamentos auxiliares','Só R$ · fiscal sempre Usiminas', [
-      st(1,'Em criação OS para FIA','TCT','Techint cria a OS/FIA'), st(1,'Aprovação Financeira','USM'), st(1,'Aprovado - SGE','USM'), st(1,'Medição em Andamento - SGE','USM'), st(1,'Medido - Para emitir FR - SAP','USM','', 'Medido — para emitir FR')
+      st(1,'Em criação OS para FIA','TCT','Techint cria a OS/FIA'), st(1,'FIA criada','USM'), st(1,'Aprovação Financeira','USM'), st(1,'Aprovado - SGE','USM'), st(1,'Medição em Andamento - SGE','USM'), st(1,'Medido - Para emitir FR - SAP','USM','', 'Medido — para emitir FR')
     ])+
     lane('fx-rat','RATEIO — HH de mão de obra indireta','Só R$ · fiscal sempre Usiminas', [
       st(2,'Em Criação RATEIO no sistema SGE','USM','Usiminas cria o RATEIO'), st(2,'Aprovação Financeira','USM'), st(2,'Aprovado - SGE','USM'), st(2,'Medição em Andamento - SGE','USM'), st(2,'Medido - Para emitir FR - SAP','USM','', 'Medido — para emitir FR')
@@ -6286,7 +6289,7 @@ function openFaModal(kind, proj, col){
   // conferido que pro RATEIO ela vem igual ao R$ (Valor Avanço), ou seja, nao e HH real.
   const firstCol = kind==='rateio' ? 'Nº FA' : 'Nº Med.';
   document.getElementById('fa-modal-title').textContent = 'Medições — '+label+' — '+proj;
-  document.getElementById('fa-modal-sub').textContent = 'Periodo: '+colLabel+' | Item '+(kind==='fia'?'1.5':'2.5')+' "Medido - Para emitir FR - SAP"';
+  document.getElementById('fa-modal-sub').textContent = 'Periodo: '+colLabel+' | Item '+(kind==='fia'?'1.6':'2.5')+' "Medido - Para emitir FR - SAP"';
   FA_MD = { fad:false, first:firstCol, rows:rows.map(r=>({a:r.numfa, b:r.numsapmed, mes:r.mes, rs:r.rs})), empty:'Nenhuma medição de '+label+' encontrada para esse período.' };
   document.getElementById('fa-modal-body').innerHTML = faMdHTML();
   document.getElementById('fa-modal-backdrop').classList.add('open');
