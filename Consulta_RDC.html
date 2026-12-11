@@ -716,6 +716,8 @@ tr.ariba-hide{display:none !important;}
 .ariba-plus{width:17px;height:17px;padding:0;border:1px solid #7d8da1;border-radius:3px;background:#fff;color:#12305a;font:800 14px/13px Consolas,monospace;cursor:pointer;vertical-align:middle;}
 .ariba-plus::before{content:"+";}.ariba-plus.open::before{content:"\2212";}
 tr.sep-row td{padding:0;border-left:none;border-right:none;height:6px;background:var(--bg);}
+tr.thin-sep td{padding:0;border:none;height:2px;line-height:0;font-size:0;background:#1f3864;}
+body.printing tr.thin-sep td{height:1px !important;}
 tr:hover td{filter:brightness(0.98);}
 .chart-block{margin-top:38px;padding-top:22px;border-top:3px dashed var(--border);}
 .chart-block h3{margin:0 0 10px;font-size:15px;color:var(--navy);}
@@ -1816,7 +1818,7 @@ function renderTableHTML(data, printMode){
   // SECAO 2
   if (SELECTED_SECTIONS.has(2)){
     const vals = {}; data.cols.forEach(c=>vals[c]=data.s2values[c].total);
-    html += '<tr class="sec-head"><td class="item-idx">2</td><td class="desc">Carregamento no SGE</td>'+rowCellsX(vals, data.totalGeral, null, 's2')+obsEmpty()+'</tr>';
+    html += '<tr class="thin-sep"><td colspan="'+nCols+'"></td></tr>'; html += '<tr class="sec-head"><td class="item-idx">2</td><td class="desc">Carregamento no SGE</td>'+rowCellsX(vals, data.totalGeral, null, 's2')+obsEmpty()+'</tr>';
     SGE_SEC2.forEach((s,i)=>{
       const v2 = {}; data.cols.forEach(c=>v2[c]=data.s2values[c].perItem[i]);
       html += '<tr'+(i===2?' class="hl-yellow-row"':'')+'><td class="item-idx">2.'+(i+1)+'</td><td class="desc'+(i===2?' hl-yellow-lbl':'')+'">'+esc(s.label)+'</td>'+rowCellsX(v2, data.totalGeral, {hlTotal:i===2}, 's2_'+i)+obsCell(s.obs, 's2_'+i)+'</tr>';
@@ -1826,7 +1828,7 @@ function renderTableHTML(data, printMode){
   // SECAO 3
   if (SELECTED_SECTIONS.has(3)){
     const vals = {}; data.cols.forEach(c=>vals[c]=data.s3values[c]);
-    html += '<tr class="sec-head"><td class="item-idx">3</td><td class="desc">Aprovado</td>'+rowCellsX(vals, data.totalGeral, null, 's3')+obsEmpty()+'</tr>';
+    html += '<tr class="thin-sep"><td colspan="'+nCols+'"></td></tr>'; html += '<tr class="sec-head"><td class="item-idx">3</td><td class="desc">Aprovado</td>'+rowCellsX(vals, data.totalGeral, null, 's3')+obsEmpty()+'</tr>';
     html += '<tr class="sec3 bgwhite"><td class="item-idx">3.1</td><td class="desc">Aprovado - SGE</td>'+rowCellsX(data.s3sub1values, data.totalGeral, null, 's3_1')+obsCell(OBS_S3, 's3_1')+'</tr>';
     html += '<tr class="sec3 bgwhite"><td class="item-idx">3.2</td><td class="desc">Medição em Andamento - SGE</td>'+rowCellsX(data.s3sub2values, data.totalGeral, null, 's3_2')+obsCell(OBS_S3, 's3_2')+'</tr>';
     html += '<tr class="sec3 blue medido-row"><td class="item-idx">3.3</td><td class="desc">Medido - Para emitir FR - SAP'+(data.aj33 ? '<span class="aj33" title="Ajuste provisório: o que saiu dos itens acima desde '+esc(cmpAnt.d)+' e ainda não está na aba FAD_FIA &amp; RATEIO. Não aparece no detalhe do duplo clique.">'+((printMode || EXPORT_CONTEXT) ? ' *' : ' * inclui ajuste provisório de R$ '+fmtBRL(data.aj33.rs))+'</span>' : '')+'</td>'+rowCellsX(data.s3sub3values, data.totalGeral, {detail:'fad'}, 's3_3')+obsCell(OBS_S3)+'</tr>';
@@ -1839,7 +1841,7 @@ function renderTableHTML(data, printMode){
   // TOTAL GERAL "FADS"
   {
     const vals = {}; data.cols.forEach(c=>vals[c]=data.totalGeral[c]);
-    html += '<tr class="total-geral"><td class="item-idx">'+((!temFiaRat && aribaPlus) || '&nbsp;')+'</td><td class="desc">Total Geral "FADS"</td>'+rowCellsX(vals, data.totalGeral, null, 'tgf')+obsCell(null)+'</tr>';
+    html += '<tr class="thin-sep"><td colspan="'+nCols+'"></td></tr>'; html += '<tr class="total-geral"><td class="item-idx">'+((!temFiaRat && aribaPlus) || '&nbsp;')+'</td><td class="desc">Total Geral "FADS"</td>'+rowCellsX(vals, data.totalGeral, null, 'tgf')+obsCell(null)+'</tr>';
     html += fechamentoRows();
   }
 
@@ -1859,7 +1861,7 @@ function renderTableHTML(data, printMode){
 
     // RATEIO
     if (SELECTED_SECTIONS.has(5)){
-    html += '<tr class="rateio darkgray sec-head"><td class="item-idx">2</td><td class="desc">RATEIO - Hs Mão de Obra Indireta</td>'+rowCellsX(data.rateioTotal, data.fiaRateioTotal, {noHH:true, status:{kind:'RAT', sit:''}}, 'r2')+obsEmpty()+'</tr>';
+    html += '<tr class="thin-sep"><td colspan="'+nCols+'"></td></tr>'; html += '<tr class="rateio darkgray sec-head"><td class="item-idx">2</td><td class="desc">RATEIO - Hs Mão de Obra Indireta</td>'+rowCellsX(data.rateioTotal, data.fiaRateioTotal, {noHH:true, status:{kind:'RAT', sit:''}}, 'r2')+obsEmpty()+'</tr>';
     RATEIO_ITEMS.forEach((it,i)=>{
       html += '<tr class="rateio bgwhite"><td class="item-idx">2.'+(i+1)+'</td><td class="desc">'+esc(it.label)+'</td>'+rowCellsX(data.rateioSubvalues[i], data.rateioTotal, {noHH:true, status:{kind:'RAT', sit:it.label}}, 'r2_'+i)+obsCell(it.obs)+'</tr>';
     });
@@ -1867,7 +1869,7 @@ function renderTableHTML(data, printMode){
     }
 
     // Total Geral (FIA + RATEIO)
-    html += '<tr class="total-fiarat"><td class="item-idx">&nbsp;</td><td class="desc">Total Geral (FIA + RATEIO)</td>'+rowCellsX(data.fiaRateioTotal, data.totalGlobal, {noHH:true}, 'tfr')+obsCell(null)+'</tr>';
+    html += '<tr class="thin-sep"><td colspan="'+nCols+'"></td></tr>'; html += '<tr class="total-fiarat"><td class="item-idx">&nbsp;</td><td class="desc">Total Geral (FIA + RATEIO)</td>'+rowCellsX(data.fiaRateioTotal, data.totalGlobal, {noHH:true}, 'tfr')+obsCell(null)+'</tr>';
 
     // Total Global (FADS + FIA + RATEIO)
     {
