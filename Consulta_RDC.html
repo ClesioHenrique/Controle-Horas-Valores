@@ -6,6 +6,9 @@
 <title>Consulta por RDC (BI)</title>
 <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script><style id="plotly.js-style-global">.aj33{ font-size:10px; font-weight:400; color:#9a6700; }
 .conc-tog{ width:18px; height:18px; margin-right:8px; padding:0; line-height:14px; font-weight:700; border:1px solid #9a6700; border-radius:4px; background:#fff; color:#9a6700; cursor:pointer; }
+.evol-tbl td.evol-det{ cursor:pointer; text-decoration:underline dotted rgba(0,40,90,.35); text-underline-offset:3px; }
+.evol-tbl td.evol-det:hover{ background:#fff3b0; color:#00285a; }
+.evol-det-res{ font-weight:700; margin-bottom:8px; }
 </style><style id="plotly.js-style-global"></style><style id="plotly.js-style-global"></style><style id="plotly.js-style-global"></style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
@@ -1273,6 +1276,7 @@ let RAW_RDC_DETAIL = [];
 let RAW_RDC_MOBILE_PENDENTE = [];
 let RAW_ARIBA = [];
 let RAW_EVOLUCAO = [];
+let RAW_EVOL_DET = [];
 let RAW_UTS = [];
 let RAW_PEND_FISCAL = [];
 let RAW_FISCAL_OUTROS = [];
@@ -3102,6 +3106,7 @@ function evolDrawChart(){
 }
 function evolColRoles(){ return ['seq','sit','proj','nome','ut','tct'].concat(EVOL_STATE.byDay?['dia']:[], ['hh','rs']); }
 function evolTableHTML(){
+  EVOL_CLICK = [];
   const rows = evolAggregate(evolRowsFiltered());
   if (!rows.length) return '<div class="fiscal-empty">Nenhuma atualização encontrada para os filtros selecionados.</div>';
   const W = { seq:48, sit:170, proj:80, nome:260, ut:100, tct:110, dia:110, hh:110, rs:130 };
@@ -3112,19 +3117,69 @@ function evolTableHTML(){
     (EVOL_STATE.byDay?'<th class="ctr">Data</th>':'')+'<th class="ctr">Soma de HH</th><th class="ctr">Soma de R$</th></tr></thead><tbody>';
   const cols = EVOL_STATE.byDay ? 7 : 6;
   let curSit = null, sitHH = 0, sitRS = 0, totHH = 0, totRS = 0;
+  // clique em qualquer HH / R$ abre os RDC / FAD que formam o valor
+  const det = (txt, f) => { if (!temDet) return '<td class="ctr">'+txt+'</td>'; return '<td class="ctr evol-det" data-evol-det="'+(EVOL_CLICK.push(f)-1)+'" title="Clique para ver RDC, FAD e OS">'+txt+'</td>'; };
+  const temDet = evolHasDet();
   const flush = ()=>{ if (curSit===null) return;
-    html += '<tr class="evol-sub"><td colspan="'+cols+'">Subtotal — '+esc(evolSitLabel(curSit)||'(sem situação)')+'</td><td class="ctr">'+fmtInt(sitHH)+'</td><td class="ctr">'+fmtBRL(sitRS)+'</td></tr>'; };
+    html += '<tr class="evol-sub"><td colspan="'+cols+'">Subtotal — '+esc(evolSitLabel(curSit)||'(sem situação)')+'</td>'+det(fmtInt(sitHH), {situacao:curSit})+det(fmtBRL(sitRS), {situacao:curSit})+'</tr>'; };
   rows.forEach(g=>{
     if (g.situacao!==curSit){ flush(); curSit = g.situacao; sitHH = 0; sitRS = 0; }
     sitHH += g.hh; sitRS += g.rs; totHH += g.hh; totRS += g.rs;
     const cls = g.tct==='TCT' ? 'evol-tct' : g.tct==='USM' ? 'evol-usm' : 'evol-other';
     html += '<tr class="'+cls+'"><td class="num">'+esc(evolSitSeq(g.situacao))+'</td><td>'+esc(evolSitLabel(g.situacao)||'—')+'</td><td class="ctr">'+esc(g.projeto)+'</td><td>'+esc(g.nome)+'</td><td class="ctr">'+esc(g.ut)+'</td><td class="ctr evol-tctcell">'+esc(g.tct)+'</td>'+
-      (EVOL_STATE.byDay?'<td class="ctr">'+esc(g.dia)+'</td>':'')+'<td class="ctr">'+fmtInt(g.hh)+'</td><td class="ctr">'+fmtBRL(g.rs)+'</td></tr>';
+      (EVOL_STATE.byDay?'<td class="ctr">'+esc(g.dia)+'</td>':'')+det(fmtInt(g.hh), {situacao:g.situacao, projeto:g.projeto, ut:g.ut, dia:g.dia})+det(fmtBRL(g.rs), {situacao:g.situacao, projeto:g.projeto, ut:g.ut, dia:g.dia})+'</tr>';
   });
   flush();
-  html += '</tbody><tfoot><tr class="fa-total"><td colspan="'+cols+'">Total Geral</td><td class="ctr">'+fmtInt(totHH)+'</td><td class="ctr">'+fmtBRL(totRS)+'</td></tr></tfoot></table></div>';
+  html += '</tbody><tfoot><tr class="fa-total"><td colspan="'+cols+'">Total Geral</td>'+det(fmtInt(totHH), {})+det(fmtBRL(totRS), {})+'</tr></tfoot></table></div>';
   return html;
 }
+let EVOL_CLICK = [], EVOL_DET_CACHE = null, EVOL_DET_DE = null;
+function evolHasDet(){ return !!(RAW_EVOL_DET && RAW_EVOL_DET[0] && RAW_EVOL_DET[0].z); }
+// descompacta so no primeiro clique
+async function evolDetRows(){
+  if (EVOL_DET_DE !== RAW_EVOL_DET){
+    const de = RAW_EVOL_DET, o = evolHasDet() ? await gzUnpack(de[0].z) : null; EVOL_DET_DE = de;
+    EVOL_DET_CACHE = o ? o.r.map(a=>({ dia:o.t[a[0]], projeto:o.t[a[1]], situacao:o.t[a[2]], ut:o.t[a[3]]||'(sem usuário)', rdc:o.t[a[4]], fad:o.t[a[5]], os:o.t[a[6]], fiscal:o.t[a[7]], mes:o.t[a[8]], hh:a[9], rs:a[10] })) : [];
+  }
+  return EVOL_DET_CACHE;
+}
+async function evolOpenDet(f){
+  const ut = evolUtMap(), todas = await evolDetRows();
+  // mesmos filtros da tela + o recorte da linha clicada
+  const rows = todas.filter(r=>{
+    if (!EVOL_STATE.projs.includes(r.projeto)) return false;
+    if (EVOL_STATE.from && r.dia < EVOL_STATE.from) return false;
+    if (EVOL_STATE.to && r.dia > EVOL_STATE.to) return false;
+    if (EVOL_STATE.sits && !EVOL_STATE.sits.includes(r.situacao)) return false;
+    if (EVOL_STATE.tcts){ const u = ut.get(String(r.ut).toUpperCase()); if (!EVOL_STATE.tcts.includes(u ? evolTctLabel(u.tct) : '—')) return false; }
+    if (f.situacao!==undefined && r.situacao!==f.situacao) return false;
+    if (f.projeto!==undefined && r.projeto!==f.projeto) return false;
+    if (f.ut!==undefined && r.ut!==f.ut) return false;
+    return !f.dia || r.dia===f.dia;
+  });
+  const map = new Map();
+  rows.forEach(r=>{ const k = [r.rdc,r.fad,r.os,r.fiscal,r.mes,r.situacao,r.projeto].join('|'); let g = map.get(k); if (!g){ g = Object.assign({}, r, { hh:0, rs:0 }); map.set(k,g); } g.hh += r.hh; g.rs += r.rs; });
+  const list = Array.from(map.values()).sort((a,b)=>b.rs-a.rs || String(a.rdc).localeCompare(String(b.rdc),'pt-BR',{numeric:true}));
+  const tHH = list.reduce((s,g)=>s+g.hh,0), tRS = list.reduce((s,g)=>s+g.rs,0);
+  const nRdc = new Set(list.map(g=>g.rdc).filter(Boolean)).size, nFad = new Set(list.map(g=>g.fad).filter(Boolean)).size;
+  const nome = f.ut!==undefined ? ((ut.get(String(f.ut).toUpperCase())||{}).nome || f.ut) : '';
+  const titulo = 'RDC / FAD — '+(f.situacao!==undefined ? evolSitLabel(f.situacao)||'(sem situação)' : 'Total Geral')+(nome?' · '+nome:'')+(f.dia?' · '+evolDiaBR(f.dia):'');
+  document.getElementById('fa-modal-title').textContent = titulo;
+  const MAX = 1500;
+  let body = '<div class="evol-det-res">'+nRdc+' RDC · '+nFad+' FAD · '+fmtInt(tHH)+' HH · R$ '+fmtBRL(tRS)+'</div>';
+  if (!list.length) body += '<div class="fiscal-empty">Sem detalhe para este valor.</div>';
+  else {
+    body += '<table class="fa-detail-table"><tr><th>RDC</th><th>FAD</th><th>OS</th><th>Fiscal</th><th>Mês</th><th>Situação</th><th class="num">HH</th><th class="num">R$</th></tr>';
+    list.slice(0,MAX).forEach(g=>{ body += '<tr><td>'+(g.rdc ? rdcLinksHTML([g.rdc]) : '—')+'</td><td>'+esc(g.fad||'—')+'</td><td>'+esc(g.os||'—')+'</td><td>'+esc(g.fiscal||'—')+'</td><td>'+esc(g.mes)+'</td><td>'+esc(evolSitLabel(g.situacao))+'</td><td class="num">'+fmtInt(g.hh)+'</td><td class="num">'+fmtBRL(g.rs)+'</td></tr>'; });
+    if (list.length>MAX){ const rest = list.slice(MAX); body += '<tr><td colspan="6">… e mais '+fmtInt(rest.length)+' linhas de menor valor (use os filtros de data para ver)</td><td class="num">'+fmtInt(rest.reduce((s,g)=>s+g.hh,0))+'</td><td class="num">'+fmtBRL(rest.reduce((s,g)=>s+g.rs,0))+'</td></tr>'; }
+    body += '<tr class="fa-total"><td colspan="6">Total</td><td class="num">'+fmtInt(tHH)+'</td><td class="num">'+fmtBRL(tRS)+'</td></tr></table>';
+  }
+  document.getElementById('fa-modal-body').innerHTML = body;
+  document.getElementById('fa-modal-backdrop').classList.add('open');
+}
+document.getElementById('content').addEventListener('click', e=>{
+  const c = e.target.closest('[data-evol-det]'); if (c && EVOL_CLICK[+c.dataset.evolDet]) evolOpenDet(EVOL_CLICK[+c.dataset.evolDet]);
+});
 function evolEnableResize(){ const t = document.getElementById('evol-tbl'); if (t) enableColResize(t, 'evol-tbl', evolColRoles()); }
 function evolFilterSummary(){
   const p = [];
@@ -4326,6 +4381,15 @@ function renderPendKpiStrip(){
    Lista os RDC da aba BI com fiscal / OS / situacao (vindos do Extrato SGE). Clicar no RDC abre os apontamentos
    (colunas amarelas da planilha: RDC, OS, Atividade, Grupo Interferencia, Interferencia, Data/Hora inicial e final, Observacao). */
 let BI_CACHE = null;
+async function gzPack(obj){
+  const buf = new Uint8Array(await new Response(new Blob([JSON.stringify(obj)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+  let s = ''; for (let i=0;i<buf.length;i+=32768) s += String.fromCharCode.apply(null, buf.subarray(i,i+32768));
+  return btoa(s);
+}
+async function gzUnpack(b64){
+  const bin = atob(b64), u = new Uint8Array(bin.length); for (let i=0;i<bin.length;i++) u[i] = bin.charCodeAt(i);
+  return JSON.parse(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+}
 async function biPack(){
   const json = JSON.stringify({ t:RAW_BI_TXT, r:RAW_BI_ROWS, c:RAW_BI_RDC });
   const buf = new Uint8Array(await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
@@ -7525,7 +7589,7 @@ window.addEventListener('resize', ()=>{
     if (normTxt(cellAt(eHdrRow,E.dataRef)).indexOf('data referencia')===-1){
       throw new Error('O layout da aba "'+sheets.extrato.sheetName+'" mudou (coluna D não é mais Data Referência) — avise para eu ajustar o mapeamento antes de confiar nestes números.');
     }
-    var extratoAgg={}, fiscalAgg={}, evolAgg={}, outrosAgg={};
+    var extratoAgg={}, fiscalAgg={}, evolAgg={}, evolDet={}, outrosAgg={};
     // "Atualizado em": texto ISO "2026-10-16T15:38:46.107" (ou serial de data do Excel) -> so o dia "aaaa-mm-dd"
     function evolDiaFrom(v){
       if (typeof v === 'number'){ var d = new Date(Math.round((v-25569)*86400000)); return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')+'-'+String(d.getUTCDate()).padStart(2,'0'); }
@@ -7561,6 +7625,11 @@ window.addEventListener('resize', ()=>{
         var kv = projE+'|'+situES+'|'+utAt+'|'+diaAt;
         if(!evolAgg[kv]) evolAgg[kv]={projeto:projE,situacao:situES,ut:utAt,dia:diaAt,hh:0,rs:0};
         evolAgg[kv].hh+=hhE; evolAgg[kv].rs+=rsE;
+        var dFad = String(isBlankV(cellAt(row2,E.fad))?'':cellAt(row2,E.fad)).trim(), dOs = String(isBlankV(cellAt(row2,E.numOS))?'':cellAt(row2,E.numOS)).trim(), dRdc = String(isBlankV(cellAt(row2,E.rdc))?'':cellAt(row2,E.rdc)).trim();
+        var dFis = isBlankV(cellAt(row2,E.fiscal)) ? '' : titleCaseName(String(cellAt(row2,E.fiscal)));
+        var kd = kv+'|'+dFad+'|'+dOs+'|'+dRdc+'|'+dFis+'|'+mesES;
+        if(!evolDet[kd]) evolDet[kd]={v:[diaAt,projE,situES,utAt,dRdc,dFad,dOs,dFis,mesES],hh:0,rs:0};
+        evolDet[kd].hh+=hhE; evolDet[kd].rs+=rsE;
       }
       var ke=projE+'|'+situES+'|'+mesES;
       if(!extratoAgg[ke]) extratoAgg[ke]={projeto:projE,situacao:situES,mesano:mesES,hh:0,rs:0};
@@ -7821,6 +7890,9 @@ window.addEventListener('resize', ()=>{
       RAW_PEND_FISCAL: Object.keys(pendFiscAgg).map(function(k){ var o=pendFiscAgg[k]; o.hh=Math.round(o.hh*100)/100; o.rs=Math.round(o.rs*100)/100; return o; }),
       RAW_FISCAL_OUTROS: (function(){ var all=Object.keys(outrosAgg).map(function(k){ var o=outrosAgg[k]; o.hh=Math.round(o.hh*100)/100; o.rs=Math.round(o.rs*100)/100; return o; }); var ms=Array.from(new Set(all.map(function(o){return o.mesano;}))).sort(function(a,b){return mesKey(a)-mesKey(b);}); var keep=ms.slice(-4); return all.filter(function(o){ return normTxt(o.situacao).indexOf('aprovado')!==0 || keep.indexOf(o.mesano)!==-1; }); })(),
       RAW_EVOLUCAO: Object.keys(evolAgg).map(function(k){ var o=evolAgg[k]; o.hh=Math.round(o.hh*100)/100; o.rs=Math.round(o.rs*100)/100; return o; }).sort(function(a,b){ return a.dia<b.dia?-1:a.dia>b.dia?1:0; }),
+      // guardado compactado (gzip + base64): z.  Dentro dele: t = textos unicos; r = [dia,projeto,situacao,ut,rdc,fad,os,fiscal,mes (indices em t), HH, R$]
+      RAW_EVOL_DET: await (async function(){ var t=[], ix=new Map(); function id(s){ var i=ix.get(s); if(i===undefined){ i=t.length; t.push(s); ix.set(s,i); } return i; }
+        var r=Object.keys(evolDet).map(function(k){ var o=evolDet[k]; return o.v.map(id).concat([Math.round(o.hh*100)/100, Math.round(o.rs*100)/100]); }); return [{z:await gzPack({t:t, r:r})}]; })(),
       RAW_UTS: utsRows,
       RAW_EXTRATO: vals(extratoAgg), RAW_PENDENCIAS: vals(pendAgg), RAW_FISCAL_PENDENTE: vals(fiscalAgg), RAW_FISCAL_PENDENTE_DETAIL: fiscalDetail,
       RAW_MEDIDO_FR: vals(fadMedidoAgg), RAW_MEDIDO_FR_DETAIL: vals(fadMedidoDetail), RAW_FAD_A_SUBIR: vals(fadSubirAgg),
@@ -7863,6 +7935,8 @@ window.addEventListener('resize', ()=>{
     if (nd.RAW_FISCAL_OUTROS && nd.RAW_FISCAL_OUTROS.length) RAW_FISCAL_OUTROS = nd.RAW_FISCAL_OUTROS;
     if (nd.RAW_EVOLUCAO && nd.RAW_EVOLUCAO.length) RAW_EVOLUCAO = nd.RAW_EVOLUCAO;   // snapshot antigo (sem a consulta) nao apaga o embutido
     if (nd.RAW_UTS && nd.RAW_UTS.length) RAW_UTS = nd.RAW_UTS;
+    // o detalhe tem de ser da mesma base da evolucao: publicacao sem ele deixa os valores sem clique
+    if (nd.RAW_EVOLUCAO && nd.RAW_EVOLUCAO.length) RAW_EVOL_DET = nd.RAW_EVOL_DET || [];
     if (nd.RAW_BI_ROWS && nd.RAW_BI_ROWS.length && nd.RAW_BI_TXT && nd.RAW_BI_TXT.length){ RAW_BI_TXT = nd.RAW_BI_TXT; RAW_BI_ROWS = nd.RAW_BI_ROWS; RAW_BI_RDC = nd.RAW_BI_RDC || []; BI_CACHE = null; }
     // pedido do usuario em 29/09/2026: a cada "Atualizar dados" o filtro de Papel aprovador volta
     // a deixar so "Fiscal" marcado (o usuario seleciona Supervisor manualmente quando quiser)
@@ -7898,7 +7972,7 @@ window.addEventListener('resize', ()=>{
     return { RAW_EXTRATO, RAW_PENDENCIAS, RAW_FISCAL_PENDENTE, RAW_FISCAL_PENDENTE_DETAIL, RAW_MEDIDO_FR, RAW_MEDIDO_FR_DETAIL, RAW_FAD_A_SUBIR, RAW_PEND_ANTERIOR, RAW_MAIN_ANTERIOR, RAW_MOBILE_ANTERIOR, RAW_EXT_ANTERIOR, RAW_RDC_ANTERIOR, RAW_SGE_ANTERIOR,
       RAW_FIA_MEDIDO, RAW_RATEIO_MEDIDO, RAW_FIA_MEDIDO_DETAIL, RAW_RATEIO_MEDIDO_DETAIL,
       RAW_FIA_EXTRATO, RAW_RATEIO_EXTRATO, RAW_PEND_APROVACAO_DETAIL, RAW_FRS_EMITIDAS, RAW_RDC_NAO_APROVADA, RAW_RDC_DETAIL,
-      RAW_RDC_MOBILE_PENDENTE, RAW_ARIBA, RAW_EVOLUCAO, RAW_UTS, RAW_PEND_FISCAL, RAW_FISCAL_OUTROS, RAW_FIARAT_DETAIL };
+      RAW_RDC_MOBILE_PENDENTE, RAW_ARIBA, RAW_EVOLUCAO, RAW_EVOL_DET, RAW_UTS, RAW_PEND_FISCAL, RAW_FISCAL_OUTROS, RAW_FIARAT_DETAIL };
   }
 
   function buildUpdatedHTML(){
