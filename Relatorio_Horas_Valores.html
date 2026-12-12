@@ -133,18 +133,16 @@ button.confronto-banner-switch{background:transparent;cursor:pointer;font-family
 .supl-tbl .tct-d{border-right:3px solid #e00000;}
 .supl-tbl th.tct-topo{border-top:3px solid #e00000;}
 .supl-tbl td.tct-base{border-bottom:3px solid #e00000;}
-.supl-avs{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px;}
-.supl-av{flex:1 1 320px;background:#fff;color:#111;border:1px solid #c9d1dd;border-left:6px solid #1f3864;border-radius:10px;padding:10px 16px;}
-.supl-av.usm{border-left-color:#5c9e31;}
-.supl-av span{font-size:13px;font-weight:800;color:#1f3864;}
-.supl-av-n{display:flex;justify-content:space-between;align-items:baseline;gap:12px;}
-.supl-av-n b{font-size:24px;}
-.supl-av-n em{font-style:normal;font-size:28px;font-weight:800;color:#1f3864;}
-.supl-av.usm .supl-av-n em{color:#3d7a18;}
-.supl-bar{height:12px;border-radius:6px;background:#e4e9f1;overflow:hidden;margin:4px 0 6px;}
-.supl-bar i{display:block;height:100%;background:#1f3864;border-radius:6px;}
-.supl-av.usm .supl-bar i{background:#5c9e31;}
-.supl-av small{font-size:12px;color:#444;}
+.supl-pk{margin-bottom:12px;}
+body.printing #print-content .supl-pk .pk-val{font-size:16px !important;}
+body.printing #print-content .supl-pk .supl-pc{font-size:12px !important;}
+.supl-pk .pk-panel{display:block;}
+.supl-pk .pk-grp{flex:1 1 420px;}
+.supl-pk .pk-val{font-size:24px;}
+.supl-pk .supl-pc{font-style:normal;font-size:17px;margin-left:10px;opacity:.85;}
+.supl-pk .pk-exec .pk-val{color:#3d8a1c;text-shadow:none;}
+.supl-pk .pk-exec .pk-bar i{background:linear-gradient(90deg,#4e9a2b,#9ad36f);}
+.supl-pk .pk-usm .pk-bar i{background:linear-gradient(90deg,#d98a14,#ffd36b);}
 .supl-filtros{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;}
 .supl-f{position:relative;}
 .supl-f>button,.supl-limpa,.supl-acoes button{font-family:inherit;font-size:12px;color:#1f3864;background:#fff;border:1px solid #b8c4d6;border-radius:14px;padding:6px 12px;cursor:pointer;}
@@ -2472,25 +2470,64 @@ document.addEventListener('click', e=>{
   b.textContent = suplTogLabel();
 });
 /* quadros-resumo (acima da tabela): suplementacao criada x sem data, por Status_Suplementação e por responsavel */
-/* quadro de avanço (acima da tabela), sobre Pendência de Função + Saldo. So contam datas: vazio, "não" e textos nao contabilizam.
-   1) envio TCT -> USM: sobre o total de Função + Saldo; 2) execução USM: sobre o que a TCT ja enviou */
-function suplAvancoHTML(){
+/* painel de avanço (mesmo visual do painel inicial). Sobre Pendência de Função + Saldo; so contam datas:
+   1) envio TCT -> USM sobre o total a suplementar; 2) execução USM sobre o que a TCT ja enviou */
+function suplLinhas(){
   const campos = suplLoad(), temData = v => /\d{1,2}\/\d{1,2}\/\d{2,4}/.test(String(v||''));
-  const linhas = SUPL_ROWS.map(g=>{ const k = g.projeto+'|'+g.os, c = Object.assign({}, SUPL_SEED[k], campos[k]); return { fs:g.v[1]+g.v[2], envio:temData(c.envio), exec:temData(c.exec) }; })
-    .filter(x=>Math.round(x.fs)!==0);
+  return SUPL_ROWS.map(g=>{ const k = g.projeto+'|'+g.os, c = Object.assign({}, SUPL_SEED[k], campos[k]);
+    return { g, fs:g.v[1]+g.v[2], envio:temData(c.envio), exec:temData(c.exec) }; });
+}
+function suplAvancoHTML(){
+  const todas = suplLinhas(), linhas = todas.filter(x=>Math.round(x.fs)!==0);
   const soma = l => l.reduce((a,x)=>a+x.fs,0);
   const enviadas = linhas.filter(x=>x.envio), executadas = enviadas.filter(x=>x.exec);
-  const card = (cls, titulo, feito, base, nomeBase, nomeFalta) => {
-    const v = soma(feito), t = soma(base), p = t ? v/t*100 : 0;
-    return '<div class="supl-av '+cls+'"><span>'+titulo+'</span><div class="supl-av-n"><b>R$ '+fmtBRL(v)+'</b><em>'+Math.round(p)+'%</em></div>'+
-      '<div class="supl-bar"><i style="width:'+Math.min(100,p).toFixed(1)+'%"></i></div>'+
-      '<small>'+feito.length+' de '+base.length+' OS · '+nomeBase+': R$ '+fmtBRL(t)+' · '+nomeFalta+': R$ '+fmtBRL(t-v)+'</small></div>';
-  };
+  const tFS = soma(linhas), tEnv = soma(enviadas), tExe = soma(executadas), tG = todas.reduce((a,x)=>a+x.g.t,0);
+  const pEnv = tFS ? tEnv/tFS*100 : 0, pExe = tEnv ? tExe/tEnv*100 : 0;
+  const at = k => 'data-supl-macro="'+k+'" title="Clique para ver o detalhe por líder"';
+  const val = (v,p) => 'R$ '+fmtBRL(v)+' <em class="supl-pc">'+Math.round(p)+'%</em>';
+  const tiles = [
+    pkTile('pk-main','TOTAL GERAL · R$', 'R$ '+fmtBRL(tG), 100, todas.length+' OS com pendência', at('total')),
+    pkTile('pk-tct','A SUPLEMENTAR · R$', 'R$ '+fmtBRL(tFS), tG ? tFS/tG*100 : 0, 'Função + Saldo · '+linhas.length+' OS', at('sup'))
+  ];
+  const av = [
+    pkTile('pk-usm','1 · ENVIADO PELA TCT', val(tEnv,pEnv), pEnv, enviadas.length+' de '+linhas.length+' OS · falta enviar R$ '+fmtBRL(tFS-tEnv), at('envio')),
+    pkTile('pk-exec','2 · EXECUTADO PELA USM', val(tExe,pExe), pExe, executadas.length+' de '+enviadas.length+' OS · falta executar R$ '+fmtBRL(tEnv-tExe), at('exec'))
+  ];
+  const grp = (cap, arr) => '<div class="pk-grp"><div class="pk-grp-cap">'+cap+'</div><div class="pk-row pk-auto" style="--pkn:'+arr.length+'">'+arr.join('')+'</div></div>';
   const fora = linhas.filter(x=>x.exec && !x.envio);
-  return '<div class="supl-avs">'+
-    card('tct','1 · Enviado pela TCT para a USM', enviadas, linhas, 'total Função + Saldo', 'falta enviar')+
-    card('usm','2 · Executado pela USM sobre o enviado', executadas, enviadas, 'enviado pela TCT', 'falta executar')+'</div>'+
-    (fora.length ? '<div class="supl-aviso">'+fora.length+' OS com data de execução e sem data de envio (R$ '+fmtBRL(soma(fora))+') não entram no quadro 2.</div>' : '');
+  return '<div class="supl-pk"><div class="pk-panel"><div class="pk-head"><span class="pk-live"></span>PAINEL · SUPLEMENTAÇÕES</div><div class="pk-groups">'+
+    grp('TOTAIS', tiles)+grp('AVANÇO · FUNÇÃO + SALDO', av)+'</div></div></div>'+
+    (fora.length ? '<div class="supl-aviso">'+fora.length+' OS com data de execução e sem data de envio (R$ '+fmtBRL(soma(fora))+') não entram no cartão 2.</div>' : '');
+}
+/* detalhe macro (por líder) de cada cartao do painel */
+function suplMacro(k){
+  const todas = suplLinhas(), linhas = todas.filter(x=>Math.round(x.fs)!==0);
+  const porLider = l => { const m = new Map(); l.forEach(x=>{ const n = x.g.lider || '(carregue a planilha para ver o líder)'; if (!m.has(n)) m.set(n, []); m.get(n).push(x); }); return [...m.entries()]; };
+  const soma = (l, fn) => l.reduce((a,x)=>a+fn(x),0);
+  const p = (v,t) => t ? Math.round(v/t*100)+'%' : '—';
+  let titulo, cab, cols, base = linhas;
+  const os = ['OS', l=>l.length, 'n'];
+  if (k==='total'){ base = todas; titulo = 'Total Geral por líder';
+    cols = [os].concat(SUPL_COLS.map((c,i)=>[c[1], l=>soma(l, x=>x.g.v[i])]), [['Total Geral', l=>soma(l, x=>x.g.t)]]); }
+  else if (k==='sup'){ titulo = 'A suplementar (Função + Saldo) por líder';
+    cols = [os, ['Pendência de Função', l=>soma(l, x=>x.g.v[1])], ['Pendência de Saldo', l=>soma(l, x=>x.g.v[2])], ['Total', l=>soma(l, x=>x.fs)]]; }
+  else if (k==='envio'){ titulo = 'Enviado pela TCT para a USM, por líder';
+    const env = l => soma(l.filter(x=>x.envio), x=>x.fs);
+    cols = [os, ['A suplementar', l=>soma(l, x=>x.fs)], ['Enviado', env], ['Falta enviar', l=>soma(l, x=>x.fs)-env(l)], ['%', l=>p(env(l), soma(l, x=>x.fs)), 'p'],
+      ['OS a enviar', l=>l.filter(x=>!x.envio).map(x=>x.g.os).join(', '), 't']]; }
+  else { base = linhas.filter(x=>x.envio); titulo = 'Executado pela USM sobre o enviado, por líder';
+    const exe = l => soma(l.filter(x=>x.exec), x=>x.fs);
+    cols = [os, ['Enviado', l=>soma(l, x=>x.fs)], ['Executado', exe], ['Falta executar', l=>soma(l, x=>x.fs)-exe(l)], ['%', l=>p(exe(l), soma(l, x=>x.fs)), 'p'],
+      ['OS a executar', l=>l.filter(x=>!x.exec).map(x=>x.g.os).join(', '), 't']]; }
+  const grupos = porLider(base).sort((a,b)=>soma(b[1], x=>k==='total'?x.g.t:x.fs) - soma(a[1], x=>k==='total'?x.g.t:x.fs));
+  const cel = (c, l) => { const v = c[1](l); return c[2]==='t' ? '<td>'+esc(v||'—')+'</td>' : '<td class="num">'+(c[2]==='p' ? v : c[2]==='n' ? fmtInt(v) : fmtBRL(v))+'</td>'; };
+  let body = '<table class="fa-detail-table"><tr><th>Líder</th>'+cols.map(c=>'<th'+(c[2]==='t'?'':' class="num"')+'>'+esc(c[0])+'</th>').join('')+'</tr>';
+  grupos.forEach(([n,l])=>{ body += '<tr><td>'+esc(n)+'</td>'+cols.map(c=>cel(c,l)).join('')+'</tr>'; });
+  body += '<tr class="fa-total"><td>Total</td>'+cols.map(c=>c[2]==='t' ? '<td></td>' : cel(c,base)).join('')+'</tr></table>';
+  document.getElementById('fa-modal-title').textContent = 'Suplementação — '+titulo;
+  document.getElementById('fa-modal-sub').textContent = 'Meses: '+DISPLAY_MONTHS.join(', ');
+  document.getElementById('fa-modal-body').innerHTML = base.length ? body : '<div class="fiscal-empty">Sem dados para este cartão.</div>';
+  document.getElementById('fa-modal-backdrop').classList.add('open');
 }
 function suplResumoHTML(){
   const campos = suplLoad(), fixos = new Map(RAW_SUPL_STATUS.map(r=>[String(r.os), r]));
@@ -2610,6 +2647,7 @@ document.addEventListener('click', e=>{
   else if ((el = q('[data-supl-fnone]'))){ const k = el.dataset.suplFnone; document.querySelectorAll('[data-supl-fc="'+k+'"]').forEach(c=>SUPL_F[k].add(c.value)); suplRerender(); }
   else if (q('[data-supl-flimpa]')){ Object.keys(SUPL_F).forEach(k=>SUPL_F[k].clear()); SUPL_F_ABERTO = ''; suplRerender(); }
   else if ((el = q('[data-supl-acao]'))) suplAcao(el.dataset.suplAcao, el);
+  else if ((el = q('[data-supl-macro]'))) suplMacro(el.dataset.suplMacro);
   else if ((el = q('[data-supl-det]'))){ const [k,c] = el.dataset.suplDet.split('#'); suplAbreDet(k, c); }
   else if (SUPL_F_ABERTO && e.target.isConnected && !q('.supl-f')){ SUPL_F_ABERTO = ''; suplRerender(); }
 });
