@@ -109,7 +109,21 @@ button.confronto-banner-switch{background:transparent;cursor:pointer;font-family
 .tabs-group-label{font-size:14px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted);text-align:center;margin-bottom:6px;}
 .tab-btn{flex:0 0 auto;padding:11px 26px;border:none;border-right:1px solid var(--border);background:var(--surface);font-size:14px;font-weight:700;color:var(--text-muted);cursor:pointer;border-bottom:3px solid transparent;text-align:center;}
 .tab-btn:last-child{border-right:none;}
-.supl-vazio{background:var(--surface);border:1px dashed var(--border);border-radius:10px;padding:40px 20px;text-align:center;color:var(--text-muted);font-size:14px;line-height:1.8;}
+.supl-wrap{overflow-x:auto;background:var(--surface);border-radius:8px;margin-bottom:16px;}
+.supl-tbl{border-collapse:collapse;width:100%;font-size:12px;color:#111;background:#fff;}
+.supl-tbl th,.supl-tbl td{border:1px solid #c9d1dd;padding:4px 8px;text-align:center;white-space:nowrap;}
+.supl-tbl th{background:#4472c4;color:#fff;font-weight:700;white-space:normal;}
+.supl-tbl th.supl-m,.supl-tbl th.supl-title{background:#92d050;}
+.supl-tbl th.supl-title{text-align:left;font-size:16px;padding:10px 14px;}
+.supl-tbl td.num{font-variant-numeric:tabular-nums;}
+.supl-tbl td.supl-lider{text-transform:uppercase;}
+.supl-tbl tr.supl-nao td{color:#d00000;}
+.supl-tbl td.supl-ed{min-width:110px;cursor:text;}
+.supl-tbl td.supl-ed:focus{outline:2px solid #4472c4;background:#eef4ff;}
+.supl-tbl tr.supl-total td{font-weight:800;border-top:2px solid #111;border-bottom:2px solid #111;}
+.supl-tbl tr.supl-resp td{font-weight:700;}
+.supl-tbl td.supl-nada{border:none;}
+.supl-aviso{background:#fff4c2;border:1px solid #e0c34a;border-radius:8px;padding:8px 14px;font-size:13px;margin-bottom:10px;color:#4a3b00;}
 .tab-btn:hover{color:var(--navy);background:var(--navy-100);}
 .tab-btn.active{color:var(--navy);background:var(--navy-100);border-bottom-color:var(--green-dark);}
 
@@ -2348,6 +2362,69 @@ function renderStatusChart(data, chartId){
     legend:{orientation:'h', y:1.12}, font:{family:'Segoe UI', size:11.5}
   }, { displaylogo:false, responsive:true });
 }
+
+/* ---------------- Suplementacao: resumo por Lider x OS x tipo de pendencia (aba "Pendencias MOA_PCI") ---------------- */
+const SUPL_COLS = [
+  ['Aguardando aprovação Suplementação','Aguardando aprovação Suplementação','Fiscais'],
+  ['Pendência de Função','Pendência de Função','Lilad'],
+  ['Pendência de Saldo','Pendência de Saldo','Lilad'],
+  ['RDC não está aprovada','RDC não está aprovada','Fiscais'],
+  ['Recurso não cadastrado no WebTerceiros','Recurso não cadastrado no WebTerceiros','Aline']
+];
+/* colunas preenchidas a mao: ficam salvas neste navegador (chave projeto|OS) */
+const SUPL_MANUAL = [['envio','Data Envio Planej. (LILAD)'],['exec','Data execução_USM ALINE'],['stsup','Status_Suplementação'],['stsge','Status_SGE'],['aprov','Pendente Aprovador']];
+function suplLoad(){ try { return JSON.parse(localStorage.getItem('suplCampos')||'{}')||{}; } catch(e){ return {}; } }
+function suplNao(t){ return String(t||'').trim().toLowerCase().replace('ã','a')==='nao'; }
+function renderSuplHTML(tab){
+  const proj = tab==='SUPL_GERAL' ? 'GERAL' : tab.slice(5);
+  const idx = new Map(SUPL_COLS.map((c,i)=>[c[0],i]));
+  const map = new Map(); let semLider = false;
+  filterProj(RAW_PEND_FISCAL, proj).forEach(r=>{
+    const i = idx.get(String(r.resumo).trim());
+    if (i===undefined || !DISPLAY_MONTHS.includes(r.mesano)) return;
+    if (!r.lider) semLider = true;
+    const k = r.projeto+'|'+(r.lider||'')+'|'+r.os;
+    let g = map.get(k);
+    if (!g){ g = { projeto:r.projeto, lider:r.lider||'', os:r.os||'', v:SUPL_COLS.map(()=>0), t:0 }; map.set(k,g); }
+    g.v[i] += r.rs; g.t += r.rs;
+  });
+  const rows = [...map.values()].filter(g=>Math.round(g.t)!==0)
+    .sort((a,b)=>a.lider.localeCompare(b.lider,'pt-BR') || String(a.os).localeCompare(String(b.os),'pt-BR',{numeric:true}) || a.projeto.localeCompare(b.projeto));
+  const campos = suplLoad();
+  const tot = SUPL_COLS.map((c,i)=>rows.reduce((a,g)=>a+g.v[i],0)), totG = tot.reduce((a,b)=>a+b,0);
+  const n = v => Math.round(v) ? fmtBRL(v) : '';
+  const pct = v => totG ? Math.round(v/totG*100)+'%' : '';
+    const fix = 2;
+  const titulo = 'Resumo '+(proj==='GERAL'?'Geral':proj)+' - Controle das Suplementações';
+  let h = semLider ? '<div class="supl-aviso">O nome do <b>Líder</b> vem da planilha: carregue-a de novo (Selecionar Base / Atualizar dados) para preenchê-lo.</div>' : '';
+  h += '<div class="supl-wrap"><table class="supl-tbl"><thead><tr><th class="supl-title" colspan="'+(fix+SUPL_COLS.length+1+SUPL_MANUAL.length)+'">'+titulo+'</th></tr><tr>'+
+    '<th>LÍDER</th><th>COD OS</th>'+SUPL_COLS.map(c=>'<th>'+esc(c[1])+'</th>').join('')+'<th>Total Geral</th>'+
+    SUPL_MANUAL.map(m=>'<th class="supl-m">'+esc(m[1])+'</th>').join('')+'</tr></thead><tbody>';
+  rows.forEach(g=>{
+    const k = g.projeto+'|'+g.os, c = campos[k]||{};
+    h += '<tr class="supl-row'+(suplNao(c.envio)?' supl-nao':'')+'">'+
+      '<td class="supl-lider">'+esc(g.lider||'—')+'</td><td>'+esc(g.os||'—')+'</td>'+
+      g.v.map(v=>'<td class="num">'+n(v)+'</td>').join('')+'<td class="num">'+n(g.t)+'</td>'+
+      SUPL_MANUAL.map(m=>'<td class="supl-ed" contenteditable="true" spellcheck="false" data-supl-k="'+esc(k)+'" data-supl-f="'+m[0]+'">'+esc(c[m[0]]||'')+'</td>').join('')+'</tr>';
+  });
+  if (!rows.length) h += '<tr><td colspan="'+(fix+SUPL_COLS.length+1+SUPL_MANUAL.length)+'">Sem pendências nos meses selecionados.</td></tr>';
+  const vazio = '<td class="supl-nada" colspan="'+SUPL_MANUAL.length+'"></td>';
+  h += '<tr class="supl-total"><td colspan="'+fix+'">Total Geral</td>'+tot.map(v=>'<td class="num">'+fmtBRL(v)+'</td>').join('')+'<td class="num">'+fmtBRL(totG)+'</td>'+vazio+'</tr>';
+  // quadro por responsavel (Função + Saldo juntos, como na planilha)
+  h += '<tr class="supl-resp"><td class="supl-nada" colspan="'+fix+'"></td><td class="num">'+fmtBRL(tot[0])+'</td><td class="num" colspan="2">'+fmtBRL(tot[1]+tot[2])+'</td><td class="num">'+fmtBRL(tot[3])+'</td><td class="num">'+fmtBRL(tot[4])+'</td><td class="supl-nada"></td>'+vazio+'</tr>';
+  h += '<tr class="supl-resp"><td class="supl-nada" colspan="'+fix+'"></td>'+SUPL_COLS.map(c=>'<td>'+c[2]+'</td>').join('')+'<td class="supl-nada"></td>'+vazio+'</tr>';
+  h += '<tr class="supl-resp"><td class="supl-nada" colspan="'+fix+'"></td><td>'+pct(tot[0])+'</td><td colspan="2">'+pct(tot[1]+tot[2])+'</td><td>'+pct(tot[3])+'</td><td>'+pct(tot[4])+'</td><td class="supl-nada"></td>'+vazio+'</tr>';
+  return h+'</tbody></table></div>';
+}
+document.addEventListener('input', e=>{
+  const td = e.target.closest && e.target.closest('[data-supl-k]'); if (!td) return;
+  const all = suplLoad(), k = td.dataset.suplK, f = td.dataset.suplF, v = td.textContent.trim();
+  all[k] = all[k]||{}; if (v) all[k][f] = v; else delete all[k][f];
+  if (!Object.keys(all[k]).length) delete all[k];
+  try { localStorage.setItem('suplCampos', JSON.stringify(all)); } catch(_){}
+  if (f==='envio') td.parentNode.classList.toggle('supl-nao', suplNao(v));
+});
+document.addEventListener('keydown', e=>{ if (e.key==='Enter' && e.target.closest && e.target.closest('[data-supl-k]')){ e.preventDefault(); e.target.blur(); } });
 
 let CHARTS_FECHADO = false; try { CHARTS_FECHADO = localStorage.getItem('chartsFechado')==='1'; } catch(e){}
 function chartsTogLabel(){ return CHARTS_FECHADO ? '▼ Mostrar gráficos' : '▲ Ocultar gráficos'; }
@@ -5666,8 +5743,7 @@ function render(){
   }
   // Suplementação: abas criadas; o conteudo sera definido
   if (active.indexOf('SUPL_') === 0){
-    const nome = active==='SUPL_GERAL' ? 'MOA &amp; PCI - Geral' : active.slice(5);
-    document.getElementById('content').innerHTML = '<div class="supl-vazio"><b>Suplementação · '+nome+'</b><br>Conteúdo em construção.</div>';
+    document.getElementById('content').innerHTML = renderSuplHTML(active);
     document.getElementById('kpi-strip').innerHTML = '';
     return;
   }
@@ -7751,8 +7827,9 @@ window.addEventListener('resize', ()=>{
       // detalhe por Fiscal / OS / RDC de cada tipo de pendencia (mesmos HH e R$ do resumo): alimenta o extrato do Resumo de Pendencias
       var fiscPD = isBlankV(cellAt(row3,PR.fiscal)) ? '(sem fiscal)' : titleCaseName(String(cellAt(row3,PR.fiscal)));
       var osPD = txtOrBlank(cellAt(row3,PR.codOS)) || txtOrBlank(cellAt(row3,PR.os)), rdcPD = txtOrBlank(cellAt(row3,PR.rdc));
-      var kpd = projPS+'|'+resumoPS+'|'+mesPS+'|'+fiscPD+'|'+osPD+'|'+rdcPD;
-      if(!pendFiscAgg[kpd]) pendFiscAgg[kpd]={projeto:projPS,resumo:resumoPS,mesano:mesPS,fiscal:fiscPD,os:osPD,rdc:rdcPD,hh:0,rs:0};
+      var lidPD = isBlankV(cellAt(row3,PR.lider)) ? '(sem líder)' : titleCaseName(String(cellAt(row3,PR.lider)));
+      var kpd = projPS+'|'+resumoPS+'|'+mesPS+'|'+fiscPD+'|'+osPD+'|'+rdcPD+'|'+lidPD;
+      if(!pendFiscAgg[kpd]) pendFiscAgg[kpd]={projeto:projPS,resumo:resumoPS,mesano:mesPS,fiscal:fiscPD,os:osPD,rdc:rdcPD,lider:lidPD,hh:0,rs:0};
       pendFiscAgg[kpd].hh+=hhP; pendFiscAgg[kpd].rs+=rsP;
     }
 
