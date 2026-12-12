@@ -109,6 +109,7 @@ button.confronto-banner-switch{background:transparent;cursor:pointer;font-family
 .tabs-group-label{font-size:14px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted);text-align:center;margin-bottom:6px;}
 .tab-btn{flex:0 0 auto;padding:11px 26px;border:none;border-right:1px solid var(--border);background:var(--surface);font-size:14px;font-weight:700;color:var(--text-muted);cursor:pointer;border-bottom:3px solid transparent;text-align:center;}
 .tab-btn:last-child{border-right:none;}
+.supl-vazio{background:var(--surface);border:1px dashed var(--border);border-radius:10px;padding:40px 20px;text-align:center;color:var(--text-muted);font-size:14px;line-height:1.8;}
 .tab-btn:hover{color:var(--navy);background:var(--navy-100);}
 .tab-btn.active{color:var(--navy);background:var(--navy-100);border-bottom-color:var(--green-dark);}
 
@@ -1137,6 +1138,14 @@ try { if (localStorage.getItem('darkTheme') === '1') document.documentElement.cl
           <button class="tab-btn active" data-proj="GERAL">MOA &amp; PCI - Geral</button>
           <button class="tab-btn" data-proj="MOA">MOA</button>
           <button class="tab-btn" data-proj="PCI">PCI</button>
+        </div>
+      </div>
+      <div class="tabs-group">
+        <div class="tabs-group-label">Suplementação</div>
+        <div class="tabs" id="tabs-supl">
+          <button class="tab-btn" data-proj="SUPL_GERAL">MOA &amp; PCI - Geral</button>
+          <button class="tab-btn" data-proj="SUPL_MOA">MOA</button>
+          <button class="tab-btn" data-proj="SUPL_PCI">PCI</button>
         </div>
       </div>
       <div class="tabs-group">
@@ -5655,6 +5664,13 @@ function render(){
     if (noteE) noteE.addEventListener('input', ()=>{ try { localStorage.setItem('freenote_'+noteE.dataset.proj, noteE.value); } catch(e){} });
     return;
   }
+  // Suplementação: abas criadas; o conteudo sera definido
+  if (active.indexOf('SUPL_') === 0){
+    const nome = active==='SUPL_GERAL' ? 'MOA &amp; PCI - Geral' : active.slice(5);
+    document.getElementById('content').innerHTML = '<div class="supl-vazio"><b>Suplementação · '+nome+'</b><br>Conteúdo em construção.</div>';
+    document.getElementById('kpi-strip').innerHTML = '';
+    return;
+  }
   if (active === 'MOBILE_PENDENTE'){
     document.getElementById('content').innerHTML = renderMobilePendenteHTML() + renderFreeNoteHTML('MOBILE_PENDENTE');
     document.getElementById('kpi-strip').innerHTML = renderMobilePendenteKpiStrip();
@@ -5775,6 +5791,7 @@ function onTabClick(e){
 }
 document.getElementById('tabs').addEventListener('click', onTabClick);
 document.getElementById('tabs-mobile').addEventListener('click', onTabClick);
+document.getElementById('tabs-supl').addEventListener('click', onTabClick);
 document.getElementById('tabs-evol').addEventListener('click', onTabClick);
 document.getElementById('tabs-pend').addEventListener('click', onTabClick);
 
