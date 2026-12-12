@@ -551,6 +551,11 @@ html.dark-theme body:not(.printing) table.evol-tbl tr.evol-other td{background:#
 .kpi-card.kpi-frs-clickable{cursor:pointer;}
 .kpi-card.kpi-frs-clickable:hover{filter:brightness(0.97);}
 .kpi-charts-panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-bottom:22px;}
+.kpi-charts-panel.fechado{display:none;}
+.charts-tog{display:flex;justify-content:flex-start;margin:0 0 6px;}
+.charts-tog button{font:600 12px/1 inherit;font-family:inherit;color:#1f3864;background:#fff;border:1px solid #b8c4d6;border-radius:14px;padding:6px 14px;cursor:pointer;}
+.charts-tog button:hover{background:#eef2f8;}
+@media print{.charts-tog{display:none;}}
 .kpi-chart-card{background:linear-gradient(180deg,var(--surface),var(--navy-100) 260%);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow);padding:14px 16px 6px;}
 .kpi-chart-card h4{margin:0 0 2px;font-size:13.5px;color:var(--navy);}
 .kpi-chart-card .kpi-chart-sub{font-size:11px;color:var(--text-muted);margin-bottom:2px;}
@@ -2335,6 +2340,14 @@ function renderStatusChart(data, chartId){
   }, { displaylogo:false, responsive:true });
 }
 
+let CHARTS_FECHADO = false; try { CHARTS_FECHADO = localStorage.getItem('chartsFechado')==='1'; } catch(e){}
+function chartsTogLabel(){ return CHARTS_FECHADO ? '▼ Mostrar gráficos' : '▲ Ocultar gráficos'; }
+document.addEventListener('click', e=>{
+  const b = e.target.closest && e.target.closest('[data-charts-tog]'); if (!b) return;
+  CHARTS_FECHADO = !CHARTS_FECHADO; try { localStorage.setItem('chartsFechado', CHARTS_FECHADO ? '1' : '0'); } catch(_){}
+  const p = b.closest('.charts-tog').nextElementSibling; if (p) p.classList.toggle('fechado', CHARTS_FECHADO);
+  b.textContent = chartsTogLabel();
+});
 function chartsPanelHTML(prefix){
   prefix = prefix || '';
   // dados nas duas laterais do mostrador (em vez de so a direita), no estilo do velocimetro
@@ -2344,7 +2357,9 @@ function chartsPanelHTML(prefix){
     '<div class="donut-row"><div id="'+prefix+legendId+'-l" class="donut-legend donut-legend-side"></div>'+
     '<div id="'+prefix+ringId+'" class="donut-ring"></div>'+
     '<div id="'+prefix+legendId+'-r" class="donut-legend donut-legend-side"></div></div></div>';
-  return '<div class="kpi-charts-panel">'+
+  // botao de ocultar/mostrar: so na tela (a impressao usa prefix e segue a opcao "Graficos na impressao")
+  const tog = prefix ? '' : '<div class="charts-tog"><button type="button" data-charts-tog title="Oculta ou mostra os gráficos para ver melhor as tabelas">'+chartsTogLabel()+'</button></div>';
+  return tog+'<div class="kpi-charts-panel'+(!prefix && CHARTS_FECHADO ? ' fechado' : '')+'">'+
     donutBlock('FAD / FIA / RATEIO', 'Participação de cada frente — Total Global', 'donut-category-ring', 'donut-category-legend')+
     donutBlock('Distribuição por Status', '% do valor (R$) — Total Geral "FADS"', 'donut-status-ring', 'donut-status-legend')+
     donutBlock('Status de Faturamento', 'Emitido, em aprovação SAP_Usiminas e em processamento (fluxo SGE) — Total Global', 'donut-pipeline-ring', 'donut-pipeline-legend')+
