@@ -151,6 +151,8 @@ body.printing #print-content .supl-pk .supl-pc{font-size:12px !important;}
 .supl-fp label{display:block;font-size:12.5px;padding:3px 4px;white-space:nowrap;color:#111;cursor:pointer;}
 .supl-fa{display:flex;gap:6px;margin-bottom:6px;}
 .supl-fa button{font-size:11.5px;border:1px solid #b8c4d6;background:#f3f6fb;border-radius:10px;padding:3px 8px;cursor:pointer;color:#1f3864;}
+.supl-sort{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;color:#1f3864;background:#eaf5de;border:1px solid #8cc152;border-radius:14px;padding:3px 6px 3px 12px;}
+.supl-sort select{font-family:inherit;font-size:12px;color:#1f3864;border:1px solid #b8c4d6;border-radius:10px;padding:3px 6px;background:#fff;cursor:pointer;}
 .supl-barra{gap:8px;flex-wrap:wrap;}
 .supl-acoes{display:inline-flex;gap:8px;flex-wrap:wrap;}
 .supl-tbl td[data-supl-det]{cursor:pointer;}
@@ -2584,6 +2586,19 @@ function suplOrdem(a,b){
   const x = d(a), y = d(b);
   return x && y ? x.localeCompare(y) : x ? -1 : y ? 1 : String(a).localeCompare(String(b),'pt-BR');
 }
+/* ordem das linhas (fica salva no navegador) */
+const SUPL_SORTS = [['lider','Líder (A → Z)'],['os','Número da OS'],['total','Total Geral (maior → menor)'],['fs','Função + Saldo (maior → menor)']];
+let SUPL_SORT = (function(){ try { return localStorage.getItem('suplSort') || 'lider'; } catch(e){ return 'lider'; } })();
+function suplCompara(a,b){
+  const os = String(a.os).localeCompare(String(b.os),'pt-BR',{numeric:true}) || a.projeto.localeCompare(b.projeto);
+  if (SUPL_SORT==='os') return os;
+  if (SUPL_SORT==='total') return b.t-a.t || os;
+  if (SUPL_SORT==='fs') return (b.v[1]+b.v[2])-(a.v[1]+a.v[2]) || b.t-a.t || os;
+  return a.lider.localeCompare(b.lider,'pt-BR') || os;
+}
+function suplOrdemHTML(){
+  return '<label class="supl-sort">Ordenar por <select data-supl-sort>'+SUPL_SORTS.map(o=>'<option value="'+o[0]+'"'+(SUPL_SORT===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select></label>';
+}
 function suplFiltrosHTML(opcoes){
   const ativos = Object.keys(SUPL_F).some(k=>SUPL_F[k].size);
   return '<div class="supl-filtros">'+Object.keys(SUPL_F).map(k=>{
@@ -2591,7 +2606,7 @@ function suplFiltrosHTML(opcoes){
     return '<div class="supl-f'+(SUPL_F[k].size?' on':'')+'"><button type="button" data-supl-fb="'+k+'">'+SUPL_F_ROT[k]+': <b>'+(sel===vals.length?'todos':sel+' de '+vals.length)+'</b> ▾</button>'+
       (SUPL_F_ABERTO===k ? '<div class="supl-fp"><div class="supl-fa"><button type="button" data-supl-fall="'+k+'">Marcar todos</button><button type="button" data-supl-fnone="'+k+'">Desmarcar todos</button></div>'+
         vals.map(v=>'<label><input type="checkbox" data-supl-fc="'+k+'" value="'+esc(v)+'"'+(SUPL_F[k].has(v)?'':' checked')+'> '+esc(v)+'</label>').join('')+'</div>' : '')+'</div>';
-  }).join('')+(ativos?'<button type="button" class="supl-limpa" data-supl-flimpa>✕ Limpar filtros</button>':'')+'</div>';
+  }).join('')+suplOrdemHTML()+(ativos?'<button type="button" class="supl-limpa" data-supl-flimpa>✕ Limpar filtros</button>':'')+'</div>';
 }
 function suplBotoesHTML(){
   return '<span class="supl-acoes"><button type="button" data-supl-acao="print" title="Imprimir este resumo">🖨 Imprimir</button>'+
@@ -2652,6 +2667,8 @@ document.addEventListener('click', e=>{
   else if (SUPL_F_ABERTO && e.target.isConnected && !q('.supl-f')){ SUPL_F_ABERTO = ''; suplRerender(); }
 });
 document.addEventListener('change', e=>{
+  const o = e.target.closest && e.target.closest('[data-supl-sort]');
+  if (o){ SUPL_SORT = o.value; try { localStorage.setItem('suplSort', SUPL_SORT); } catch(err){} suplRerender(); return; }
   const c = e.target.closest && e.target.closest('[data-supl-fc]'); if (!c) return;
   const set = SUPL_F[c.dataset.suplFc]; if (c.checked) set.delete(c.value); else set.add(c.value);
   suplRerender();
@@ -2679,7 +2696,7 @@ function renderSuplHTML(tab){
   ['envio','exec','stsup','aprov','stsge'].forEach(k=>{ opcoes[k] = [...new Set([...todas].map(x=>suplVals(x, campos, fixos)[k]))].sort(suplOrdem); });
   const passa = g => { const v = suplVals(g.projeto+'|'+g.os, campos, fixos); return ['envio','exec','stsup','aprov','stsge'].every(k=>!SUPL_F[k].has(v[k])); };
   const rows = [...map.values()].filter(g=>Math.round(g.t)!==0 && passa(g))
-    .sort((a,b)=>a.lider.localeCompare(b.lider,'pt-BR') || String(a.os).localeCompare(String(b.os),'pt-BR',{numeric:true}) || a.projeto.localeCompare(b.projeto));
+    .sort(suplCompara);
   const manual = suplManual();
   const tot = SUPL_COLS.map((c,i)=>rows.reduce((a,g)=>a+g.v[i],0)), totG = tot.reduce((a,b)=>a+b,0);
   const n = v => Math.round(v) ? fmtBRL(v) : '';
