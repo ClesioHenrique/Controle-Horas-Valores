@@ -2368,13 +2368,13 @@ function renderStatusChart(data, chartId){
 /* ---------------- Suplementacao: resumo por Lider x OS x tipo de pendencia (aba "Pendencias MOA_PCI") ---------------- */
 const SUPL_COLS = [
   ['Aguardando aprovação Suplementação','Aguardando aprovação Suplementação','Fiscais'],
-  ['Pendência de Função','Pendência de Função','Lilad'],
-  ['Pendência de Saldo','Pendência de Saldo','Lilad'],
+  ['Pendência de Função','Pendência de Função','TCT'],
+  ['Pendência de Saldo','Pendência de Saldo','TCT'],
   ['RDC não está aprovada','RDC não está aprovada','Fiscais'],
-  ['Recurso não cadastrado no WebTerceiros','Recurso não cadastrado no WebTerceiros','Aline']
+  ['Recurso não cadastrado no WebTerceiros','Recurso não cadastrado no WebTerceiros','']
 ];
 /* colunas de acompanhamento: ed = preenchida a mao (salva neste navegador, chave projeto|OS); as demais sao fixas, vindas da planilha */
-const SUPL_MANUAL = [['envio','Data Envio Planej. (LILAD)',1],['exec','Data execução_USM ALINE',1],['stsup','Status_Suplementação'],['stsge','Status_SGE'],['aprov','Pendente Aprovador'],['tipo','Tipo de PGT']];
+const SUPL_MANUAL = [['envio','Data Envio Planej. (TCT)',1],['exec','Data execução_USM',1],['stsup','Status_Suplementação'],['aprov','Pendente Aprovador'],['stsge','Status_SGE'],['tipo','Tipo de PGT']];
 /* valores iniciais das colunas editaveis: OS: [envio, execução]. O que for digitado na tela prevalece sobre estes. */
 const SUPL_SEED = (()=>{
   const c = d => 'Suplementação criada em '+d;
