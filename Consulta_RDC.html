@@ -110,19 +110,35 @@ button.confronto-banner-switch{background:transparent;cursor:pointer;font-family
 .tab-btn{flex:0 0 auto;padding:11px 26px;border:none;border-right:1px solid var(--border);background:var(--surface);font-size:14px;font-weight:700;color:var(--text-muted);cursor:pointer;border-bottom:3px solid transparent;text-align:center;}
 .tab-btn:last-child{border-right:none;}
 .supl-wrap{overflow-x:auto;background:var(--surface);border-radius:8px;margin-bottom:16px;}
-.supl-tbl{border-collapse:collapse;width:100%;font-size:12px;color:#111;background:#fff;}
-.supl-tbl th,.supl-tbl td{border:1px solid #c9d1dd;padding:4px 8px;text-align:center;white-space:nowrap;}
+.supl-tbl{border-collapse:collapse;table-layout:fixed;width:1px;font-size:12px;color:#111;background:#fff;}
+.supl-tbl th,.supl-tbl td{border:1px solid #c9d1dd;padding:4px 6px;text-align:center;overflow:hidden;overflow-wrap:break-word;}
+.supl-tbl th{position:relative;overflow:visible;}
 .supl-tbl th{background:#4472c4;color:#fff;font-weight:700;white-space:normal;}
 .supl-tbl th.supl-m,.supl-tbl th.supl-title{background:#92d050;}
 .supl-tbl th.supl-title{text-align:left;font-size:16px;padding:10px 14px;}
 .supl-tbl td.num{font-variant-numeric:tabular-nums;}
 .supl-tbl td.supl-lider{text-transform:uppercase;}
 .supl-tbl tr.supl-nao td{color:#d00000;}
-.supl-tbl td.supl-ed{min-width:110px;cursor:text;}
+.supl-tbl td.supl-ed{cursor:text;}
 .supl-tbl td.supl-ed:focus{outline:2px solid #4472c4;background:#eef4ff;}
 .supl-tbl tr.supl-total td{font-weight:800;border-top:2px solid #111;border-bottom:2px solid #111;}
 .supl-tbl tr.supl-resp td{font-weight:700;}
 .supl-tbl td.supl-nada{border:none;}
+.supl-tbl tr.supl-criada td.supl-fs{background:#e2f0d4;font-weight:800;box-shadow:inset 0 0 0 1px #5c9e31;}
+.supl-cards{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px;}
+.supl-card{flex:1 1 260px;border-radius:10px;padding:12px 16px;border:2px solid;display:flex;flex-direction:column;gap:2px;}
+.supl-card span{font-size:13px;font-weight:800;}
+.supl-card b{font-size:26px;line-height:1.2;}
+.supl-card small{font-size:12px;}
+.supl-card.ok{background:#e2f0d4;border-color:#5c9e31;color:#23470c;}
+.supl-card.pend{background:#fff3d6;border-color:#d99a12;color:#5a3d00;}
+.supl-quadros{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;margin-bottom:14px;}
+.supl-q{border-collapse:collapse;font-size:12.5px;background:#fff;color:#111;flex:1 1 380px;}
+.supl-q th{background:#1f3864;color:#fff;padding:6px 10px;font-weight:700;}
+.supl-q td{border:1px solid #c9d1dd;padding:4px 10px;text-align:right;font-variant-numeric:tabular-nums;}
+.supl-q td.l{text-align:left;}
+.supl-q td.fs{background:#e2f0d4;font-weight:700;}
+.supl-q tr.t td{font-weight:800;border-top:2px solid #111;}
 .supl-aviso{background:#fff4c2;border:1px solid #e0c34a;border-radius:8px;padding:8px 14px;font-size:13px;margin-bottom:10px;color:#4a3b00;}
 .tab-btn:hover{color:var(--navy);background:var(--navy-100);}
 .tab-btn.active{color:var(--navy);background:var(--navy-100);border-bottom-color:var(--green-dark);}
@@ -2377,7 +2393,7 @@ const SUPL_COLS = [
 const SUPL_MANUAL = [['envio','Data Envio Planej. (TCT)',1],['exec','Data execução_USM',1],['stsup','Status_Suplementação'],['aprov','Pendente Aprovador'],['stsge','Status_SGE'],['tipo','Tipo de PGT']];
 /* valores iniciais das colunas editaveis: OS: [envio, execução]. O que for digitado na tela prevalece sobre estes. */
 const SUPL_SEED = (()=>{
-  const c = d => 'Suplementação criada em '+d;
+  const c = d => d.slice(0,6)+d.slice(8);   // dd/mm/aa, no mesmo molde da Data Envio
   const t = {
     '43984':['17/11/26',c('23/11/2026')], '44283':['não'], '44376':['não'], '43969':['05/11/26',c('11/12/2026')],
     '44363':['07/12/26','Pendente'], '44273':['05/11/26',c('13/11/2026')], '44409':['10/12/26',c('11/12/2026')],
@@ -2391,6 +2407,40 @@ const SUPL_SEED = (()=>{
   return out;
 })();
 function suplLoad(){ try { return JSON.parse(localStorage.getItem('suplCampos')||'{}')||{}; } catch(e){ return {}; } }
+/* datas no molde dd/mm/aa (tambem extrai a data de um texto como "Suplementação criada em 13/11/2026") */
+function suplDataCurta(v){ const m = String(v||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/); return m ? m[1].padStart(2,'0')+'/'+m[2].padStart(2,'0')+'/'+m[3].slice(-2) : String(v||''); }
+function suplCriada(c){ return /\d{1,2}\/\d{1,2}\/\d{2,4}/.test(String((c||{}).exec||'')); }
+let SUPL_ROWS = [];
+/* quadros-resumo (acima da tabela): suplementacao criada x sem data, por Status_Suplementação e por responsavel */
+function suplResumoHTML(){
+  const campos = suplLoad(), fixos = new Map(RAW_SUPL_STATUS.map(r=>[String(r.os), r]));
+  const fs = g => g.v[1]+g.v[2];
+  const soma = (l, fn) => l.reduce((a,g)=>a+fn(g),0);
+  const totFS = soma(SUPL_ROWS, fs), totG = soma(SUPL_ROWS, g=>g.t);
+  const criadas = SUPL_ROWS.filter(g=>suplCriada(Object.assign({}, SUPL_SEED[g.projeto+'|'+g.os], campos[g.projeto+'|'+g.os])));
+  const semData = SUPL_ROWS.filter(g=>!criadas.includes(g));
+  const comFS = l => l.filter(g=>Math.round(fs(g))!==0).length;
+  const p = (v,t) => t ? Math.round(v/t*100)+'%' : '';
+  const card = (cls, titulo, l) => '<div class="supl-card '+cls+'"><span>'+titulo+'</span><b>R$ '+fmtBRL(soma(l,fs))+'</b><small>Pendência de Função + Saldo · '+comFS(l)+' OS · '+p(soma(l,fs),totFS)+'</small></div>';
+  const porSt = new Map();
+  SUPL_ROWS.forEach(g=>{ const st = (fixos.get(String(g.os))||{}).stsup || 'Sem suplementação'; if (!porSt.has(st)) porSt.set(st, []); porSt.get(st).push(g); });
+  const linhas = [...porSt.entries()].sort((a,b)=>soma(b[1],g=>g.t)-soma(a[1],g=>g.t))
+    .map(([st,l])=>'<tr><td class="l">'+esc(st)+'</td><td>'+l.length+'</td><td class="fs">'+fmtBRL(soma(l,fs))+'</td><td>'+fmtBRL(soma(l,g=>g.t))+'</td><td>'+p(soma(l,g=>g.t),totG)+'</td></tr>').join('');
+  const resp = SUPL_COLS.map((c,i)=>[c[2], c[1], soma(SUPL_ROWS, g=>g.v[i])]);
+  const linhasResp = [[resp[0][0], resp[0][1], resp[0][2]], ['TCT','Pendência de Função + Saldo', totFS], [resp[3][0], resp[3][1], resp[3][2]], [resp[4][0]||'—', resp[4][1], resp[4][2]]]
+    .map(r=>'<tr><td class="l">'+esc(r[0])+'</td><td class="l">'+esc(r[1])+'</td><td>'+fmtBRL(r[2])+'</td><td>'+p(r[2],totG)+'</td></tr>').join('');
+  return '<div class="supl-cards">'+card('ok','✔ Suplementação criada (com data de execução)', criadas)+card('pend','⏳ Ainda sem data de execução', semData)+'</div>'+
+    '<div class="supl-quadros"><table class="supl-q"><thead><tr><th>Status da Suplementação</th><th>OS</th><th>Função + Saldo</th><th>Total Geral</th><th>%</th></tr></thead><tbody>'+linhas+
+    '<tr class="t"><td class="l">Total</td><td>'+SUPL_ROWS.length+'</td><td class="fs">'+fmtBRL(totFS)+'</td><td>'+fmtBRL(totG)+'</td><td>100%</td></tr></tbody></table>'+
+    '<table class="supl-q"><thead><tr><th>Responsável</th><th>Pendência</th><th>R$</th><th>%</th></tr></thead><tbody>'+linhasResp+
+    '<tr class="t"><td class="l" colspan="2">Total</td><td>'+fmtBRL(totG)+'</td><td>100%</td></tr></tbody></table></div>';
+}
+/* larguras das colunas (arraste a borda direita do cabeçalho); valores e datas ajustam juntos */
+const SUPL_W = { lider:230, os:64, val:108, total:96, data:112, stsup:150, aprov:165, stsge:140, tipo:76 };
+const SUPL_ROLES = ['lider','os','val','val','val','val','val','total','data','data','stsup','aprov','stsge','tipo'];
+function suplResize(){
+  const t = document.querySelector('#content .supl-tbl'); if (t) enableColResize(t, 'supl', SUPL_ROLES);
+}
 function suplNao(t){ return String(t||'').trim().toLowerCase().replace('ã','a')==='nao'; }
 function renderSuplHTML(tab){
   const proj = tab==='SUPL_GERAL' ? 'GERAL' : tab.slice(5);
@@ -2414,24 +2464,22 @@ function renderSuplHTML(tab){
   const pct = v => totG ? Math.round(v/totG*100)+'%' : '';
     const fix = 2;
   const titulo = 'Resumo '+(proj==='GERAL'?'Geral':proj)+' - Controle das Suplementações';
+  SUPL_ROWS = rows;
   let h = semLider ? '<div class="supl-aviso">O nome do <b>Líder</b> vem da planilha: carregue-a de novo (Selecionar Base / Atualizar dados) para preenchê-lo.</div>' : '';
-  h += '<div class="supl-wrap"><table class="supl-tbl"><thead><tr><th class="supl-title" colspan="'+(fix+SUPL_COLS.length+1+SUPL_MANUAL.length)+'">'+titulo+'</th></tr><tr>'+
+  h += '<div id="supl-resumo">'+suplResumoHTML()+'</div>';
+  h += '<div class="supl-wrap"><table class="supl-tbl"><colgroup>'+SUPL_ROLES.map(r=>'<col style="width:'+(getSavedColWidth('supl',r)||SUPL_W[r])+'px">').join('')+'</colgroup><thead><tr><th class="supl-title" colspan="'+(fix+SUPL_COLS.length+1+SUPL_MANUAL.length)+'">'+titulo+'</th></tr><tr>'+
     '<th>LÍDER</th><th>COD OS</th>'+SUPL_COLS.map(c=>'<th>'+esc(c[1])+'</th>').join('')+'<th>Total Geral</th>'+
     SUPL_MANUAL.map(m=>'<th class="supl-m">'+esc(m[1])+'</th>').join('')+'</tr></thead><tbody>';
   rows.forEach(g=>{
     const k = g.projeto+'|'+g.os, c = Object.assign({}, SUPL_SEED[k], campos[k]);
-    h += '<tr class="supl-row'+(suplNao(c.envio)?' supl-nao':'')+'">'+
+    h += '<tr class="supl-row'+(suplNao(c.envio)?' supl-nao':'')+(suplCriada(c)?' supl-criada':'')+'">'+
       '<td class="supl-lider">'+esc(g.lider||'—')+'</td><td>'+esc(g.os||'—')+'</td>'+
-      g.v.map(v=>'<td class="num">'+n(v)+'</td>').join('')+'<td class="num">'+n(g.t)+'</td>'+
-      SUPL_MANUAL.map(m=>m[2] ? '<td class="supl-ed" contenteditable="true" spellcheck="false" data-supl-k="'+esc(k)+'" data-supl-f="'+m[0]+'">'+esc(c[m[0]]||'')+'</td>' : '<td>'+esc((fixos.get(String(g.os))||{})[m[0]]||'')+'</td>').join('')+'</tr>';
+      g.v.map((v,i)=>'<td class="num'+((i===1||i===2) && Math.round(v) ? ' supl-fs' : '')+'">'+n(v)+'</td>').join('')+'<td class="num">'+n(g.t)+'</td>'+
+      SUPL_MANUAL.map(m=>m[2] ? '<td class="supl-ed" contenteditable="true" spellcheck="false" data-supl-k="'+esc(k)+'" data-supl-f="'+m[0]+'">'+esc(suplDataCurta(c[m[0]]))+'</td>' : '<td>'+esc((fixos.get(String(g.os))||{})[m[0]]||'')+'</td>').join('')+'</tr>';
   });
   if (!rows.length) h += '<tr><td colspan="'+(fix+SUPL_COLS.length+1+SUPL_MANUAL.length)+'">Sem pendências nos meses selecionados.</td></tr>';
   const vazio = '<td class="supl-nada" colspan="'+SUPL_MANUAL.length+'"></td>';
   h += '<tr class="supl-total"><td colspan="'+fix+'">Total Geral</td>'+tot.map(v=>'<td class="num">'+fmtBRL(v)+'</td>').join('')+'<td class="num">'+fmtBRL(totG)+'</td>'+vazio+'</tr>';
-  // quadro por responsavel (Função + Saldo juntos, como na planilha)
-  h += '<tr class="supl-resp"><td class="supl-nada" colspan="'+fix+'"></td><td class="num">'+fmtBRL(tot[0])+'</td><td class="num" colspan="2">'+fmtBRL(tot[1]+tot[2])+'</td><td class="num">'+fmtBRL(tot[3])+'</td><td class="num">'+fmtBRL(tot[4])+'</td><td class="supl-nada"></td>'+vazio+'</tr>';
-  h += '<tr class="supl-resp"><td class="supl-nada" colspan="'+fix+'"></td>'+SUPL_COLS.map(c=>'<td>'+c[2]+'</td>').join('')+'<td class="supl-nada"></td>'+vazio+'</tr>';
-  h += '<tr class="supl-resp"><td class="supl-nada" colspan="'+fix+'"></td><td>'+pct(tot[0])+'</td><td colspan="2">'+pct(tot[1]+tot[2])+'</td><td>'+pct(tot[3])+'</td><td>'+pct(tot[4])+'</td><td class="supl-nada"></td>'+vazio+'</tr>';
   return h+'</tbody></table></div>';
 }
 document.addEventListener('input', e=>{
@@ -2442,6 +2490,7 @@ document.addEventListener('input', e=>{
   if (!Object.keys(all[k]).length) delete all[k];
   try { localStorage.setItem('suplCampos', JSON.stringify(all)); } catch(_){}
   if (f==='envio') td.parentNode.classList.toggle('supl-nao', suplNao(v));
+  if (f==='exec'){ td.parentNode.classList.toggle('supl-criada', suplCriada({exec:v})); const r = document.getElementById('supl-resumo'); if (r) r.innerHTML = suplResumoHTML(); }
 });
 document.addEventListener('keydown', e=>{ if (e.key==='Enter' && e.target.closest && e.target.closest('[data-supl-k]')){ e.preventDefault(); e.target.blur(); } });
 
@@ -5763,6 +5812,7 @@ function render(){
   // Suplementação: abas criadas; o conteudo sera definido
   if (active.indexOf('SUPL_') === 0){
     document.getElementById('content').innerHTML = renderSuplHTML(active);
+    suplResize();
     document.getElementById('kpi-strip').innerHTML = '';
     return;
   }
@@ -5859,11 +5909,12 @@ function enableColResize(table, tableKey, roles){
       const role = roles && roles[colIndex];
       const group = (role && colsByRole[role]) || [cols[colIndex]];
       const startX = e.clientX;
-      const startW = cell.getBoundingClientRect().width;
+      const startW = cell.offsetWidth;
+      const z = (cell.getBoundingClientRect().width / startW) || 1;   // zoom da pagina: o arrasto vem em pixels de tela
       let lastW = startW;
       handle.classList.add('dragging');
       function onMove(e2){
-        lastW = Math.max(28, startW + (e2.clientX-startX));
+        lastW = Math.max(28, startW + (e2.clientX-startX)/z);
         group.forEach(c=>{ c.style.width = lastW + 'px'; });
       }
       function onUp(){
