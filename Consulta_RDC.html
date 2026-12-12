@@ -1307,6 +1307,8 @@ let RAW_RDC_MOBILE_PENDENTE = [];
 let RAW_ARIBA = [];
 let RAW_EVOLUCAO = [];
 let RAW_EVOL_DET = [];
+/* Suplementacao (colunas fixas): abas "Suplementação" e "Status_SGE", uma linha por OS */
+let RAW_SUPL_STATUS = [];
 let RAW_UTS = [];
 let RAW_PEND_FISCAL = [];
 let RAW_FISCAL_OUTROS = [];
@@ -2371,23 +2373,21 @@ const SUPL_COLS = [
   ['RDC não está aprovada','RDC não está aprovada','Fiscais'],
   ['Recurso não cadastrado no WebTerceiros','Recurso não cadastrado no WebTerceiros','Aline']
 ];
-/* colunas preenchidas a mao: ficam salvas neste navegador (chave projeto|OS) */
-const SUPL_MANUAL = [['envio','Data Envio Planej. (LILAD)'],['exec','Data execução_USM ALINE'],['stsup','Status_Suplementação'],['stsge','Status_SGE'],['aprov','Pendente Aprovador']];
-/* valores iniciais das colunas verdes (planilha "Controle das Suplementações"): OS: [envio, execução, status suplementação, status SGE, pendente aprovador].
-   O que for digitado na tela prevalece sobre estes. */
+/* colunas de acompanhamento: ed = preenchida a mao (salva neste navegador, chave projeto|OS); as demais sao fixas, vindas da planilha */
+const SUPL_MANUAL = [['envio','Data Envio Planej. (LILAD)',1],['exec','Data execução_USM ALINE',1],['stsup','Status_Suplementação'],['stsge','Status_SGE'],['aprov','Pendente Aprovador'],['tipo','Tipo de PGT']];
+/* valores iniciais das colunas editaveis: OS: [envio, execução]. O que for digitado na tela prevalece sobre estes. */
 const SUPL_SEED = (()=>{
-  const c = d => 'Suplementação criada em '+d, ok = 'Concluído', ex = 'Em execução', af = 'Aprovação Financeira';
+  const c = d => 'Suplementação criada em '+d;
   const t = {
-    '43984':['17/11/26',c('23/11/2026'),ok,ex], '44283':['não','','',ex], '44376':['não','','',ex],
-    '43969':['05/11/26',c('11/12/2026'),'',ex], '44363':['07/12/26','Pendente',ok,ex], '44273':['05/11/26',c('13/11/2026'),ok,ex],
-    '44409':['10/12/26',c('11/12/2026'),'',ex], '44150':['05/11/26',c('13/11/2026'),af,af,'Italo Ramos Paco'],
-    '40324':['não','','','Planejamento concluído'], '44333':['07/12/26','',af,af,'Isabella Menezes Melgaco De'],
-    '44278':['05/11/26',c('16/11/2026'),ok,ex], '44165':['05/11/26',c('13/11/2026'),ok,ex], '44337':['10/12/26',c('11/12/2026'),'',ex],
-    '44340':['não','','',ex], '44339':['não','','',ex], '44557':['não','',ok,ex], '44437':['não','','',ex], '44438':['não','','',ex],
-    '44454':['10/12/26',c('11/12/2026'),'',ex], '36975':['não','',ok,ok], '44020':['05/11/26','','',ok], '44370':['não','','',ex]
+    '43984':['17/11/26',c('23/11/2026')], '44283':['não'], '44376':['não'], '43969':['05/11/26',c('11/12/2026')],
+    '44363':['07/12/26','Pendente'], '44273':['05/11/26',c('13/11/2026')], '44409':['10/12/26',c('11/12/2026')],
+    '44150':['05/11/26',c('13/11/2026')], '40324':['não'], '44333':['07/12/26'], '44278':['05/11/26',c('16/11/2026')],
+    '44165':['05/11/26',c('13/11/2026')], '44337':['10/12/26',c('11/12/2026')], '44340':['não'], '44339':['não'],
+    '44557':['não'], '44437':['não'], '44438':['não'], '44454':['10/12/26',c('11/12/2026')], '36975':['não'],
+    '44020':['05/11/26'], '44370':['não']
   };
   const out = {};
-  Object.keys(t).forEach(os=>{ const o = {}; ['envio','exec','stsup','stsge','aprov'].forEach((f,i)=>{ if (t[os][i]) o[f] = t[os][i]; }); out['MOA|'+os] = o; });
+  Object.keys(t).forEach(os=>{ const o = {}; ['envio','exec'].forEach((f,i)=>{ if (t[os][i]) o[f] = t[os][i]; }); out['MOA|'+os] = o; });
   return out;
 })();
 function suplLoad(){ try { return JSON.parse(localStorage.getItem('suplCampos')||'{}')||{}; } catch(e){ return {}; } }
@@ -2408,6 +2408,7 @@ function renderSuplHTML(tab){
   const rows = [...map.values()].filter(g=>Math.round(g.t)!==0)
     .sort((a,b)=>a.lider.localeCompare(b.lider,'pt-BR') || String(a.os).localeCompare(String(b.os),'pt-BR',{numeric:true}) || a.projeto.localeCompare(b.projeto));
   const campos = suplLoad();
+  const fixos = new Map(RAW_SUPL_STATUS.map(r=>[String(r.os), r]));
   const tot = SUPL_COLS.map((c,i)=>rows.reduce((a,g)=>a+g.v[i],0)), totG = tot.reduce((a,b)=>a+b,0);
   const n = v => Math.round(v) ? fmtBRL(v) : '';
   const pct = v => totG ? Math.round(v/totG*100)+'%' : '';
@@ -2422,7 +2423,7 @@ function renderSuplHTML(tab){
     h += '<tr class="supl-row'+(suplNao(c.envio)?' supl-nao':'')+'">'+
       '<td class="supl-lider">'+esc(g.lider||'—')+'</td><td>'+esc(g.os||'—')+'</td>'+
       g.v.map(v=>'<td class="num">'+n(v)+'</td>').join('')+'<td class="num">'+n(g.t)+'</td>'+
-      SUPL_MANUAL.map(m=>'<td class="supl-ed" contenteditable="true" spellcheck="false" data-supl-k="'+esc(k)+'" data-supl-f="'+m[0]+'">'+esc(c[m[0]]||'')+'</td>').join('')+'</tr>';
+      SUPL_MANUAL.map(m=>m[2] ? '<td class="supl-ed" contenteditable="true" spellcheck="false" data-supl-k="'+esc(k)+'" data-supl-f="'+m[0]+'">'+esc(c[m[0]]||'')+'</td>' : '<td>'+esc((fixos.get(String(g.os))||{})[m[0]]||'')+'</td>').join('')+'</tr>';
   });
   if (!rows.length) h += '<tr><td colspan="'+(fix+SUPL_COLS.length+1+SUPL_MANUAL.length)+'">Sem pendências nos meses selecionados.</td></tr>';
   const vazio = '<td class="supl-nada" colspan="'+SUPL_MANUAL.length+'"></td>';
@@ -7551,8 +7552,10 @@ window.addEventListener('resize', ()=>{
       frs: ['emitidas'],
       ariba: ['ariba'],
       uts: ['=uts'],
-      bi: ['=bi']
-    }, ['ariba','uts','bi']);
+      bi: ['=bi'],
+      supl: ['suplementacao'],
+      stsge: ['status','sge']
+    }, ['ariba','uts','bi','supl','stsge']);
 
     // FR's ja emitidas (aba "FR'S emitidas", coluna A): essas FR's saem de "Medido - Para emitir FR - SAP" (itens 3.3 / 1.5 / 2.5),
     // pois o que ja foi liberado/emitido nao esta mais "para emitir"
@@ -8015,6 +8018,29 @@ window.addEventListener('resize', ()=>{
 
     function vals(o){ return Object.keys(o).map(function(k){ return o[k]; }); }
     return {
+      // abas "Suplementação" e "Status_SGE" (colunas fixas do Resumo das Suplementações), so das OS com pendencia
+      RAW_SUPL_STATUS: (function(){
+        var osKey = function(v){ return isBlankV(v) ? '' : String(v).trim().replace(/^OS[_ ]*/i,''); };
+        var txt = function(v){ return isBlankV(v) ? '' : String(v).replace(/\s+/g,' ').trim(); };
+        var usadas = new Set(Object.keys(pendFiscAgg).map(function(k){ return osKey(pendFiscAgg[k].os); }));
+        function ler(sh, cols, fn){
+          if (!sh) return;
+          var hi = findHeaderRow(sh.rows, [cols.os, cols.sit], 8); if (hi === -1) throw new Error('Não encontrei o cabeçalho na aba "'+sh.sheetName+'".');
+          var hdr = Array.from(sh.rows[hi], function(c){ return normTxt(c); });
+          var ix = {}; Object.keys(cols).forEach(function(k){ ix[k] = hdr.findIndex(function(h){ return k==='id' ? h===cols[k] : h.indexOf(cols[k])!==-1; }); });
+          for (var i=hi+1; i<sh.rows.length; i++){ var row = sh.rows[i]; if (!row) continue; var os = osKey(cellAt(row, ix.os)); if (os && usadas.has(os)) fn(os, function(k){ return ix[k]<0 ? undefined : cellAt(row, ix[k]); }); }
+        }
+        // varias suplementacoes da mesma OS: vale a de maior ID que nao esteja cancelada
+        var sup = {}; ler(sheets.supl, { os:'num', sit:'situacao', aprov:'aprovador', tipo:'tipo pagamento', id:'id' }, function(os, get){
+          var sit = txt(get('sit')), o = { peso:(/cancel/i.test(sit) ? 0 : 1e9) + (+get('id')||0), stsup:sit, aprov:txt(get('aprov')), tipo:txt(get('tipo')) };
+          if (!sup[os] || o.peso > sup[os].peso) sup[os] = o;
+        });
+        var sge = {}; ler(sheets.stsge, { os:'numero', sit:'situacao', tipo:'pgto' }, function(os, get){ sge[os] = { stsge:txt(get('sit')), tipo:txt(get('tipo')) }; });
+        return Array.from(usadas).filter(function(os){ return sup[os] || sge[os]; }).sort().map(function(os){
+          var a = sup[os]||{}, b = sge[os]||{}, t = b.tipo || a.tipo || '';
+          return { os:os, stsup:a.stsup||'', aprov:a.aprov||'', stsge:b.stsge||'', tipo:/homem/i.test(t) ? 'Hh' : /unit/i.test(t) ? 'Preço Unit.' : t };
+        });
+      })(),
       RAW_BI_TXT: biTxt, RAW_BI_ROWS: biRows, RAW_BI_RDC: biRdc,
       RAW_FRS_EMITIDAS: frsRows, RAW_PEND_APROVACAO_DETAIL: pendAprovFinal, RAW_RDC_NAO_APROVADA: vals(rdcAgg), RAW_RDC_DETAIL: rdcDetail,
       RAW_RDC_MOBILE_PENDENTE: mobilePendRows,
@@ -8067,6 +8093,7 @@ window.addEventListener('resize', ()=>{
     if (nd.RAW_FISCAL_OUTROS && nd.RAW_FISCAL_OUTROS.length) RAW_FISCAL_OUTROS = nd.RAW_FISCAL_OUTROS;
     if (nd.RAW_EVOLUCAO && nd.RAW_EVOLUCAO.length) RAW_EVOLUCAO = nd.RAW_EVOLUCAO;   // snapshot antigo (sem a consulta) nao apaga o embutido
     if (nd.RAW_UTS && nd.RAW_UTS.length) RAW_UTS = nd.RAW_UTS;
+    if (nd.RAW_SUPL_STATUS && nd.RAW_SUPL_STATUS.length) RAW_SUPL_STATUS = nd.RAW_SUPL_STATUS;
     // o detalhe tem de ser da mesma base da evolucao: publicacao sem ele deixa os valores sem clique
     if (nd.RAW_EVOLUCAO && nd.RAW_EVOLUCAO.length) RAW_EVOL_DET = nd.RAW_EVOL_DET || [];
     if (nd.RAW_BI_ROWS && nd.RAW_BI_ROWS.length && nd.RAW_BI_TXT && nd.RAW_BI_TXT.length){ RAW_BI_TXT = nd.RAW_BI_TXT; RAW_BI_ROWS = nd.RAW_BI_ROWS; RAW_BI_RDC = nd.RAW_BI_RDC || []; BI_CACHE = null; }
@@ -8104,7 +8131,7 @@ window.addEventListener('resize', ()=>{
     return { RAW_EXTRATO, RAW_PENDENCIAS, RAW_FISCAL_PENDENTE, RAW_FISCAL_PENDENTE_DETAIL, RAW_MEDIDO_FR, RAW_MEDIDO_FR_DETAIL, RAW_FAD_A_SUBIR, RAW_PEND_ANTERIOR, RAW_MAIN_ANTERIOR, RAW_MOBILE_ANTERIOR, RAW_EXT_ANTERIOR, RAW_RDC_ANTERIOR, RAW_SGE_ANTERIOR,
       RAW_FIA_MEDIDO, RAW_RATEIO_MEDIDO, RAW_FIA_MEDIDO_DETAIL, RAW_RATEIO_MEDIDO_DETAIL,
       RAW_FIA_EXTRATO, RAW_RATEIO_EXTRATO, RAW_PEND_APROVACAO_DETAIL, RAW_FRS_EMITIDAS, RAW_RDC_NAO_APROVADA, RAW_RDC_DETAIL,
-      RAW_RDC_MOBILE_PENDENTE, RAW_ARIBA, RAW_EVOLUCAO, RAW_EVOL_DET, RAW_UTS, RAW_PEND_FISCAL, RAW_FISCAL_OUTROS, RAW_FIARAT_DETAIL };
+      RAW_RDC_MOBILE_PENDENTE, RAW_ARIBA, RAW_EVOLUCAO, RAW_EVOL_DET, RAW_SUPL_STATUS, RAW_UTS, RAW_PEND_FISCAL, RAW_FISCAL_OUTROS, RAW_FIARAT_DETAIL };
   }
 
   function buildUpdatedHTML(){
