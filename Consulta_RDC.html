@@ -145,6 +145,19 @@ button.confronto-banner-switch{background:transparent;cursor:pointer;font-family
 .supl-bar i{display:block;height:100%;background:#1f3864;border-radius:6px;}
 .supl-av.usm .supl-bar i{background:#5c9e31;}
 .supl-av small{font-size:12px;color:#444;}
+.supl-filtros{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;}
+.supl-f{position:relative;}
+.supl-f>button,.supl-limpa,.supl-acoes button{font-family:inherit;font-size:12px;color:#1f3864;background:#fff;border:1px solid #b8c4d6;border-radius:14px;padding:6px 12px;cursor:pointer;}
+.supl-f.on>button{background:#fff4c2;border-color:#d9a900;}
+.supl-fp{position:absolute;top:calc(100% + 4px);left:0;z-index:40;background:#fff;border:1px solid #b8c4d6;border-radius:8px;box-shadow:0 8px 22px rgba(0,0,0,.18);padding:8px;min-width:240px;max-height:320px;overflow:auto;text-align:left;}
+.supl-fp label{display:block;font-size:12.5px;padding:3px 4px;white-space:nowrap;color:#111;cursor:pointer;}
+.supl-fa{display:flex;gap:6px;margin-bottom:6px;}
+.supl-fa button{font-size:11.5px;border:1px solid #b8c4d6;background:#f3f6fb;border-radius:10px;padding:3px 8px;cursor:pointer;color:#1f3864;}
+.supl-barra{gap:8px;flex-wrap:wrap;}
+.supl-acoes{display:inline-flex;gap:8px;flex-wrap:wrap;}
+.supl-tbl td[data-supl-det]{cursor:pointer;}
+.supl-tbl td[data-supl-det]:hover{text-decoration:underline;background:#fff4c2 !important;}
+body.printing #print-content .pg-supl .supl-wrap{overflow:visible;}
 #supl-resumo.fechado{display:none;}
 .supl-tog{margin-top:4px;}
 .supl-cards{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px;}
@@ -2516,33 +2529,130 @@ function suplResize(){
   const t = document.querySelector('#content .supl-tbl'); if (t) enableColResize(t, 'supl', suplRoles());
 }
 function suplNao(t){ return String(t||'').trim().toLowerCase().replace('ã','a')==='nao'; }
+/* ---------------- Suplementação: filtros, detalhe ao clicar e botões (imprimir / copiar / Excel / imagem) ---------------- */
+const SUPL_F = { tipo:new Set(), envio:new Set(), exec:new Set(), stsup:new Set(), aprov:new Set(), stsge:new Set() };   // valores DESMARCADOS
+const SUPL_F_ROT = { tipo:'Tipo de pendência', envio:'Data de envio', exec:'Data de execução', stsup:'Status suplementação', aprov:'Aprovador pendente', stsge:'Status SGE' };
+let SUPL_F_ABERTO = '', SUPL_EXPORT = false;
+function suplTab(){ const t = document.querySelector('.tab-btn.active'); return t ? t.dataset.proj : ''; }
+function suplRerender(){
+  const tab = suplTab(); if (tab.indexOf('SUPL_')!==0) return;
+  document.getElementById('content').innerHTML = renderSuplHTML(tab); suplResize();
+}
+function suplVals(k, campos, fixos){
+  const c = Object.assign({}, SUPL_SEED[k], campos[k]), fx = fixos.get(k.split('|')[1]) || {};
+  return { envio:suplDataCurta(c.envio)||'(vazio)', exec:suplDataCurta(c.exec)||'(vazio)', stsup:fx.stsup||'(vazio)', aprov:fx.aprov||'(vazio)', stsge:fx.stsge||'(vazio)' };
+}
+function suplOrdem(a,b){
+  const d = v => { const m = String(v).match(/^(\d\d)\/(\d\d)\/(\d\d)$/); return m ? m[3]+m[2]+m[1] : null; };
+  const x = d(a), y = d(b);
+  return x && y ? x.localeCompare(y) : x ? -1 : y ? 1 : String(a).localeCompare(String(b),'pt-BR');
+}
+function suplFiltrosHTML(opcoes){
+  const ativos = Object.keys(SUPL_F).some(k=>SUPL_F[k].size);
+  return '<div class="supl-filtros">'+Object.keys(SUPL_F).map(k=>{
+    const vals = opcoes[k], sel = vals.filter(v=>!SUPL_F[k].has(v)).length;
+    return '<div class="supl-f'+(SUPL_F[k].size?' on':'')+'"><button type="button" data-supl-fb="'+k+'">'+SUPL_F_ROT[k]+': <b>'+(sel===vals.length?'todos':sel+' de '+vals.length)+'</b> ▾</button>'+
+      (SUPL_F_ABERTO===k ? '<div class="supl-fp"><div class="supl-fa"><button type="button" data-supl-fall="'+k+'">Marcar todos</button><button type="button" data-supl-fnone="'+k+'">Desmarcar todos</button></div>'+
+        vals.map(v=>'<label><input type="checkbox" data-supl-fc="'+k+'" value="'+esc(v)+'"'+(SUPL_F[k].has(v)?'':' checked')+'> '+esc(v)+'</label>').join('')+'</div>' : '')+'</div>';
+  }).join('')+(ativos?'<button type="button" class="supl-limpa" data-supl-flimpa>✕ Limpar filtros</button>':'')+'</div>';
+}
+function suplBotoesHTML(){
+  return '<span class="supl-acoes"><button type="button" data-supl-acao="print" title="Imprimir este resumo">🖨 Imprimir</button>'+
+    '<button type="button" data-supl-acao="copy" title="Copiar formatado para colar no Excel">📋 Copiar</button>'+
+    '<button type="button" data-supl-acao="excel" title="Exportar as tabelas para Excel (.xlsx)">📊 Excel</button>'+
+    '<button type="button" data-supl-acao="img" title="Copiar como imagem (e-mail / WhatsApp)">📷 Imagem</button></span>';
+}
+/* tela sem filtros nem botões, para imagem e impressão */
+function suplExportHTML(tab){ SUPL_EXPORT = true; try { return renderSuplHTML(tab); } finally { SUPL_EXPORT = false; } }
+function suplImprimir(){
+  const box = document.getElementById('print-content');
+  box.innerHTML = '<div class="print-page pg-supl"><div class="print-page-fit">'+suplExportHTML(suplTab())+'</div></div>';
+  document.body.classList.add('printing');
+  const pageW = (297-12)*(96/25.4), fit = box.querySelector('.print-page-fit'), w = fit.scrollWidth;
+  if (w > pageW) fit.style.zoom = pageW / w;
+  const fim = ()=>{ window.removeEventListener('afterprint', fim); document.body.classList.remove('printing'); box.innerHTML = ''; };
+  window.addEventListener('afterprint', fim);
+  setTimeout(()=>window.print(), 50);
+}
+function suplAcao(a, btn){
+  if (a==='print') suplImprimir();
+  else if (a==='copy') xlCopyExtrato({ root:document.querySelector('#content .supl-wrap'), title:'Controle das Suplementações', sub:'' });
+  else if (a==='excel') document.getElementById('btn-export-excel').click();
+  else copyCurrentTabAsImage({ btn });
+}
+function suplAbreDet(chave, col){
+  const tipos = SUPL_COLS.map(c=>c[0]);
+  const chaves = new Set((chave==='*' ? SUPL_ROWS : SUPL_ROWS.filter(g=>g.projeto+'|'+g.lider+'|'+g.os===chave)).map(g=>g.projeto+'|'+g.lider+'|'+g.os));
+  const quais = col==='t' ? tipos : col==='fs' ? [tipos[1],tipos[2]] : [tipos[+col]];
+  const list = RAW_PEND_FISCAL.filter(r=>{ const tp = String(r.resumo).trim();
+      return quais.includes(tp) && !SUPL_F.tipo.has(tp) && DISPLAY_MONTHS.includes(r.mesano) && chaves.has(r.projeto+'|'+(r.lider||'')+'|'+r.os); })
+    .sort((a,b)=>b.rs-a.rs);
+  const tHH = list.reduce((a,r)=>a+r.hh,0), tRS = list.reduce((a,r)=>a+r.rs,0), MAX = 1500;
+  const um = chave==='*' ? null : SUPL_ROWS.find(g=>g.projeto+'|'+g.lider+'|'+g.os===chave);
+  document.getElementById('fa-modal-title').textContent = 'Suplementação — '+(col==='t'?'Total Geral':col==='fs'?'Pendência de Função + Saldo':SUPL_COLS[+col][1])+(um?' · OS '+um.os+(um.lider?' · '+um.lider:''):'');
+  document.getElementById('fa-modal-sub').textContent = 'Meses: '+DISPLAY_MONTHS.join(', ');
+  const nRdc = new Set(list.map(r=>r.rdc).filter(Boolean)).size;
+  let body = '<div class="evol-det-res">'+nRdc+' RDC · '+fmtInt(tHH)+' HH · R$ '+fmtBRL(tRS)+'</div>';
+  if (!list.length) body += '<div class="fiscal-empty">Sem detalhe para este valor.</div>';
+  else {
+    body += '<table class="fa-detail-table"><tr><th>RDC</th><th>OS</th><th>Líder</th><th>Fiscal</th><th>Pendência</th><th>Mês</th><th class="num">HH</th><th class="num">R$</th></tr>';
+    list.slice(0,MAX).forEach(r=>{ body += '<tr><td>'+(r.rdc ? rdcLinksHTML([r.rdc]) : '—')+'</td><td>'+esc(r.os||'—')+'</td><td>'+esc(r.lider||'—')+'</td><td>'+esc(r.fiscal||'—')+'</td><td>'+esc(String(r.resumo).trim())+'</td><td>'+esc(r.mesano)+'</td><td class="num">'+fmtInt(r.hh)+'</td><td class="num">'+fmtBRL(r.rs)+'</td></tr>'; });
+    if (list.length>MAX){ const rest = list.slice(MAX); body += '<tr><td colspan="6">… e mais '+fmtInt(rest.length)+' linhas de menor valor</td><td class="num">'+fmtInt(rest.reduce((a,r)=>a+r.hh,0))+'</td><td class="num">'+fmtBRL(rest.reduce((a,r)=>a+r.rs,0))+'</td></tr>'; }
+    body += '<tr class="fa-total"><td colspan="6">Total</td><td class="num">'+fmtInt(tHH)+'</td><td class="num">'+fmtBRL(tRS)+'</td></tr></table>';
+  }
+  document.getElementById('fa-modal-body').innerHTML = body;
+  document.getElementById('fa-modal-backdrop').classList.add('open');
+}
+document.addEventListener('click', e=>{
+  const q = s => e.target.closest && e.target.closest(s); let el;
+  if ((el = q('[data-supl-fb]'))){ SUPL_F_ABERTO = SUPL_F_ABERTO===el.dataset.suplFb ? '' : el.dataset.suplFb; suplRerender(); }
+  else if ((el = q('[data-supl-fall]'))){ SUPL_F[el.dataset.suplFall].clear(); suplRerender(); }
+  else if ((el = q('[data-supl-fnone]'))){ const k = el.dataset.suplFnone; document.querySelectorAll('[data-supl-fc="'+k+'"]').forEach(c=>SUPL_F[k].add(c.value)); suplRerender(); }
+  else if (q('[data-supl-flimpa]')){ Object.keys(SUPL_F).forEach(k=>SUPL_F[k].clear()); SUPL_F_ABERTO = ''; suplRerender(); }
+  else if ((el = q('[data-supl-acao]'))) suplAcao(el.dataset.suplAcao, el);
+  else if ((el = q('[data-supl-det]'))){ const [k,c] = el.dataset.suplDet.split('#'); suplAbreDet(k, c); }
+  else if (SUPL_F_ABERTO && e.target.isConnected && !q('.supl-f')){ SUPL_F_ABERTO = ''; suplRerender(); }
+});
+document.addEventListener('change', e=>{
+  const c = e.target.closest && e.target.closest('[data-supl-fc]'); if (!c) return;
+  const set = SUPL_F[c.dataset.suplFc]; if (c.checked) set.delete(c.value); else set.add(c.value);
+  suplRerender();
+});
+
 function renderSuplHTML(tab){
   const proj = tab==='SUPL_GERAL' ? 'GERAL' : tab.slice(5);
   const idx = new Map(SUPL_COLS.map((c,i)=>[c[0],i]));
-  const map = new Map(); let semLider = false;
+  const map = new Map(); let semLider = false; const tipos = new Set(), todas = new Set();
   filterProj(RAW_PEND_FISCAL, proj).forEach(r=>{
     const i = idx.get(String(r.resumo).trim());
     if (i===undefined || !DISPLAY_MONTHS.includes(r.mesano)) return;
+    tipos.add(SUPL_COLS[i][0]);
+    todas.add(r.projeto+'|'+r.os);
+    if (SUPL_F.tipo.has(SUPL_COLS[i][0])) return;
     if (!r.lider) semLider = true;
     const k = r.projeto+'|'+(r.lider||'')+'|'+r.os;
     let g = map.get(k);
     if (!g){ g = { projeto:r.projeto, lider:r.lider||'', os:r.os||'', v:SUPL_COLS.map(()=>0), t:0 }; map.set(k,g); }
     g.v[i] += r.rs; g.t += r.rs;
   });
-  const rows = [...map.values()].filter(g=>Math.round(g.t)!==0)
+  const campos = suplLoad(), fixos = new Map(RAW_SUPL_STATUS.map(r=>[String(r.os), r]));
+  // opcoes dos filtros (todas as OS com pendencia) e linhas que passam
+  const opcoes = { tipo:SUPL_COLS.map(c=>c[0]).filter(t=>tipos.has(t)) };
+  ['envio','exec','stsup','aprov','stsge'].forEach(k=>{ opcoes[k] = [...new Set([...todas].map(x=>suplVals(x, campos, fixos)[k]))].sort(suplOrdem); });
+  const passa = g => { const v = suplVals(g.projeto+'|'+g.os, campos, fixos); return ['envio','exec','stsup','aprov','stsge'].every(k=>!SUPL_F[k].has(v[k])); };
+  const rows = [...map.values()].filter(g=>Math.round(g.t)!==0 && passa(g))
     .sort((a,b)=>a.lider.localeCompare(b.lider,'pt-BR') || String(a.os).localeCompare(String(b.os),'pt-BR',{numeric:true}) || a.projeto.localeCompare(b.projeto));
-  const campos = suplLoad();
   const manual = suplManual();
-  const fixos = new Map(RAW_SUPL_STATUS.map(r=>[String(r.os), r]));
   const tot = SUPL_COLS.map((c,i)=>rows.reduce((a,g)=>a+g.v[i],0)), totG = tot.reduce((a,b)=>a+b,0);
   const n = v => Math.round(v) ? fmtBRL(v) : '';
   const pct = v => totG ? Math.round(v/totG*100)+'%' : '';
     const fix = 2;
+  const det = (g,c,v) => Math.round(v) ? ' data-supl-det="'+esc((g ? g.projeto+'|'+g.lider+'|'+g.os : '*')+'#'+c)+'" title="Clique para ver o detalhe"' : '';
   const titulo = 'Resumo '+(proj==='GERAL'?'Geral':proj)+' - Controle das Suplementações';
   SUPL_ROWS = rows;
   let h = semLider ? '<div class="supl-aviso">O nome do <b>Líder</b> vem da planilha: carregue-a de novo (Selecionar Base / Atualizar dados) para preenchê-lo.</div>' : '';
   h += '<div id="supl-avanco">'+suplAvancoHTML()+'</div>';
-  h += '<div class="charts-tog supl-tog"><button type="button" data-supl-obs>'+(SUPL_OBS_OCULTA?'▼ Mostrar observações':'▲ Ocultar observações')+'</button></div>';
+  if (!SUPL_EXPORT) h += suplFiltrosHTML(opcoes)+'<div class="charts-tog supl-tog supl-barra"><button type="button" data-supl-obs>'+(SUPL_OBS_OCULTA?'▼ Mostrar observações':'▲ Ocultar observações')+'</button>'+suplBotoesHTML()+'</div>';
   h += '<div class="supl-wrap"><table class="supl-tbl"><colgroup>'+suplRoles().map(r=>'<col style="width:'+(getSavedColWidth('supl',r)||SUPL_W[r])+'px">').join('')+'</colgroup><thead><tr><th class="supl-title" colspan="'+(fix+SUPL_COLS.length+1+manual.length)+'">'+titulo+'</th></tr><tr>'+
     '<th>LÍDER</th><th>COD OS</th>'+SUPL_COLS.map((c,i)=>'<th'+(i===1?' class="tct-e tct-topo"':i===2?' class="tct-d tct-topo"':'')+'>'+esc(c[1])+'</th>').join('')+'<th>Total Geral</th>'+
     manual.map(m=>'<th class="supl-m">'+esc(m[1])+'</th>').join('')+'</tr></thead><tbody>';
@@ -2550,18 +2660,19 @@ function renderSuplHTML(tab){
     const k = g.projeto+'|'+g.os, c = Object.assign({}, SUPL_SEED[k], campos[k]);
     h += '<tr class="supl-row'+(suplNao(c.envio)?' supl-nao':'')+(suplCriada(c)?' supl-criada':'')+'">'+
       '<td class="supl-lider">'+esc(g.lider||'—')+'</td><td>'+esc(g.os||'—')+'</td>'+
-      g.v.map((v,i)=>'<td class="num'+(i===1?' tct-e':i===2?' tct-d':'')+'">'+n(v)+'</td>').join('')+'<td class="num">'+n(g.t)+'</td>'+
+      g.v.map((v,i)=>'<td class="num'+(i===1?' tct-e':i===2?' tct-d':'')+'"'+det(g,i,v)+'>'+n(v)+'</td>').join('')+'<td class="num"'+det(g,'t',g.t)+'>'+n(g.t)+'</td>'+
       manual.map(m=>m[2] ? '<td class="supl-ed'+(m[0]==='obs'?' supl-obs':'')+'" contenteditable="true" spellcheck="false" data-supl-k="'+esc(k)+'" data-supl-f="'+m[0]+'">'+esc(suplDataCurta(c[m[0]]))+'</td>' : '<td>'+esc((fixos.get(String(g.os))||{})[m[0]]||'')+'</td>').join('')+'</tr>';
   });
-  if (!rows.length) h += '<tr><td colspan="'+(fix+SUPL_COLS.length+1+manual.length)+'">Sem pendências nos meses selecionados.</td></tr>';
+  if (!rows.length) h += '<tr><td colspan="'+(fix+SUPL_COLS.length+1+manual.length)+'">Sem pendências para os meses e filtros selecionados.</td></tr>';
   const vazio = '<td class="supl-nada" colspan="'+manual.length+'"></td>';
-  h += '<tr class="supl-total"><td colspan="'+fix+'">Total Geral</td>'+tot.map((v,i)=>'<td class="num'+(i===1?' tct-e':i===2?' tct-d':'')+'">'+fmtBRL(v)+'</td>').join('')+'<td class="num">'+fmtBRL(totG)+'</td>'+vazio+'</tr>';
+  h += '<tr class="supl-total"><td colspan="'+fix+'">Total Geral</td>'+tot.map((v,i)=>'<td class="num'+(i===1?' tct-e':i===2?' tct-d':'')+'"'+det(null,i,v)+'>'+fmtBRL(v)+'</td>').join('')+'<td class="num"'+det(null,'t',totG)+'>'+fmtBRL(totG)+'</td>'+vazio+'</tr>';
   // quem responde por cada pendencia e o percentual de cada uma no total
   const rot = t => '<td class="supl-rot" colspan="'+fix+'">'+t+'</td>';
   h += '<tr class="supl-resp">'+rot('Responsável')+'<td>'+esc(SUPL_COLS[0][2])+'</td><td class="tct-e tct-d" colspan="2">TCT</td><td>'+esc(SUPL_COLS[3][2])+'</td><td>'+esc(SUPL_COLS[4][2]||'—')+'</td><td></td>'+vazio+'</tr>';
   h += '<tr class="supl-resp supl-pct">'+rot('% do total')+'<td>'+pct(tot[0])+'</td><td class="tct-e tct-d tct-base" colspan="2">'+pct(tot[1]+tot[2])+'</td><td>'+pct(tot[3])+'</td><td>'+pct(tot[4])+'</td><td>'+(totG?'100%':'')+'</td>'+vazio+'</tr>';
   h += '</tbody></table></div>';
   // quadros-resumo abaixo da tabela, com opcao de ocultar
+  if (SUPL_EXPORT) return h+(SUPL_RES_FECHADO ? '' : '<div>'+suplResumoHTML()+'</div>');
   return h+'<div class="charts-tog supl-tog"><button type="button" data-supl-tog>'+suplTogLabel()+'</button></div><div id="supl-resumo"'+(SUPL_RES_FECHADO?' class="fechado"':'')+'>'+suplResumoHTML()+'</div>';
 }
 document.addEventListener('input', e=>{
@@ -7020,7 +7131,7 @@ document.getElementById('fa-modal-xlcopy').addEventListener('click', function(){
 // botao ao lado de "Copiar imagem (aba atual)": exporta as tabelas da aba atual (uma planilha por tabela)
 document.getElementById('btn-export-excel').addEventListener('click', function(){
   const tab = document.querySelector('.tab-btn.active');
-  const tabName = tab ? tab.textContent.trim() : 'Resumo';
+  const tabName = (tab && tab.dataset.proj.indexOf('SUPL_')===0 ? 'Suplem ' : '') + (tab ? tab.textContent.trim() : 'Resumo');
   const tables = Array.prototype.slice.call(document.querySelectorAll('#content table')).filter(t=>t.rows.length>1);
   if (!tables.length){ return; }
   const sheets = tables.map((t,i)=>{
@@ -7263,9 +7374,10 @@ async function copyCurrentTabAsImage(opt){
   const container = document.getElementById('print-content');
   try {
     EXPORT_CONTEXT = true;
-    const principal = !resumo && ['MOBILE_PENDENTE','EVOL','PEND'].indexOf(proj)===-1;
+    const principal = !resumo && ['MOBILE_PENDENTE','EVOL','PEND'].indexOf(proj)===-1 && proj.indexOf('SUPL_')!==0;
     container.innerHTML = '<div class="print-page'+(principal ? ' pg-main' : '')+(resumo ? ' pg-resumo' : '')+'"><div class="print-page-fit"> ' +
-      (proj==='MOBILE_PENDENTE' ? renderMobilePendenteHTML() + (temNota(proj) ? renderFreeNoteHTML(proj) : '') :   // caixa de observacoes vazia nao vai na imagem
+      (proj.indexOf('SUPL_')===0 ? suplExportHTML(proj) :
+      proj==='MOBILE_PENDENTE' ? renderMobilePendenteHTML() + (temNota(proj) ? renderFreeNoteHTML(proj) : '') :   // caixa de observacoes vazia nao vai na imagem
         proj==='EVOL' ? renderEvolHTML(true) + renderFreeNoteHTML(proj) :
         proj==='PEND' ? renderPendHTML(true) + renderFreeNoteHTML(proj) :
         resumo ? (resumo==='rdc' ? renderRdcHTML(proj) : renderFiscalDetailHTML(proj)) :
