@@ -128,6 +128,18 @@ button.confronto-banner-switch{background:transparent;cursor:pointer;font-family
 .supl-tbl .tct-d{border-right:3px solid #e00000;}
 .supl-tbl th.tct-topo{border-top:3px solid #e00000;}
 .supl-tbl tr.supl-total td.tct-base{border-bottom:3px solid #e00000;}
+.supl-avs{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px;}
+.supl-av{flex:1 1 320px;background:#fff;color:#111;border:1px solid #c9d1dd;border-left:6px solid #1f3864;border-radius:10px;padding:10px 16px;}
+.supl-av.usm{border-left-color:#5c9e31;}
+.supl-av span{font-size:13px;font-weight:800;color:#1f3864;}
+.supl-av-n{display:flex;justify-content:space-between;align-items:baseline;gap:12px;}
+.supl-av-n b{font-size:24px;}
+.supl-av-n em{font-style:normal;font-size:28px;font-weight:800;color:#1f3864;}
+.supl-av.usm .supl-av-n em{color:#3d7a18;}
+.supl-bar{height:12px;border-radius:6px;background:#e4e9f1;overflow:hidden;margin:4px 0 6px;}
+.supl-bar i{display:block;height:100%;background:#1f3864;border-radius:6px;}
+.supl-av.usm .supl-bar i{background:#5c9e31;}
+.supl-av small{font-size:12px;color:#444;}
 #supl-resumo.fechado{display:none;}
 .supl-tog{margin-top:4px;}
 .supl-cards{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px;}
@@ -2425,6 +2437,26 @@ document.addEventListener('click', e=>{
   b.textContent = suplTogLabel();
 });
 /* quadros-resumo (acima da tabela): suplementacao criada x sem data, por Status_Suplementação e por responsavel */
+/* quadro de avanço (acima da tabela), sobre Pendência de Função + Saldo. So contam datas: vazio, "não" e textos nao contabilizam.
+   1) envio TCT -> USM: sobre o total de Função + Saldo; 2) execução USM: sobre o que a TCT ja enviou */
+function suplAvancoHTML(){
+  const campos = suplLoad(), temData = v => /\d{1,2}\/\d{1,2}\/\d{2,4}/.test(String(v||''));
+  const linhas = SUPL_ROWS.map(g=>{ const k = g.projeto+'|'+g.os, c = Object.assign({}, SUPL_SEED[k], campos[k]); return { fs:g.v[1]+g.v[2], envio:temData(c.envio), exec:temData(c.exec) }; })
+    .filter(x=>Math.round(x.fs)!==0);
+  const soma = l => l.reduce((a,x)=>a+x.fs,0);
+  const enviadas = linhas.filter(x=>x.envio), executadas = enviadas.filter(x=>x.exec);
+  const card = (cls, titulo, feito, base, nomeBase, nomeFalta) => {
+    const v = soma(feito), t = soma(base), p = t ? v/t*100 : 0;
+    return '<div class="supl-av '+cls+'"><span>'+titulo+'</span><div class="supl-av-n"><b>R$ '+fmtBRL(v)+'</b><em>'+Math.round(p)+'%</em></div>'+
+      '<div class="supl-bar"><i style="width:'+Math.min(100,p).toFixed(1)+'%"></i></div>'+
+      '<small>'+feito.length+' de '+base.length+' OS · '+nomeBase+': R$ '+fmtBRL(t)+' · '+nomeFalta+': R$ '+fmtBRL(t-v)+'</small></div>';
+  };
+  const fora = linhas.filter(x=>x.exec && !x.envio);
+  return '<div class="supl-avs">'+
+    card('tct','1 · Enviado pela TCT para a USM', enviadas, linhas, 'total Função + Saldo', 'falta enviar')+
+    card('usm','2 · Executado pela USM sobre o enviado', executadas, enviadas, 'enviado pela TCT', 'falta executar')+'</div>'+
+    (fora.length ? '<div class="supl-aviso">'+fora.length+' OS com data de execução e sem data de envio (R$ '+fmtBRL(soma(fora))+') não entram no quadro 2.</div>' : '');
+}
 function suplResumoHTML(){
   const campos = suplLoad(), fixos = new Map(RAW_SUPL_STATUS.map(r=>[String(r.os), r]));
   const fs = g => g.v[1]+g.v[2];
@@ -2486,6 +2518,7 @@ function renderSuplHTML(tab){
   const titulo = 'Resumo '+(proj==='GERAL'?'Geral':proj)+' - Controle das Suplementações';
   SUPL_ROWS = rows;
   let h = semLider ? '<div class="supl-aviso">O nome do <b>Líder</b> vem da planilha: carregue-a de novo (Selecionar Base / Atualizar dados) para preenchê-lo.</div>' : '';
+  h += '<div id="supl-avanco">'+suplAvancoHTML()+'</div>';
   h += '<div class="supl-wrap"><table class="supl-tbl"><colgroup>'+SUPL_ROLES.map(r=>'<col style="width:'+(getSavedColWidth('supl',r)||SUPL_W[r])+'px">').join('')+'</colgroup><thead><tr><th class="supl-title" colspan="'+(fix+SUPL_COLS.length+1+SUPL_MANUAL.length)+'">'+titulo+'</th></tr><tr>'+
     '<th>LÍDER</th><th>COD OS</th>'+SUPL_COLS.map((c,i)=>'<th'+(i===1?' class="tct-e tct-topo"':i===2?' class="tct-d tct-topo"':'')+'>'+esc(c[1])+'</th>').join('')+'<th>Total Geral</th>'+
     SUPL_MANUAL.map(m=>'<th class="supl-m">'+esc(m[1])+'</th>').join('')+'</tr></thead><tbody>';
@@ -2511,6 +2544,7 @@ document.addEventListener('input', e=>{
   if (!Object.keys(all[k]).length) delete all[k];
   try { localStorage.setItem('suplCampos', JSON.stringify(all)); } catch(_){}
   if (f==='envio') td.parentNode.classList.toggle('supl-nao', suplNao(v));
+  const av = document.getElementById('supl-avanco'); if (av) av.innerHTML = suplAvancoHTML();
   if (f==='exec'){ td.parentNode.classList.toggle('supl-criada', suplCriada({exec:v})); const r = document.getElementById('supl-resumo'); if (r){ r.innerHTML = suplResumoHTML(); suplResizeResumo(); } }
 });
 document.addEventListener('keydown', e=>{ if (e.key==='Enter' && e.target.closest && e.target.closest('[data-supl-k]')){ e.preventDefault(); e.target.blur(); } });
