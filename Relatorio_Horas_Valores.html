@@ -2373,6 +2373,23 @@ const SUPL_COLS = [
 ];
 /* colunas preenchidas a mao: ficam salvas neste navegador (chave projeto|OS) */
 const SUPL_MANUAL = [['envio','Data Envio Planej. (LILAD)'],['exec','Data execução_USM ALINE'],['stsup','Status_Suplementação'],['stsge','Status_SGE'],['aprov','Pendente Aprovador']];
+/* valores iniciais das colunas verdes (planilha "Controle das Suplementações"): OS: [envio, execução, status suplementação, status SGE, pendente aprovador].
+   O que for digitado na tela prevalece sobre estes. */
+const SUPL_SEED = (()=>{
+  const c = d => 'Suplementação criada em '+d, ok = 'Concluído', ex = 'Em execução', af = 'Aprovação Financeira';
+  const t = {
+    '43984':['17/11/26',c('23/11/2026'),ok,ex], '44283':['não','','',ex], '44376':['não','','',ex],
+    '43969':['05/11/26',c('11/12/2026'),'',ex], '44363':['07/12/26','Pendente',ok,ex], '44273':['05/11/26',c('13/11/2026'),ok,ex],
+    '44409':['10/12/26',c('11/12/2026'),'',ex], '44150':['05/11/26',c('13/11/2026'),af,af,'Italo Ramos Paco'],
+    '40324':['não','','','Planejamento concluído'], '44333':['07/12/26','',af,af,'Isabella Menezes Melgaco De'],
+    '44278':['05/11/26',c('16/11/2026'),ok,ex], '44165':['05/11/26',c('13/11/2026'),ok,ex], '44337':['10/12/26',c('11/12/2026'),'',ex],
+    '44340':['não','','',ex], '44339':['não','','',ex], '44557':['não','',ok,ex], '44437':['não','','',ex], '44438':['não','','',ex],
+    '44454':['10/12/26',c('11/12/2026'),'',ex], '36975':['não','',ok,ok], '44020':['05/11/26','','',ok], '44370':['não','','',ex]
+  };
+  const out = {};
+  Object.keys(t).forEach(os=>{ const o = {}; ['envio','exec','stsup','stsge','aprov'].forEach((f,i)=>{ if (t[os][i]) o[f] = t[os][i]; }); out['MOA|'+os] = o; });
+  return out;
+})();
 function suplLoad(){ try { return JSON.parse(localStorage.getItem('suplCampos')||'{}')||{}; } catch(e){ return {}; } }
 function suplNao(t){ return String(t||'').trim().toLowerCase().replace('ã','a')==='nao'; }
 function renderSuplHTML(tab){
@@ -2401,7 +2418,7 @@ function renderSuplHTML(tab){
     '<th>LÍDER</th><th>COD OS</th>'+SUPL_COLS.map(c=>'<th>'+esc(c[1])+'</th>').join('')+'<th>Total Geral</th>'+
     SUPL_MANUAL.map(m=>'<th class="supl-m">'+esc(m[1])+'</th>').join('')+'</tr></thead><tbody>';
   rows.forEach(g=>{
-    const k = g.projeto+'|'+g.os, c = campos[k]||{};
+    const k = g.projeto+'|'+g.os, c = Object.assign({}, SUPL_SEED[k], campos[k]);
     h += '<tr class="supl-row'+(suplNao(c.envio)?' supl-nao':'')+'">'+
       '<td class="supl-lider">'+esc(g.lider||'—')+'</td><td>'+esc(g.os||'—')+'</td>'+
       g.v.map(v=>'<td class="num">'+n(v)+'</td>').join('')+'<td class="num">'+n(g.t)+'</td>'+
@@ -2419,7 +2436,8 @@ function renderSuplHTML(tab){
 document.addEventListener('input', e=>{
   const td = e.target.closest && e.target.closest('[data-supl-k]'); if (!td) return;
   const all = suplLoad(), k = td.dataset.suplK, f = td.dataset.suplF, v = td.textContent.trim();
-  all[k] = all[k]||{}; if (v) all[k][f] = v; else delete all[k][f];
+  const ini = (SUPL_SEED[k]||{})[f]||'';
+  all[k] = all[k]||{}; if (v !== ini) all[k][f] = v; else delete all[k][f];
   if (!Object.keys(all[k]).length) delete all[k];
   try { localStorage.setItem('suplCampos', JSON.stringify(all)); } catch(_){}
   if (f==='envio') td.parentNode.classList.toggle('supl-nao', suplNao(v));
