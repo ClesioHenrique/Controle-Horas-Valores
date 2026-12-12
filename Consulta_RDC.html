@@ -138,9 +138,9 @@ button.confronto-banner-switch{background:transparent;cursor:pointer;font-family
 .supl-card.ok{background:#e2f0d4;border-color:#5c9e31;color:#23470c;}
 .supl-card.pend{background:#fff3d6;border-color:#d99a12;color:#5a3d00;}
 .supl-quadros{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;margin-bottom:14px;}
-.supl-q{border-collapse:collapse;font-size:12.5px;background:#fff;color:#111;flex:1 1 380px;}
-.supl-q th{background:#1f3864;color:#fff;padding:6px 10px;font-weight:700;}
-.supl-q td{border:1px solid #c9d1dd;padding:4px 10px;text-align:right;font-variant-numeric:tabular-nums;}
+.supl-q{border-collapse:collapse;table-layout:fixed;width:1px;flex:0 0 auto;font-size:12.5px;background:#fff;color:#111;}
+.supl-q th{position:relative;background:#1f3864;color:#fff;padding:6px 10px;font-weight:700;}
+.supl-q td{overflow:hidden;overflow-wrap:break-word;border:1px solid #c9d1dd;padding:4px 10px;text-align:right;font-variant-numeric:tabular-nums;}
 .supl-q td.l{text-align:left;}
 .supl-q td.fs{background:#e2f0d4;font-weight:700;}
 .supl-q tr.t td{font-weight:800;border-top:2px solid #111;}
@@ -2443,15 +2443,22 @@ function suplResumoHTML(){
   const linhasResp = [[resp[0][0], resp[0][1], resp[0][2]], ['TCT','Pendência de Função + Saldo', totFS], [resp[3][0], resp[3][1], resp[3][2]], [resp[4][0]||'—', resp[4][1], resp[4][2]]]
     .map(r=>'<tr><td class="l">'+esc(r[0])+'</td><td class="l">'+esc(r[1])+'</td><td>'+fmtBRL(r[2])+'</td><td>'+p(r[2],totG)+'</td></tr>').join('');
   return '<div class="supl-cards">'+card('ok','✔ Suplementação criada (com data de execução)', criadas)+card('pend','⏳ Ainda sem data de execução', semData)+'</div>'+
-    '<div class="supl-quadros"><table class="supl-q"><thead><tr><th>Status da Suplementação</th><th>OS</th><th>Função + Saldo</th><th>Total Geral</th><th>%</th></tr></thead><tbody>'+linhas+
+    '<div class="supl-quadros"><table class="supl-q">'+suplCols('suplq1', SUPL_Q1)+'<thead><tr><th>Status da Suplementação</th><th>OS</th><th>Função + Saldo</th><th>Total Geral</th><th>%</th></tr></thead><tbody>'+linhas+
     '<tr class="t"><td class="l">Total</td><td>'+SUPL_ROWS.length+'</td><td class="fs">'+fmtBRL(totFS)+'</td><td>'+fmtBRL(totG)+'</td><td>100%</td></tr></tbody></table>'+
-    '<table class="supl-q"><thead><tr><th>Responsável</th><th>Pendência</th><th>R$</th><th>%</th></tr></thead><tbody>'+linhasResp+
+    '<table class="supl-q">'+suplCols('suplq2', SUPL_Q2)+'<thead><tr><th>Responsável</th><th>Pendência</th><th>R$</th><th>%</th></tr></thead><tbody>'+linhasResp+
     '<tr class="t"><td class="l" colspan="2">Total</td><td>'+fmtBRL(totG)+'</td><td>100%</td></tr></tbody></table></div>';
 }
 /* larguras das colunas (arraste a borda direita do cabeçalho); valores e datas ajustam juntos */
 const SUPL_W = { lider:230, os:64, val:108, total:96, data:112, stsup:150, aprov:165, stsge:140, tipo:76 };
 const SUPL_ROLES = ['lider','os','val','val','val','val','val','total','data','data','stsup','aprov','stsge','tipo'];
+/* larguras iniciais das colunas dos quadros-resumo (tambem ajustaveis arrastando a borda do titulo) */
+const SUPL_Q1 = [330,80,170,170,90], SUPL_Q2 = [170,430,140,100];
+function suplCols(key, ws){ return '<colgroup>'+ws.map((w,i)=>'<col style="width:'+(getSavedColWidth(key,'c'+i)||w)+'px">').join('')+'</colgroup>'; }
+function suplResizeResumo(){
+  document.querySelectorAll('#supl-resumo .supl-q').forEach((q,n)=>enableColResize(q, n ? 'suplq2' : 'suplq1', (n ? SUPL_Q2 : SUPL_Q1).map((_,i)=>'c'+i)));
+}
 function suplResize(){
+  suplResizeResumo();
   const t = document.querySelector('#content .supl-tbl'); if (t) enableColResize(t, 'supl', SUPL_ROLES);
 }
 function suplNao(t){ return String(t||'').trim().toLowerCase().replace('ã','a')==='nao'; }
@@ -2504,7 +2511,7 @@ document.addEventListener('input', e=>{
   if (!Object.keys(all[k]).length) delete all[k];
   try { localStorage.setItem('suplCampos', JSON.stringify(all)); } catch(_){}
   if (f==='envio') td.parentNode.classList.toggle('supl-nao', suplNao(v));
-  if (f==='exec'){ td.parentNode.classList.toggle('supl-criada', suplCriada({exec:v})); const r = document.getElementById('supl-resumo'); if (r) r.innerHTML = suplResumoHTML(); }
+  if (f==='exec'){ td.parentNode.classList.toggle('supl-criada', suplCriada({exec:v})); const r = document.getElementById('supl-resumo'); if (r){ r.innerHTML = suplResumoHTML(); suplResizeResumo(); } }
 });
 document.addEventListener('keydown', e=>{ if (e.key==='Enter' && e.target.closest && e.target.closest('[data-supl-k]')){ e.preventDefault(); e.target.blur(); } });
 
