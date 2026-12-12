@@ -124,7 +124,10 @@ button.confronto-banner-switch{background:transparent;cursor:pointer;font-family
 .supl-tbl tr.supl-total td{font-weight:800;border-top:2px solid #111;border-bottom:2px solid #111;}
 .supl-tbl tr.supl-resp td{font-weight:700;}
 .supl-tbl td.supl-nada{border:none;}
-.supl-tbl tr.supl-criada td.supl-fs{background:#e2f0d4;font-weight:800;box-shadow:inset 0 0 0 1px #5c9e31;}
+.supl-tbl .tct-e{border-left:3px solid #e00000;}
+.supl-tbl .tct-d{border-right:3px solid #e00000;}
+.supl-tbl th.tct-topo{border-top:3px solid #e00000;}
+.supl-tbl tr.supl-total td.tct-base{border-bottom:3px solid #e00000;}
 .supl-cards{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px;}
 .supl-card{flex:1 1 260px;border-radius:10px;padding:12px 16px;border:2px solid;display:flex;flex-direction:column;gap:2px;}
 .supl-card span{font-size:13px;font-weight:800;}
@@ -2468,18 +2471,18 @@ function renderSuplHTML(tab){
   let h = semLider ? '<div class="supl-aviso">O nome do <b>Líder</b> vem da planilha: carregue-a de novo (Selecionar Base / Atualizar dados) para preenchê-lo.</div>' : '';
   h += '<div id="supl-resumo">'+suplResumoHTML()+'</div>';
   h += '<div class="supl-wrap"><table class="supl-tbl"><colgroup>'+SUPL_ROLES.map(r=>'<col style="width:'+(getSavedColWidth('supl',r)||SUPL_W[r])+'px">').join('')+'</colgroup><thead><tr><th class="supl-title" colspan="'+(fix+SUPL_COLS.length+1+SUPL_MANUAL.length)+'">'+titulo+'</th></tr><tr>'+
-    '<th>LÍDER</th><th>COD OS</th>'+SUPL_COLS.map(c=>'<th>'+esc(c[1])+'</th>').join('')+'<th>Total Geral</th>'+
+    '<th>LÍDER</th><th>COD OS</th>'+SUPL_COLS.map((c,i)=>'<th'+(i===1?' class="tct-e tct-topo"':i===2?' class="tct-d tct-topo"':'')+'>'+esc(c[1])+'</th>').join('')+'<th>Total Geral</th>'+
     SUPL_MANUAL.map(m=>'<th class="supl-m">'+esc(m[1])+'</th>').join('')+'</tr></thead><tbody>';
   rows.forEach(g=>{
     const k = g.projeto+'|'+g.os, c = Object.assign({}, SUPL_SEED[k], campos[k]);
     h += '<tr class="supl-row'+(suplNao(c.envio)?' supl-nao':'')+(suplCriada(c)?' supl-criada':'')+'">'+
       '<td class="supl-lider">'+esc(g.lider||'—')+'</td><td>'+esc(g.os||'—')+'</td>'+
-      g.v.map((v,i)=>'<td class="num'+((i===1||i===2) && Math.round(v) ? ' supl-fs' : '')+'">'+n(v)+'</td>').join('')+'<td class="num">'+n(g.t)+'</td>'+
+      g.v.map((v,i)=>'<td class="num'+(i===1?' tct-e':i===2?' tct-d':'')+'">'+n(v)+'</td>').join('')+'<td class="num">'+n(g.t)+'</td>'+
       SUPL_MANUAL.map(m=>m[2] ? '<td class="supl-ed" contenteditable="true" spellcheck="false" data-supl-k="'+esc(k)+'" data-supl-f="'+m[0]+'">'+esc(suplDataCurta(c[m[0]]))+'</td>' : '<td>'+esc((fixos.get(String(g.os))||{})[m[0]]||'')+'</td>').join('')+'</tr>';
   });
   if (!rows.length) h += '<tr><td colspan="'+(fix+SUPL_COLS.length+1+SUPL_MANUAL.length)+'">Sem pendências nos meses selecionados.</td></tr>';
   const vazio = '<td class="supl-nada" colspan="'+SUPL_MANUAL.length+'"></td>';
-  h += '<tr class="supl-total"><td colspan="'+fix+'">Total Geral</td>'+tot.map(v=>'<td class="num">'+fmtBRL(v)+'</td>').join('')+'<td class="num">'+fmtBRL(totG)+'</td>'+vazio+'</tr>';
+  h += '<tr class="supl-total"><td colspan="'+fix+'">Total Geral</td>'+tot.map((v,i)=>'<td class="num'+(i===1?' tct-e tct-base':i===2?' tct-d tct-base':'')+'">'+fmtBRL(v)+'</td>').join('')+'<td class="num">'+fmtBRL(totG)+'</td>'+vazio+'</tr>';
   return h+'</tbody></table></div>';
 }
 document.addEventListener('input', e=>{
