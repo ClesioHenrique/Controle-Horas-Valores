@@ -128,6 +128,8 @@ button.confronto-banner-switch{background:transparent;cursor:pointer;font-family
 .supl-tbl .tct-d{border-right:3px solid #e00000;}
 .supl-tbl th.tct-topo{border-top:3px solid #e00000;}
 .supl-tbl tr.supl-total td.tct-base{border-bottom:3px solid #e00000;}
+#supl-resumo.fechado{display:none;}
+.supl-tog{margin-top:4px;}
 .supl-cards{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px;}
 .supl-card{flex:1 1 260px;border-radius:10px;padding:12px 16px;border:2px solid;display:flex;flex-direction:column;gap:2px;}
 .supl-card span{font-size:13px;font-weight:800;}
@@ -2414,6 +2416,14 @@ function suplLoad(){ try { return JSON.parse(localStorage.getItem('suplCampos')|
 function suplDataCurta(v){ const m = String(v||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/); return m ? m[1].padStart(2,'0')+'/'+m[2].padStart(2,'0')+'/'+m[3].slice(-2) : String(v||''); }
 function suplCriada(c){ return /\d{1,2}\/\d{1,2}\/\d{2,4}/.test(String((c||{}).exec||'')); }
 let SUPL_ROWS = [];
+let SUPL_RES_FECHADO = false; try { SUPL_RES_FECHADO = localStorage.getItem('suplResFechado')==='1'; } catch(e){}
+function suplTogLabel(){ return SUPL_RES_FECHADO ? '▼ Mostrar resumos' : '▲ Ocultar resumos'; }
+document.addEventListener('click', e=>{
+  const b = e.target.closest && e.target.closest('[data-supl-tog]'); if (!b) return;
+  SUPL_RES_FECHADO = !SUPL_RES_FECHADO; try { localStorage.setItem('suplResFechado', SUPL_RES_FECHADO ? '1' : '0'); } catch(_){}
+  const r = document.getElementById('supl-resumo'); if (r) r.classList.toggle('fechado', SUPL_RES_FECHADO);
+  b.textContent = suplTogLabel();
+});
 /* quadros-resumo (acima da tabela): suplementacao criada x sem data, por Status_Suplementação e por responsavel */
 function suplResumoHTML(){
   const campos = suplLoad(), fixos = new Map(RAW_SUPL_STATUS.map(r=>[String(r.os), r]));
@@ -2469,7 +2479,6 @@ function renderSuplHTML(tab){
   const titulo = 'Resumo '+(proj==='GERAL'?'Geral':proj)+' - Controle das Suplementações';
   SUPL_ROWS = rows;
   let h = semLider ? '<div class="supl-aviso">O nome do <b>Líder</b> vem da planilha: carregue-a de novo (Selecionar Base / Atualizar dados) para preenchê-lo.</div>' : '';
-  h += '<div id="supl-resumo">'+suplResumoHTML()+'</div>';
   h += '<div class="supl-wrap"><table class="supl-tbl"><colgroup>'+SUPL_ROLES.map(r=>'<col style="width:'+(getSavedColWidth('supl',r)||SUPL_W[r])+'px">').join('')+'</colgroup><thead><tr><th class="supl-title" colspan="'+(fix+SUPL_COLS.length+1+SUPL_MANUAL.length)+'">'+titulo+'</th></tr><tr>'+
     '<th>LÍDER</th><th>COD OS</th>'+SUPL_COLS.map((c,i)=>'<th'+(i===1?' class="tct-e tct-topo"':i===2?' class="tct-d tct-topo"':'')+'>'+esc(c[1])+'</th>').join('')+'<th>Total Geral</th>'+
     SUPL_MANUAL.map(m=>'<th class="supl-m">'+esc(m[1])+'</th>').join('')+'</tr></thead><tbody>';
@@ -2483,7 +2492,9 @@ function renderSuplHTML(tab){
   if (!rows.length) h += '<tr><td colspan="'+(fix+SUPL_COLS.length+1+SUPL_MANUAL.length)+'">Sem pendências nos meses selecionados.</td></tr>';
   const vazio = '<td class="supl-nada" colspan="'+SUPL_MANUAL.length+'"></td>';
   h += '<tr class="supl-total"><td colspan="'+fix+'">Total Geral</td>'+tot.map((v,i)=>'<td class="num'+(i===1?' tct-e tct-base':i===2?' tct-d tct-base':'')+'">'+fmtBRL(v)+'</td>').join('')+'<td class="num">'+fmtBRL(totG)+'</td>'+vazio+'</tr>';
-  return h+'</tbody></table></div>';
+  h += '</tbody></table></div>';
+  // quadros-resumo abaixo da tabela, com opcao de ocultar
+  return h+'<div class="charts-tog supl-tog"><button type="button" data-supl-tog>'+suplTogLabel()+'</button></div><div id="supl-resumo"'+(SUPL_RES_FECHADO?' class="fechado"':'')+'>'+suplResumoHTML()+'</div>';
 }
 document.addEventListener('input', e=>{
   const td = e.target.closest && e.target.closest('[data-supl-k]'); if (!td) return;
