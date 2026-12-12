@@ -716,8 +716,8 @@ tr.ariba-hide{display:none !important;}
 .ariba-plus{width:17px;height:17px;padding:0;border:1px solid #7d8da1;border-radius:3px;background:#fff;color:#12305a;font:800 14px/13px Consolas,monospace;cursor:pointer;vertical-align:middle;}
 .ariba-plus::before{content:"+";}.ariba-plus.open::before{content:"\2212";}
 tr.sep-row td{padding:0;border-left:none;border-right:none;height:6px;background:var(--bg);}
-tr.thin-sep td{padding:0;border:none;height:2px;line-height:0;font-size:0;background:#1f3864;}
-body.printing tr.thin-sep td{height:1px !important;}
+tr.thin-sep td{padding:0;border-left:none;border-right:none;border-top:2px solid #1f3864;border-bottom:2px solid #1f3864;height:10px;line-height:0;font-size:0;background:#fff;}
+body.printing tr.thin-sep td{height:5px !important;border-top-width:1px;border-bottom-width:1px;}
 tr:hover td{filter:brightness(0.98);}
 .chart-block{margin-top:38px;padding-top:22px;border-top:3px dashed var(--border);}
 .chart-block h3{margin:0 0 10px;font-size:15px;color:var(--navy);}
