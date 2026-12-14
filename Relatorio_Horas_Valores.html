@@ -949,6 +949,16 @@ tr.medido-row td, tr.medido-row td *{font-weight:800 !important;}
 .bm-ver{font-family:inherit;font-size:13px;font-weight:800;line-height:1.2;padding:8px 16px;border-radius:8px;border:2px solid #12305a;background:#12305a;color:#fff;cursor:pointer;box-shadow:0 2px 5px rgba(4,35,65,.25);}
 .bm-ver.off{background:#FFD83D;border-color:#b98a00;color:#2b2000;}
 .bm-ver:hover{filter:brightness(1.08);}
+.bm-resp-cards{display:flex;flex-wrap:wrap;gap:10px;margin:4px 0 10px;}
+.bm-card{min-width:190px;padding:9px 16px;border-radius:10px;border:1px solid #c9d3df;border-left:6px solid currentColor;cursor:pointer;display:flex;flex-direction:column;line-height:1.3;}
+.bm-card span{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;}
+.bm-card b{font-size:21px;font-weight:800;}
+.bm-card small{font-size:11.5px;font-weight:600;opacity:.8;}
+.bm-card:hover{filter:brightness(.97);}
+.bm-card.r-tct{background:#FCE4D6;color:#9c4a00;}
+.bm-card.r-usm{background:#DDEBF7;color:#1f4e79;}
+.bm-card.r-amb{background:#E4DFEC;color:#5b3a8e;}
+.bm-card.r-tot{background:#12305a;color:#fff;border-color:#12305a;}
 .bm-box.bm-resp-sum td.bm-obs{white-space:pre-wrap;text-align:left;min-width:260px;max-width:420px;cursor:text;outline:none;}
 .bm-box.bm-resp-sum tr.bm-r td.bm-obs{background:#fffdf3;}
 .bm-box.bm-resp-sum td.bm-obs:focus{box-shadow:inset 0 0 0 2px #12305a;}
@@ -5946,6 +5956,23 @@ function renderBmResumo(){
     '<div class="bm-wrap">'+bmModel().map(box).join('')+'</div>'+(BM_HIDE.resp ? '' : bmRespResumoHTML())+'<div class="bm-note">'+esc(BM_NOTE)+' Saldo Pendente em milhões de R$. Segue o filtro de Meses do topo e os filtros acima; imagem, tabela copiada e Excel saem como está na tela.'+(BM_HIDE.resp ? '' : ' Responsável: escolha em cada linha (na linha do período vale para RATEIO / FAD / FIA); borda escura = definido por você, salvo neste navegador; sem escolha, vale o cadastrado.')+'</div>';
 }
 // 📷 imagem nítida (canvas): as duas unidades lado a lado, mesmas cores da tela
+const BM_CARD_W = 145, BM_CARD_H = 52;
+function bmDrawCards(cx, x, y, cards){
+  const FONT = '"Segoe UI", Calibri, Arial, sans-serif';
+  cards.forEach((k,i)=>{
+    const cor = BM_RESP_COR[k.r] || ['#12305a','#ffffff'], xi = x + i*(BM_CARD_W+8);
+    cx.fillStyle = cor[0]; cx.fillRect(xi, y, BM_CARD_W, BM_CARD_H); cx.fillStyle = cor[1]; if (k.r) cx.fillRect(xi, y, 4, BM_CARD_H);
+    cx.textAlign = 'left'; cx.textBaseline = 'middle';
+    cx.font = '700 10px '+FONT; cx.fillText(k.r ? 'COM '+k.r : 'TOTAL PENDENTE', xi+12, y+11);
+    cx.font = '700 17px '+FONT; cx.fillText(k.val, xi+12, y+28, BM_CARD_W-16);
+    cx.font = '400 10px '+FONT; cx.fillText(k.p+' do total', xi+12, y+43);
+  });
+}
+function bmCardsMail(cards){
+  const ft = 'font-family:Calibri,Arial,sans-serif;';
+  return '<table style="border-collapse:separate;border-spacing:5px 0;'+ft+'"><tr>'+cards.map(k=>{ const cor = BM_RESP_COR[k.r] || ['#12305a','#ffffff'];
+    return '<td align="center" style="'+ft+'background:'+cor[0]+';color:'+cor[1]+';padding:5px 16px;text-align:center"><span style="font-size:8.5pt;font-weight:bold">'+(k.r ? 'COM '+k.r : 'TOTAL PENDENTE')+'</span><br><b style="font-size:14pt">'+k.val+'</b><br><span style="font-size:8.5pt">'+k.p+' do total</span></td>'; }).join('')+'</tr></table>';
+}
 function bmSumLayout(sum, w, fs){
   const cx = document.createElement('canvas').getContext('2d'), FONT = '"Segoe UI", Calibri, Arial, sans-serif';
   const quebra = (txt, larg, peso) => { cx.font = peso+' '+fs+'px '+FONT; const out = [];
@@ -5980,7 +6007,7 @@ function bmRenderCanvas(model, o){
   const S = 2, FONT = '"Segoe UI", Calibri, Arial, sans-serif', GREEN = '#92D050', GREY = '#d9d9d9', NAVY = '#12305a', LINE = '#c9d3df';
   const cols = o.cols || bmCols(), wById = { a:112, b:84, resp:112, d:268, r:150 }, cw = cols.map(c=>wById[c.id]), BW = cw.reduce((a,b)=>a+b,0), GAP = 22, M = 20, RH = 26, PADX = 10;
   const rowsN = Math.max.apply(null, model.map(b=>2 + Math.max(1, b.items.length)));
-  const lay = sum ? bmSumLayout(sum, sum.w, 13) : null, sw = lay ? lay.width : 0, sh = lay ? lay.height + 18 : 0;
+  const lay = sum ? bmSumLayout(sum, sum.w, 13) : null, sw = lay ? Math.max(lay.width, BM_CARD_W*4+24) : 0, sh = lay ? lay.height + BM_CARD_H + 28 : 0;
   const width = Math.max(M*2 + BW*model.length + GAP*(model.length-1), 620, sw + M*2), height = M + 34 + 22 + 22 + 10 + rowsN*RH + sh + 30 + M;
   const cv = document.createElement('canvas'), cx = cv.getContext('2d');
   cv.width = width*S; cv.height = height*S; cx.scale(S,S);
@@ -6008,7 +6035,7 @@ function bmRenderCanvas(model, o){
       x = x0; cols.forEach((c,i)=>{ const rc = c.id==='resp' && BM_RESP_COR[it.resp]; cell(x, yy, cw[i], rc ? rc[0] : bg, bmCellTxt(it, c.id), rc ? rc[1] : col, rc ? '700' : wt, c.al); x += cw[i]; }); yy += RH;
     });
   });
-  if (lay) bmDrawSum(cx, M, y + rowsN*RH + 18, lay);
+  if (lay){ bmDrawCards(cx, M, y + rowsN*RH + 18, sum.cards); bmDrawSum(cx, M, y + rowsN*RH + 28 + BM_CARD_H, lay); }
   cx.fillStyle = '#5b6b7c'; cx.font = font(11); cx.textAlign = 'left'; cx.fillText('BM = Jun/26 → BM-22.'+(BM_HIDE.d ? '' : '  Saldo Pendente = valor pendente do BM, em milhões de R$.'), M, height - M + 4);
   return cv;
 }
@@ -6047,7 +6074,7 @@ function bmMailBuild(o){
     h += '<tr><td colspan="'+n+'" style="padding:6px"></td></tr>';
   });
   if (sum){
-    h += '</table><br><table style="border-collapse:collapse;'+ft+'"><tr>'+sum.head.map(t=>td(esc(t),'center','#92D050','#042341',true)).join('')+'</tr>';
+    h += '</table><br>'+bmCardsMail(sum.cards)+'<br><table style="border-collapse:collapse;'+ft+'"><tr>'+sum.head.map(t=>td(esc(t),'center','#92D050','#042341',true)).join('')+'</tr>';
     tsv += '\n'+sum.head.join('\t')+'\n';
     sum.rows.forEach(r=>{ const tot = r.tipo==='tot', grp = r.tipo==='grp', rc = BM_RESP_COR[r[0]];
       h += '<tr>'+r.map((t,i)=>td(esc(t).replace(/\n/g,'<br>'), sum.obs && i===r.length-1 ? 'left' : 'center', tot ? '#12305a' : (!i && rc) ? rc[0] : grp ? '#d9d9d9' : '#ffffff', tot ? '#ffffff' : (!i && rc) ? rc[1] : '#1b2a3a', tot || grp || (!i && !!rc))).join('')+'</tr>';
@@ -6093,7 +6120,7 @@ function bmExportXlsx(){
     blocks.forEach((b,bi)=>{ if (bi) row.push(t('',0)); row = row.concat(b[i] || cols.map(()=>t('',0))); });
     rows.push(row);
   }
-  if (!BM_HIDE.resp){ const r = bmRespResumo(); rows.push([], r.head.map(x=>t(x, S.hd))); r.rows.forEach(l=>rows.push(l.map(x=>t(x, l.tipo==='tot' ? S.tTxt : l.tipo==='grp' ? S.m : S.txt)))); }
+  if (!BM_HIDE.resp){ const r = bmRespResumo(); rows.push([]); r.cards.forEach(k=>rows.push([t(k.rot, k.r?S.txt:S.tTxt), t(k.val, k.r?S.txt:S.tTxt), t(k.p, k.r?S.txt:S.tTxt)])); rows.push([], r.head.map(x=>t(x, S.hd))); r.rows.forEach(l=>rows.push(l.map(x=>t(x, l.tipo==='tot' ? S.tTxt : l.tipo==='grp' ? S.m : S.txt)))); }
   const wById = { a:14, b:10, resp:14, d:34, r:18 }, widths = [];
   model.forEach((b,bi)=>{ if (bi) widths.push(3); cols.forEach(c=>widths.push(wById[c.id])); });
   xlsxDownload([{ name:BM_TITLE, rows, widths }], BM_TITLE+'.xlsx');
@@ -6172,6 +6199,7 @@ function bmRespResumo(){
   if (BM_SUM.det && mods.length>1) mods.forEach(k=>rows.push(lin(k, '', [k], 'mod')));
   const parcial = mods.length<BM_MODS.length ? ' ('+mods.join(' + ')+')' : '';
   return { head:['Responsável'+parcial].concat(cont.length>1 ? cont.map(c=>c+' (R$)') : [], [(cont.length>1 ? 'Total' : cont[0])+' (R$)', '%'], meses.map(m=>m.toLowerCase()+' · '+bmNum(m)), BM_SUM_VER.obs ? ['Observações'] : []), obs:BM_SUM_VER.obs,
+    cards:BM_RESP_OPC.concat(['']).map(r=>{ const v = soma(cont, r, mods, todos); return { r, rot:r||'Total', v, val:'R$ '+bmFmtRS(v), p:tot ? Math.round(v/tot*100)+'%' : '—', mods }; }),
     meta:[null].concat(cont.length>1 ? cont.map(c=>({ c })) : [], [{}, null], meses.map(m=>({ m })), BM_SUM_VER.obs ? [null] : []), cont, meses, rows, w:[parcial ? 190 : 130].concat(cont.length>1 ? cont.map(()=>130) : [], [140, 70], meses.map(()=>112), BM_SUM_VER.obs ? [260] : []) };
 }
 function bmRespCel(it){
@@ -6190,7 +6218,8 @@ function bmRespResumoHTML(){
     '<div class="bm-fg"><span>Enviar o resumo</span>'+acao('img','📷 Imagem (e-mail)','Copia o resumo como imagem, no tamanho de e-mail')+acao('copy','📋 Copiar','Copia o resumo como tabela formatada')+acao('excel','📊 Excel','Baixa o resumo em .xlsx')+acao('print','🖨 Imprimir','Imprime só o resumo')+'</div></div>';
   const cls = l => l.tipo==='tot' ? 'bm-t' : l.tipo==='grp' ? 'bm-m' : 'bm-r';
   const rot = l => l.tipo==='grp' || l.tipo==='resp' ? '<span class="bm-resp-chip '+bmRespCls(l[0])+'">'+l[0]+'</span>' : esc(l[0]);
-  return '<div>'+ctl+'<div class="bm-box bm-resp-sum"><table class="bm-tbl-sum"><thead><tr>'+r.head.map(t=>'<th>'+esc(t)+'</th>').join('')+'</tr></thead><tbody>'+
+  const cards = '<div class="bm-resp-cards">'+r.cards.map(k=>'<div class="bm-card '+(k.r ? bmRespCls(k.r) : 'r-tot')+'" data-bm-cel="'+k.r+';'+k.mods.join(',')+';;" title="Clique para ver o detalhe"><span>'+(k.r ? 'Com '+k.r : 'Total pendente')+'</span><b>'+k.val+'</b><small>'+k.p+' do total</small></div>').join('')+'</div>';
+  return '<div>'+ctl+cards+'<div class="bm-box bm-resp-sum"><table class="bm-tbl-sum"><thead><tr>'+r.head.map(t=>'<th>'+esc(t)+'</th>').join('')+'</tr></thead><tbody>'+
     r.rows.map(l=>'<tr class="'+cls(l)+'">'+l.map((t,i)=>{
       if (r.obs && i===l.length-1) return '<td class="bm-obs" contenteditable="plaintext-only" spellcheck="false" data-bm-obs="'+esc(l.obsKey)+'">'+esc(t)+'</td>';
       const m = r.meta[i], clica = m && t!=='—' && t!=='0';
@@ -6224,13 +6253,14 @@ const bmSumSub = () => 'Valores em R$ · '+bmPeriodTxt()+' · gerado em '+new Da
 function bmSumCanvas(){
   const sum = bmRespResumo(), S = 1.15, M = 12, n = sum.head.length;
   const w = sum.head.map((t,i)=> i===0 ? (bmSumMods().length<BM_MODS.length ? 132 : 88) : sum.obs && i===n-1 ? 220 : t==='%' ? 40 : sum.meta[i] && sum.meta[i].m ? 68 : 80);
-  const lay = bmSumLayout(sum, w, 11.5), width = Math.max(lay.width + M*2, 620), height = M + 24 + 20 + lay.height + M;
+  const lay = bmSumLayout(sum, w, 11.5), width = Math.max(lay.width + M*2, BM_CARD_W*4 + 24 + M*2), height = M + 24 + 20 + BM_CARD_H + 10 + lay.height + M;
   const cv = document.createElement('canvas'), cx = cv.getContext('2d');
   cv.width = Math.round(width*S); cv.height = Math.round(height*S); cx.scale(S,S);
   cx.fillStyle = '#ffffff'; cx.fillRect(0,0,width,height); cx.textBaseline = 'middle';
   cx.fillStyle = '#12305a'; cx.font = '700 16px "Segoe UI", Calibri, Arial, sans-serif'; cx.fillText(BM_SUM_TITLE, M, M+10);
   cx.fillStyle = '#5b6b7c'; cx.font = '400 11.5px "Segoe UI", Calibri, Arial, sans-serif'; cx.fillText(bmSumSub(), M, M+32);
-  bmDrawSum(cx, M, M+44, lay);
+  bmDrawCards(cx, M, M+44, sum.cards);
+  bmDrawSum(cx, M, M+54+BM_CARD_H, lay);
   return cv;
 }
 function bmSumAviso(btn, msg){ const old = btn.textContent; btn.textContent = msg; setTimeout(()=>{ btn.textContent = old; }, 3200); }
@@ -6243,16 +6273,16 @@ async function bmSumAcao(a, btn){
   else if (a==='copy'){
     const sum = bmRespResumo(), n = sum.head.length, ft = 'font-family:Calibri,Arial,sans-serif;';
     const td = (v, al, bg, cor, bold) => '<td align="'+al+'" style="'+ft+'border:1px solid #c9d3df;font-size:9.5pt;padding:2px 6px;text-align:'+al+';background:'+bg+';color:'+cor+';'+(bold?'font-weight:bold;':'')+'">'+v+'</td>';
-    const h = '<table style="border-collapse:collapse;'+ft+'"><tr><td colspan="'+n+'" style="'+ft+'font-size:12.5pt;font-weight:bold;color:#12305a">'+esc(BM_SUM_TITLE)+'</td></tr><tr><td colspan="'+n+'" style="'+ft+'font-size:9pt;color:#5b6b7c;padding-bottom:5px">'+esc(bmSumSub())+'</td></tr>'+
+    const h = '<table style="border-collapse:collapse;'+ft+'"><tr><td colspan="'+n+'" style="'+ft+'font-size:12.5pt;font-weight:bold;color:#12305a">'+esc(BM_SUM_TITLE)+'</td></tr><tr><td colspan="'+n+'" style="'+ft+'font-size:9pt;color:#5b6b7c;padding-bottom:5px">'+esc(bmSumSub())+'</td></tr></table>'+bmCardsMail(sum.cards)+'<br><table style="border-collapse:collapse;'+ft+'">'+
       '<tr>'+sum.head.map(t=>td(esc(t),'center','#92D050','#042341',true)).join('')+'</tr>'+
       sum.rows.map(r=>{ const tot = r.tipo==='tot', grp = r.tipo==='grp', rc = BM_RESP_COR[r[0]]; return '<tr>'+r.map((t,i)=>td(esc(t).replace(/\n/g,'<br>')||'&nbsp;', sum.obs && i===n-1?'left':'center', tot ? '#12305a' : (!i && rc) ? rc[0] : grp ? '#d9d9d9' : '#ffffff', tot ? '#ffffff' : (!i && rc) ? rc[1] : '#1b2a3a', tot || grp || (!i && !!rc))).join('')+'</tr>'; }).join('')+'</table>';
-    const tsv = [sum.head].concat(sum.rows).map(r=>r.map(t=>String(t).replace(/\s*\n\s*/g,' ')).join('\t')).join('\n');
+    const tsv = sum.cards.map(k=>[k.rot, k.val, k.p]).concat([[]], [sum.head], sum.rows).map(r=>r.map(t=>String(t).replace(/\s*\n\s*/g,' ')).join('\t')).join('\n');
     try { await navigator.clipboard.write([ new ClipboardItem({ 'text/html':new Blob(['<html><head><meta charset="utf-8"></head><body>'+h+'</body></html>'],{type:'text/html'}), 'text/plain':new Blob([tsv],{type:'text/plain'}) }) ]); bmSumAviso(btn, '✔ Copiado! Cole no e-mail (Ctrl+V)'); }
     catch(e){ console.error(e); bmSumAviso(btn, 'Não foi possível copiar'); }
   }
   else if (a==='excel'){
     const sum = bmRespResumo(), t = (v,s) => ({ v, t:'s', s });
-    const rows = [[{ v:BM_SUM_TITLE, t:'s', h:true }], [t(bmSumSub(),0)], [], sum.head.map(x=>t(x,25))].concat(sum.rows.map(r=>r.map(x=>t(x, r.tipo==='tot' ? 18 : r.tipo==='grp' ? 27 : 17))));
+    const rows = [[{ v:BM_SUM_TITLE, t:'s', h:true }], [t(bmSumSub(),0)], [], ['Responsável','R$','%'].map(x=>t(x,25))].concat(sum.cards.map(k=>[t(k.rot, k.r?17:18), t(bmFmtRS(k.v), k.r?17:18), t(k.p, k.r?17:18)]), [[], sum.head.map(x=>t(x,25))].concat(sum.rows.map(r=>r.map(x=>t(x, r.tipo==='tot' ? 18 : r.tipo==='grp' ? 27 : 17)))));
     xlsxDownload([{ name:'Responsabilidade', rows, widths:sum.head.map((x,i)=> sum.obs && i===sum.head.length-1 ? 50 : i===0 ? 20 : 15) }], 'Responsabilidade das pendencias.xlsx');
   }
   else {
