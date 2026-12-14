@@ -133,6 +133,10 @@ button.confronto-banner-switch{background:transparent;cursor:pointer;font-family
 .supl-tbl .tct-d{border-right:3px solid #e00000;}
 .supl-tbl th.tct-topo{border-top:3px solid #e00000;}
 .supl-tbl td.tct-base{border-bottom:3px solid #e00000;}
+.supl-dn{color:#2e7d17;font-weight:800;}
+.supl-up{color:#c0392b;font-weight:800;}
+.supl-tbl tr.supl-zerada td{color:#7a8794;font-style:italic;background:#eef1f6;}
+.supl-evo-q{margin-top:8px;}
 .supl-pk{margin-bottom:12px;}
 body.printing #print-content .supl-pk .pk-val{font-size:16px !important;}
 body.printing #print-content .supl-pk .supl-pc{font-size:12px !important;}
@@ -1366,6 +1370,8 @@ let RAW_ARIBA = [];
 let RAW_EVOLUCAO = [];
 let RAW_EVOL_DET = [];
 /* Suplementacao (colunas fixas): abas "Suplementação" e "Status_SGE", uma linha por OS */
+/* ponto de partida da evolução das suplementações: pendências por OS na planilha de 11/12 */
+let RAW_SUPL_BASE = [];
 let RAW_SUPL_STATUS = [];
 let RAW_UTS = [];
 let RAW_PEND_FISCAL = [];
@@ -2459,7 +2465,42 @@ const SUPL_SEED = (()=>{
 /* coluna Observação: pode ser ocultada (o texto continua salvo) */
 let SUPL_OBS_OCULTA = false; try { SUPL_OBS_OCULTA = localStorage.getItem('suplObsOculta')==='1'; } catch(e){}
 function suplManual(){ return SUPL_MANUAL.filter(m=>!(SUPL_OBS_OCULTA && m[0]==='obs')); }
-function suplRoles(){ return SUPL_ROLES.filter(r=>!(SUPL_OBS_OCULTA && r==='obs')); }
+function suplRoles(){ return SUPL_ROLES.filter(r=>!(SUPL_OBS_OCULTA && r==='obs') && !((SUPL_EVO_OCULTA || !RAW_SUPL_BASE.length) && (r==='ini' || r==='evo'))); }
+/* evolução desde o ponto de partida */
+const SUPL_BASE_DATA = '11/12';
+let SUPL_EVO_OCULTA = false; try { SUPL_EVO_OCULTA = localStorage.getItem('suplEvoOculta')==='1'; } catch(e){}
+function suplDif(d){ return Math.round(d)===0 ? '=' : '<span class="'+(d<0?'supl-dn':'supl-up')+'">'+(d<0?'▼ ':'▲ ')+suplFmt(Math.abs(d))+'</span>'; }
+/* pendências do ponto de partida, somadas por OS, com os mesmos meses e tipos marcados na tela */
+function suplBase(proj){
+  const idx = new Map(SUPL_COLS.map((c,i)=>[c[0],i])), map = new Map();
+  filterProj(RAW_SUPL_BASE, proj).forEach(r=>{
+    const i = idx.get(r.resumo);
+    if (i===undefined || !DISPLAY_MONTHS.includes(r.mesano) || SUPL_F.tipo.has(r.resumo)) return;
+    const k = r.projeto+'|'+r.os;
+    let g = map.get(k);
+    if (!g){ g = { projeto:r.projeto, lider:r.lider||'', os:r.os||'', v:SUPL_COLS.map(()=>0), t:0, rs:0 }; map.set(k,g); }
+    g.v[i] += r[SUPL_UN]; g.t += r[SUPL_UN]; g.rs += r.rs;
+  });
+  return map;
+}
+/* quadro acima da tabela: partiu de quanto, está em quanto */
+function suplEvolHTML(rows, base, zeradas){
+  const soma = (l, fn) => l.reduce((a,g)=>a+fn(g),0);
+  const ini = soma(base, g=>g.t), atu = soma(rows, g=>g.t), dif = atu-ini;
+  const pc = (d,b) => b ? Math.abs(d/b*100).toLocaleString('pt-BR',{maximumFractionDigits:0})+'%' : '—';
+  const red = dif<=0;
+  const tiles = [
+    pkTile('pk-main','PARTIDA · '+SUPL_BASE_DATA, suplVal(ini), 100, base.length+' OS com pendência'),
+    pkTile('pk-tct','ATUAL', suplVal(atu), ini ? atu/ini*100 : 0, rows.length+' OS com pendência'),
+    pkTile(red?'pk-exec':'pk-dif', red?'REDUÇÃO':'AUMENTO', suplVal(Math.abs(dif))+' <em class="supl-pc">'+pc(dif,ini)+'</em>', ini ? Math.abs(dif)/ini*100 : 0, (red?'▼ a menos':'▲ a mais')+' que em '+SUPL_BASE_DATA),
+    pkTile('pk-usm','OS ZERADAS', fmtInt(zeradas.length)+' OS', base.length ? zeradas.length/base.length*100 : 0, 'saíram da lista · '+suplVal(soma(zeradas, g=>g.t))+' na partida')
+  ];
+  const lin = (rot, b, a, cls) => '<tr'+(cls?' class="'+cls+'"':'')+'><td class="l">'+esc(rot)+'</td><td>'+suplFmt(b)+'</td><td>'+suplFmt(a)+'</td><td>'+suplDif(a-b)+'</td><td>'+(b ? (a<b?'-':a>b?'+':'')+pc(a-b,b) : '—')+'</td></tr>';
+  const tab = SUPL_COLS.map((c,i)=>lin(c[1], soma(base, g=>g.v[i]), soma(rows, g=>g.v[i]))).join('')+lin('Total Geral', ini, atu, 't');
+  return '<div id="supl-evol" class="supl-pk"><div class="pk-panel"><div class="pk-head"><span class="pk-live"></span>EVOLUÇÃO DAS SUPLEMENTAÇÕES · DESDE '+SUPL_BASE_DATA+'</div>'+
+    '<div class="pk-row pk-auto" style="--pkn:'+tiles.length+'">'+tiles.join('')+'</div></div>'+
+    '<table class="supl-q supl-evo-q">'+suplCols('suplq3',[330,150,150,150,90])+'<thead><tr><th>Pendência</th><th>Partida '+SUPL_BASE_DATA+'</th><th>Atual</th><th>Evolução</th><th>%</th></tr></thead><tbody>'+tab+'</tbody></table></div>';
+}
 document.addEventListener('click', e=>{
   if (!(e.target.closest && e.target.closest('[data-supl-obs]'))) return;
   SUPL_OBS_OCULTA = !SUPL_OBS_OCULTA; try { localStorage.setItem('suplObsOculta', SUPL_OBS_OCULTA ? '1' : '0'); } catch(_){}
@@ -2562,8 +2603,8 @@ function suplResumoHTML(){
     '<tr class="t"><td class="l" colspan="2">Total</td><td>'+suplFmt(totG)+'</td><td>100%</td></tr></tbody></table></div>';
 }
 /* larguras das colunas (arraste a borda direita do cabeçalho); valores e datas ajustam juntos */
-const SUPL_W = { lider:230, os:64, val:108, total:96, data:112, obs:260, stsup:150, aprov:165, stsge:140, tipo:76 };
-const SUPL_ROLES = ['lider','os','val','val','val','val','val','total','data','obs','data','stsup','aprov','stsge','tipo'];
+const SUPL_W = { ini:108, evo:112, lider:230, os:64, val:108, total:96, data:112, obs:260, stsup:150, aprov:165, stsge:140, tipo:76 };
+const SUPL_ROLES = ['lider','os','val','val','val','val','val','total','data','obs','data','stsup','aprov','stsge','tipo','ini','evo'];
 /* larguras iniciais das colunas dos quadros-resumo (tambem ajustaveis arrastando a borda do titulo) */
 const SUPL_Q1 = [330,80,170,170,90], SUPL_Q2 = [170,430,140,100];
 function suplCols(key, ws){ return '<colgroup>'+ws.map((w,i)=>'<col style="width:'+(getSavedColWidth(key,'c'+i)||w)+'px">').join('')+'</colgroup>'; }
@@ -2678,6 +2719,7 @@ document.addEventListener('click', e=>{
   else if (q('[data-supl-flimpa]')){ Object.keys(SUPL_F).forEach(k=>SUPL_F[k].clear()); SUPL_F_ABERTO = ''; suplRerender(); }
   else if ((el = q('[data-supl-acao]'))) suplAcao(el.dataset.suplAcao, el);
   else if ((el = q('[data-supl-un]'))){ SUPL_UN = el.dataset.suplUn; try { localStorage.setItem('suplUn', SUPL_UN); } catch(err){} suplRerender(); }
+  else if (q('[data-supl-evo]')){ SUPL_EVO_OCULTA = !SUPL_EVO_OCULTA; try { localStorage.setItem('suplEvoOculta', SUPL_EVO_OCULTA ? '1' : '0'); } catch(err){} suplRerender(); }
   else if ((el = q('[data-supl-macro]'))) suplMacro(el.dataset.suplMacro);
   else if ((el = q('[data-supl-det]'))){ const [k,c] = el.dataset.suplDet.split('#'); suplAbreDet(k, c); }
   else if (SUPL_F_ABERTO && e.target.isConnected && !q('.supl-f')){ SUPL_F_ABERTO = ''; suplRerender(); }
@@ -2721,26 +2763,44 @@ function renderSuplHTML(tab){
   const det = (g,c,v) => Math.round(v) ? ' data-supl-det="'+esc((g ? g.projeto+'|'+g.lider+'|'+g.os : '*')+'#'+c)+'" title="Clique para ver o detalhe"' : '';
   const titulo = 'Resumo '+(proj==='GERAL'?'Geral':proj)+' - Controle das Suplementações (em '+suplRot()+')';
   SUPL_ROWS = rows;
+  // ponto de partida: valor inicial de cada OS atual e as OS que zeraram desde então
+  const mapa = suplBase(proj), base = [...mapa.values()].filter(g=>Math.round(g.rs)!==0 && passa(g));
+  const temBase = base.length>0, evo = temBase && !SUPL_EVO_OCULTA;
+  const usados = new Set(), inicial = g => { const k = g.projeto+'|'+g.os, b = mapa.get(k); if (!b || usados.has(k)) return 0; usados.add(k); return b.t; };
+  const atuais = new Set(rows.map(g=>g.projeto+'|'+g.os));
+  const zeradas = base.filter(g=>!atuais.has(g.projeto+'|'+g.os)).sort((a,b)=>b.t-a.t);
+  const totIni = base.reduce((a,g)=>a+g.t,0);
+  const colsEvo = v => evo ? v : '';
+  const celEvo = (b,a) => colsEvo('<td class="num supl-ini">'+n(b)+'</td><td class="num supl-evo">'+suplDif(a-b)+'</td>');
+  const nCols = fix+SUPL_COLS.length+1+manual.length+(evo?2:0);
   let h = semLider && !SUPL_EXPORT ? '<div class="supl-aviso">O nome do <b>Líder</b> vem da planilha: carregue-a de novo (Selecionar Base / Atualizar dados) para preenchê-lo.</div>' : '';
   h += '<div id="supl-avanco">'+suplAvancoHTML()+'</div>';
-  if (!SUPL_EXPORT) h += suplFiltrosHTML(opcoes)+'<div class="charts-tog supl-tog supl-barra"><button type="button" data-supl-obs>'+(SUPL_OBS_OCULTA?'▼ Mostrar observações':'▲ Ocultar observações')+'</button>'+suplBotoesHTML()+suplUnidadeHTML()+'</div>';
-  h += '<div class="supl-wrap"><table class="supl-tbl"><colgroup>'+suplRoles().map(r=>'<col style="width:'+(getSavedColWidth('supl',r)||SUPL_W[r])+'px">').join('')+'</colgroup><thead><tr><th class="supl-title" colspan="'+(fix+SUPL_COLS.length+1+manual.length)+'">'+titulo+'</th></tr><tr>'+
+  if (!SUPL_EXPORT) h += suplFiltrosHTML(opcoes)+'<div class="charts-tog supl-tog supl-barra"><button type="button" data-supl-obs>'+(SUPL_OBS_OCULTA?'▼ Mostrar observações':'▲ Ocultar observações')+'</button>'+suplBotoesHTML()+suplUnidadeHTML()+(temBase?'<button type="button" data-supl-evo>'+(SUPL_EVO_OCULTA?'▼ Mostrar evolução':'▲ Ocultar evolução')+'</button>':'')+'</div>';
+  if (evo) h += suplEvolHTML(rows, base, zeradas);
+  h += '<div class="supl-wrap"><table class="supl-tbl"><colgroup>'+suplRoles().map(r=>'<col style="width:'+(getSavedColWidth('supl',r)||SUPL_W[r])+'px">').join('')+'</colgroup><thead><tr><th class="supl-title" colspan="'+nCols+'">'+titulo+'</th></tr><tr>'+
     '<th>LÍDER</th><th>COD OS</th>'+SUPL_COLS.map((c,i)=>'<th'+(i===1?' class="tct-e tct-topo"':i===2?' class="tct-d tct-topo"':'')+'>'+esc(c[1])+'</th>').join('')+'<th>Total Geral</th>'+
-    manual.map(m=>'<th class="supl-m">'+esc(m[1])+'</th>').join('')+'</tr></thead><tbody>';
+    manual.map(m=>'<th class="supl-m">'+esc(m[1])+'</th>').join('')+colsEvo('<th class="supl-m">Partida '+SUPL_BASE_DATA+'</th><th class="supl-m">Evolução</th>')+'</tr></thead><tbody>';
   rows.forEach(g=>{
     const k = g.projeto+'|'+g.os, c = Object.assign({}, SUPL_SEED[k], campos[k]);
     h += '<tr class="supl-row'+(suplNao(c.envio)?' supl-nao':'')+(suplCriada(c)?' supl-criada':'')+'">'+
       '<td class="supl-lider">'+esc(g.lider||'—')+'</td><td>'+esc(g.os||'—')+'</td>'+
       g.v.map((v,i)=>'<td class="num'+(i===1?' tct-e':i===2?' tct-d':'')+'"'+det(g,i,v)+'>'+n(v)+'</td>').join('')+'<td class="num"'+det(g,'t',g.t)+'>'+n(g.t)+'</td>'+
-      manual.map(m=>m[2] ? '<td class="supl-ed'+(m[0]==='obs'?' supl-obs':'')+'" contenteditable="true" spellcheck="false" data-supl-k="'+esc(k)+'" data-supl-f="'+m[0]+'">'+esc(suplDataCurta(c[m[0]]))+'</td>' : '<td>'+esc((fixos.get(String(g.os))||{})[m[0]]||'')+'</td>').join('')+'</tr>';
+      manual.map(m=>m[2] ? '<td class="supl-ed'+(m[0]==='obs'?' supl-obs':'')+'" contenteditable="true" spellcheck="false" data-supl-k="'+esc(k)+'" data-supl-f="'+m[0]+'">'+esc(suplDataCurta(c[m[0]]))+'</td>' : '<td>'+esc((fixos.get(String(g.os))||{})[m[0]]||'')+'</td>').join('')+(evo ? celEvo(inicial(g), g.t) : '')+'</tr>';
   });
-  if (!rows.length) h += '<tr><td colspan="'+(fix+SUPL_COLS.length+1+manual.length)+'">Sem pendências para os meses e filtros selecionados.</td></tr>';
+  if (!rows.length) h += '<tr><td colspan="'+nCols+'">Sem pendências para os meses e filtros selecionados.</td></tr>';
+  // OS que tinham pendência na partida e hoje não têm mais (só aparecem com a evolução visível)
+  if (evo) zeradas.forEach(g=>{
+    const k = g.projeto+'|'+g.os, c = Object.assign({}, SUPL_SEED[k], campos[k]);
+    h += '<tr class="supl-zerada"><td class="supl-lider">'+esc(g.lider||'—')+'</td><td>'+esc(g.os||'—')+'</td>'+
+      g.v.map((v,i)=>'<td class="num'+(i===1?' tct-e':i===2?' tct-d':'')+'"></td>').join('')+'<td class="num">0</td>'+
+      manual.map(m=>'<td'+(m[0]==='obs'?' class="supl-obs"':'')+'>'+esc(m[2] ? suplDataCurta(c[m[0]]) : (fixos.get(String(g.os))||{})[m[0]]||'')+'</td>').join('')+celEvo(g.t, 0)+'</tr>';
+  });
   const vazio = '<td class="supl-nada" colspan="'+manual.length+'"></td>';
-  h += '<tr class="supl-total"><td colspan="'+fix+'">Total Geral</td>'+tot.map((v,i)=>'<td class="num'+(i===1?' tct-e':i===2?' tct-d':'')+'"'+det(null,i,v)+'>'+suplFmt(v)+'</td>').join('')+'<td class="num"'+det(null,'t',totG)+'>'+suplFmt(totG)+'</td>'+vazio+'</tr>';
+  h += '<tr class="supl-total"><td colspan="'+fix+'">Total Geral</td>'+tot.map((v,i)=>'<td class="num'+(i===1?' tct-e':i===2?' tct-d':'')+'"'+det(null,i,v)+'>'+suplFmt(v)+'</td>').join('')+'<td class="num"'+det(null,'t',totG)+'>'+suplFmt(totG)+'</td>'+vazio+colsEvo('<td class="num">'+suplFmt(totIni)+'</td><td class="num">'+suplDif(totG-totIni)+'</td>')+'</tr>';
   // quem responde por cada pendencia e o percentual de cada uma no total
   const rot = t => '<td class="supl-rot" colspan="'+fix+'">'+t+'</td>';
-  h += '<tr class="supl-resp">'+rot('Responsável')+'<td>'+esc(SUPL_COLS[0][2])+'</td><td class="tct-e tct-d" colspan="2">TCT</td><td>'+esc(SUPL_COLS[3][2])+'</td><td>'+esc(SUPL_COLS[4][2]||'—')+'</td><td></td>'+vazio+'</tr>';
-  h += '<tr class="supl-resp supl-pct">'+rot('% do total')+'<td>'+pct(tot[0])+'</td><td class="tct-e tct-d tct-base" colspan="2">'+pct(tot[1]+tot[2])+'</td><td>'+pct(tot[3])+'</td><td>'+pct(tot[4])+'</td><td>'+(totG?'100%':'')+'</td>'+vazio+'</tr>';
+  h += '<tr class="supl-resp">'+rot('Responsável')+'<td>'+esc(SUPL_COLS[0][2])+'</td><td class="tct-e tct-d" colspan="2">TCT</td><td>'+esc(SUPL_COLS[3][2])+'</td><td>'+esc(SUPL_COLS[4][2]||'—')+'</td><td></td>'+vazio+colsEvo('<td></td><td></td>')+'</tr>';
+  h += '<tr class="supl-resp supl-pct">'+rot('% do total')+'<td>'+pct(tot[0])+'</td><td class="tct-e tct-d tct-base" colspan="2">'+pct(tot[1]+tot[2])+'</td><td>'+pct(tot[3])+'</td><td>'+pct(tot[4])+'</td><td>'+(totG?'100%':'')+'</td>'+vazio+colsEvo('<td></td><td>'+(totIni ? (totG<totIni?'-':'+')+Math.round(Math.abs(totG-totIni)/totIni*100)+'%' : '')+'</td>')+'</tr>';
   h += '</tbody></table></div>';
   // quadros-resumo abaixo da tabela, com opcao de ocultar
   if (SUPL_EXPORT) return h+(SUPL_RES_FECHADO ? '' : '<div>'+suplResumoHTML()+'</div>');
