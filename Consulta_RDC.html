@@ -946,6 +946,9 @@ tr.medido-row td, tr.medido-row td *{font-weight:800 !important;}
 .bm-box.bm-resp-sum th,.bm-box.bm-resp-sum td{white-space:nowrap;}
 .bm-box.bm-resp-sum th{text-align:center;}
 .bm-sum-ctl{margin:12px 0 6px;}
+.bm-ver{font-family:inherit;font-size:13px;font-weight:800;line-height:1.2;padding:8px 16px;border-radius:8px;border:2px solid #12305a;background:#12305a;color:#fff;cursor:pointer;box-shadow:0 2px 5px rgba(4,35,65,.25);}
+.bm-ver.off{background:#FFD83D;border-color:#b98a00;color:#2b2000;}
+.bm-ver:hover{filter:brightness(1.08);}
 .bm-box.bm-resp-sum td.bm-obs{white-space:pre-wrap;text-align:left;min-width:260px;max-width:420px;cursor:text;outline:none;}
 .bm-box.bm-resp-sum tr.bm-r td.bm-obs{background:#fffdf3;}
 .bm-box.bm-resp-sum td.bm-obs:focus{box-shadow:inset 0 0 0 2px #12305a;}
@@ -5932,7 +5935,7 @@ function renderBmResumo(){
     if (b.empty) h += '<tr class="bm-r"><td colspan="'+cols.length+'">Sem pendências nos meses selecionados.</td></tr>';
     return h+'</tbody></table></div>';
   };
-  const chip = (k, lbl) => '<button type="button" class="evol-quick'+(BM_HIDE[k]?' bm-off':'')+'" data-bm-hide="'+k+'" title="Mostrar / ocultar esta coluna de valores (vale também para imagem, tabela copiada e Excel)">'+(BM_HIDE[k]?'🚫 ':'👁 ')+lbl+'</button>';
+  const chip = (k, lbl) => '<button type="button" class="bm-ver'+(BM_HIDE[k]?' off':'')+'" data-bm-hide="'+k+'" title="Mostrar / ocultar esta coluna (vale também para imagem, tabela copiada e Excel)">'+(BM_HIDE[k]?'▶ Mostrar ':'▲ Ocultar ')+lbl+'</button>';
   return '<div class="bm-head"><b>'+esc(BM_TITLE)+'</b><span class="bm-acts">'+
     chip('resp','Responsável')+chip('d','Saldo Pendente (milhões)')+chip('r','R$ Pendente')+
     (!BM_HIDE.resp && Object.keys(BM_RESP).length ? '<button type="button" class="evol-quick" data-bm-resp-reset="1" title="Apaga os responsáveis que você definiu e volta ao cadastrado">↺ Responsável cadastrado</button>' : '')+
@@ -6183,7 +6186,7 @@ function bmRespResumoHTML(){
   const acao = (a, lbl, tit) => btn('data-bm-sumacao="'+a+'"', false, lbl, tit);
   const ctl = '<div class="bm-filters bm-sum-ctl"><div class="bm-fg"><span>Resumo</span>'+btn('data-bm-sumdet="1"', BM_SUM.det, '☰ Por modalidade', 'Cada responsável com as linhas RATEIO / FAD / FIA')+btn('data-bm-sumdet="0"', !BM_SUM.det, 'Σ Somado', 'Uma linha por responsável, já somada')+'</div>'+
     '<div class="bm-fg"><span>Somar</span>'+BM_MODS.map(k=>{ const on = !BM_SUM.off.includes(k); return btn('data-bm-summod="'+k+'"', on, (on?'✔ ':'')+k, 'Incluir / tirar '+k+' da soma do resumo'); }).join('')+'</div>'+
-    '<div class="bm-fg"><span>Mostrar</span>'+btn('data-bm-sumver="meses"', BM_SUM_VER.meses, (BM_SUM_VER.meses?'✔ ':'▶ ')+'Meses', 'Abrir / ocultar as colunas dos meses (BM)')+btn('data-bm-sumver="obs"', BM_SUM_VER.obs, (BM_SUM_VER.obs?'✔ ':'▶ ')+'Observações', 'Abrir / ocultar a coluna de observações (o texto continua salvo)')+'</div>'+
+    '<div class="bm-fg">'+[['meses','Meses','Abrir / ocultar as colunas dos meses (BM)'],['obs','Observações','Abrir / ocultar a coluna de observações (o texto continua salvo)']].map(o=>'<button type="button" class="bm-ver'+(BM_SUM_VER[o[0]]?'':' off')+'" data-bm-sumver="'+o[0]+'" title="'+o[2]+'">'+(BM_SUM_VER[o[0]]?'▲ Ocultar ':'▶ Mostrar ')+o[1]+'</button>').join('')+'</div>'+
     '<div class="bm-fg"><span>Enviar o resumo</span>'+acao('img','📷 Imagem (e-mail)','Copia o resumo como imagem, no tamanho de e-mail')+acao('copy','📋 Copiar','Copia o resumo como tabela formatada')+acao('excel','📊 Excel','Baixa o resumo em .xlsx')+acao('print','🖨 Imprimir','Imprime só o resumo')+'</div></div>';
   const cls = l => l.tipo==='tot' ? 'bm-t' : l.tipo==='grp' ? 'bm-m' : 'bm-r';
   const rot = l => l.tipo==='grp' || l.tipo==='resp' ? '<span class="bm-resp-chip '+bmRespCls(l[0])+'">'+l[0]+'</span>' : esc(l[0]);
