@@ -160,7 +160,11 @@ body.printing #print-content .supl-pk .supl-pc{font-size:12px !important;}
 .supl-acoes{display:inline-flex;gap:8px;flex-wrap:wrap;}
 .supl-tbl td[data-supl-det]{cursor:pointer;}
 .supl-tbl td[data-supl-det]:hover{text-decoration:underline;background:#fff4c2 !important;}
-body.printing #print-content .pg-supl .supl-wrap{overflow:visible;}
+body.printing #print-content .pg-supl .supl-wrap{overflow:visible;width:max-content;min-width:100%;}
+body.printing #print-content .pg-supl .pk-panel, body.printing #print-content .pg-supl .pk-grp, body.printing #print-content .pg-supl .pk-tile{box-shadow:none !important;background-image:none !important;}
+body.printing #print-content .pg-supl .pk-panel{background-color:#eef1f6;}
+body.printing #print-content .pg-supl .pk-tile{background-color:#fff;}
+body.printing #print-content .pg-supl .pk-main{background-color:#fff8e6;}
 #supl-resumo.fechado{display:none;}
 .supl-tog{margin-top:4px;}
 .supl-cards{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px;}
@@ -2717,7 +2721,7 @@ function renderSuplHTML(tab){
   const det = (g,c,v) => Math.round(v) ? ' data-supl-det="'+esc((g ? g.projeto+'|'+g.lider+'|'+g.os : '*')+'#'+c)+'" title="Clique para ver o detalhe"' : '';
   const titulo = 'Resumo '+(proj==='GERAL'?'Geral':proj)+' - Controle das Suplementações (em '+suplRot()+')';
   SUPL_ROWS = rows;
-  let h = semLider ? '<div class="supl-aviso">O nome do <b>Líder</b> vem da planilha: carregue-a de novo (Selecionar Base / Atualizar dados) para preenchê-lo.</div>' : '';
+  let h = semLider && !SUPL_EXPORT ? '<div class="supl-aviso">O nome do <b>Líder</b> vem da planilha: carregue-a de novo (Selecionar Base / Atualizar dados) para preenchê-lo.</div>' : '';
   h += '<div id="supl-avanco">'+suplAvancoHTML()+'</div>';
   if (!SUPL_EXPORT) h += suplFiltrosHTML(opcoes)+'<div class="charts-tog supl-tog supl-barra"><button type="button" data-supl-obs>'+(SUPL_OBS_OCULTA?'▼ Mostrar observações':'▲ Ocultar observações')+'</button>'+suplBotoesHTML()+suplUnidadeHTML()+'</div>';
   h += '<div class="supl-wrap"><table class="supl-tbl"><colgroup>'+suplRoles().map(r=>'<col style="width:'+(getSavedColWidth('supl',r)||SUPL_W[r])+'px">').join('')+'</colgroup><thead><tr><th class="supl-title" colspan="'+(fix+SUPL_COLS.length+1+manual.length)+'">'+titulo+'</th></tr><tr>'+
@@ -7442,7 +7446,7 @@ async function copyCurrentTabAsImage(opt){
   try {
     EXPORT_CONTEXT = true;
     const principal = !resumo && ['MOBILE_PENDENTE','EVOL','PEND'].indexOf(proj)===-1 && proj.indexOf('SUPL_')!==0;
-    container.innerHTML = '<div class="print-page'+(principal ? ' pg-main' : '')+(resumo ? ' pg-resumo' : '')+'"><div class="print-page-fit"> ' +
+    container.innerHTML = '<div class="print-page'+(principal ? ' pg-main' : '')+(resumo ? ' pg-resumo' : '')+(proj.indexOf('SUPL_')===0 ? ' pg-supl' : '')+'"><div class="print-page-fit"> ' +
       (proj.indexOf('SUPL_')===0 ? suplExportHTML(proj) :
       proj==='MOBILE_PENDENTE' ? renderMobilePendenteHTML() + (temNota(proj) ? renderFreeNoteHTML(proj) : '') :   // caixa de observacoes vazia nao vai na imagem
         proj==='EVOL' ? renderEvolHTML(true) + renderFreeNoteHTML(proj) :
@@ -7481,7 +7485,7 @@ async function copyCurrentTabAsImage(opt){
     // conteudo — mais estreito que isso escala pra cima (continua nitido), mais largo escala pra
     // baixo (fica mais leve) — e todas saem do mesmo tamanho, prontas pra colar em sequencia.
     const TARGET_PX_WIDTH = 1400;
-    const scale = Math.min(4, Math.max(1, TARGET_PX_WIDTH / pageEl.scrollWidth));
+    const scale = Math.min(4, Math.max(proj.indexOf('SUPL_')===0 ? 1.5 : 1, TARGET_PX_WIDTH / pageEl.scrollWidth));
     const canvas = await html2canvas(pageEl, { scale, backgroundColor: '#ffffff', width: pageEl.scrollWidth, windowWidth: pageEl.scrollWidth });
     const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
     try {
