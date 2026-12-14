@@ -2527,12 +2527,16 @@ function suplLinhas(){
   return SUPL_ROWS.map(g=>{ const k = g.projeto+'|'+g.os, c = Object.assign({}, SUPL_SEED[k], campos[k]);
     return { g, fs:g.v[1]+g.v[2], envio:temData(c.envio), exec:temData(c.exec) }; });
 }
+/* OS zeradas (sairam da lista desde a partida) contam como enviadas e executadas, pelo valor de Função + Saldo da partida */
+let SUPL_ZERADAS = [];
+function suplLinhasZeradas(){ return SUPL_ZERADAS.map(g=>({ g, fs:g.v[1]+g.v[2], envio:true, exec:true })).filter(x=>Math.round(x.fs)!==0); }
 function suplAvancoHTML(){
   const todas = suplLinhas(), linhas = todas.filter(x=>Math.round(x.fs)!==0);
   const soma = l => l.reduce((a,x)=>a+x.fs,0);
   const enviadas = linhas.filter(x=>x.envio), executadas = enviadas.filter(x=>x.exec);
   const tFS = soma(linhas), tEnv = soma(enviadas), tExe = soma(executadas), tG = todas.reduce((a,x)=>a+x.g.t,0);
-  const pEnv = tFS ? tEnv/tFS*100 : 0, pExe = tEnv ? tExe/tEnv*100 : 0;
+  const zer = suplLinhasZeradas(), tZ = soma(zer), nZ = zer.length;
+  const pEnv = tFS+tZ ? (tEnv+tZ)/(tFS+tZ)*100 : 0, pExe = tEnv+tZ ? (tExe+tZ)/(tEnv+tZ)*100 : 0;
   const at = k => 'data-supl-macro="'+k+'" title="Clique para ver o detalhe por líder"';
   const val = (v,p) => suplVal(v)+' <em class="supl-pc">'+Math.round(p)+'%</em>';
   const tiles = [
@@ -2540,18 +2544,19 @@ function suplAvancoHTML(){
     pkTile('pk-tct','A SUPLEMENTAR · '+suplRot(), suplVal(tFS), tG ? tFS/tG*100 : 0, 'Função + Saldo · '+linhas.length+' OS', at('sup'))
   ];
   const av = [
-    pkTile('pk-usm','1 · ENVIADO PELA TCT', val(tEnv,pEnv), pEnv, enviadas.length+' de '+linhas.length+' OS · falta enviar '+suplVal(tFS-tEnv), at('envio')),
-    pkTile('pk-exec','2 · EXECUTADO PELA USM', val(tExe,pExe), pExe, executadas.length+' de '+enviadas.length+' OS · falta executar '+suplVal(tEnv-tExe), at('exec'))
+    pkTile('pk-usm','1 · ENVIADO PELA TCT', val(tEnv+tZ,pEnv), pEnv, (enviadas.length+nZ)+' de '+(linhas.length+nZ)+' OS · falta enviar '+suplVal(tFS-tEnv), at('envio')),
+    pkTile('pk-exec','2 · EXECUTADO PELA USM', val(tExe+tZ,pExe), pExe, (executadas.length+nZ)+' de '+(enviadas.length+nZ)+' OS · falta executar '+suplVal(tEnv-tExe), at('exec'))
   ];
   const grp = (cap, arr) => '<div class="pk-grp"><div class="pk-grp-cap">'+cap+'</div><div class="pk-row pk-auto" style="--pkn:'+arr.length+'">'+arr.join('')+'</div></div>';
   const fora = linhas.filter(x=>x.exec && !x.envio);
   return '<div class="supl-pk"><div class="pk-panel"><div class="pk-head"><span class="pk-live"></span>PAINEL · SUPLEMENTAÇÕES</div><div class="pk-groups">'+
-    grp('TOTAIS', tiles)+grp('AVANÇO · FUNÇÃO + SALDO', av)+'</div></div></div>'+
+    grp('TOTAIS', tiles)+grp('AVANÇO · FUNÇÃO + SALDO'+(nZ ? ' · INCLUI '+nZ+' OS ZERADAS ('+suplVal(tZ)+')' : ''), av)+'</div></div></div>'+
     (fora.length ? '<div class="supl-aviso">'+fora.length+' OS com data de execução e sem data de envio ('+suplVal(soma(fora))+') não entram no cartão 2.</div>' : '');
 }
 /* detalhe macro (por líder) de cada cartao do painel */
 function suplMacro(k){
-  const todas = suplLinhas(), linhas = todas.filter(x=>Math.round(x.fs)!==0);
+  const todas = suplLinhas(), zer = k==='envio' || k==='exec' ? suplLinhasZeradas() : [];
+  const linhas = todas.filter(x=>Math.round(x.fs)!==0).concat(zer);
   const porLider = l => { const m = new Map(); l.forEach(x=>{ const n = x.g.lider || '(carregue a planilha para ver o líder)'; if (!m.has(n)) m.set(n, []); m.get(n).push(x); }); return [...m.entries()]; };
   const soma = (l, fn) => l.reduce((a,x)=>a+fn(x),0);
   const p = (v,t) => t ? Math.round(v/t*100)+'%' : '—';
@@ -2588,7 +2593,8 @@ function suplResumoHTML(){
   const semData = SUPL_ROWS.filter(g=>!criadas.includes(g));
   const comFS = l => l.filter(g=>Math.round(fs(g))!==0).length;
   const p = (v,t) => t ? Math.round(v/t*100)+'%' : '';
-  const card = (cls, titulo, l) => '<div class="supl-card '+cls+'"><span>'+titulo+'</span><b>'+suplVal(soma(l,fs))+'</b><small>Pendência de Função + Saldo · '+comFS(l)+' OS · '+p(soma(l,fs),totFS)+'</small></div>';
+  const zer = suplLinhasZeradas(), tZ = zer.reduce((a,x)=>a+x.fs,0);
+  const card = (cls, titulo, l, ex, nEx) => '<div class="supl-card '+cls+'"><span>'+titulo+'</span><b>'+suplVal(soma(l,fs)+ex)+'</b><small>Pendência de Função + Saldo · '+(comFS(l)+nEx)+' OS · '+p(soma(l,fs)+ex,totFS+tZ)+(nEx ? ' · inclui '+nEx+' OS zeradas' : '')+'</small></div>';
   const porSt = new Map();
   SUPL_ROWS.forEach(g=>{ const st = (fixos.get(String(g.os))||{}).stsup || 'Sem suplementação'; if (!porSt.has(st)) porSt.set(st, []); porSt.get(st).push(g); });
   const linhas = [...porSt.entries()].sort((a,b)=>soma(b[1],g=>g.t)-soma(a[1],g=>g.t))
@@ -2596,7 +2602,7 @@ function suplResumoHTML(){
   const resp = SUPL_COLS.map((c,i)=>[c[2], c[1], soma(SUPL_ROWS, g=>g.v[i])]);
   const linhasResp = [[resp[0][0], resp[0][1], resp[0][2]], ['TCT','Pendência de Função + Saldo', totFS], [resp[3][0], resp[3][1], resp[3][2]], [resp[4][0]||'—', resp[4][1], resp[4][2]]]
     .map(r=>'<tr><td class="l">'+esc(r[0])+'</td><td class="l">'+esc(r[1])+'</td><td>'+suplFmt(r[2])+'</td><td>'+p(r[2],totG)+'</td></tr>').join('');
-  return '<div class="supl-cards">'+card('ok','✔ Suplementação criada (com data de execução)', criadas)+card('pend','⏳ Ainda sem data de execução', semData)+'</div>'+
+  return '<div class="supl-cards">'+card('ok','✔ Suplementação criada (com data de execução ou OS zerada)', criadas, tZ, zer.length)+card('pend','⏳ Ainda sem data de execução', semData, 0, 0)+'</div>'+
     '<div class="supl-quadros"><table class="supl-q">'+suplCols('suplq1', SUPL_Q1)+'<thead><tr><th>Status da Suplementação</th><th>OS</th><th>Função + Saldo</th><th>Total Geral</th><th>%</th></tr></thead><tbody>'+linhas+
     '<tr class="t"><td class="l">Total</td><td>'+SUPL_ROWS.length+'</td><td class="fs">'+suplFmt(totFS)+'</td><td>'+suplFmt(totG)+'</td><td>100%</td></tr></tbody></table>'+
     '<table class="supl-q">'+suplCols('suplq2', SUPL_Q2)+'<thead><tr><th>Responsável</th><th>Pendência</th><th>'+suplRot()+'</th><th>%</th></tr></thead><tbody>'+linhasResp+
@@ -2770,6 +2776,7 @@ function renderSuplHTML(tab){
   const atuais = new Set(rows.map(g=>g.projeto+'|'+g.os));
   const zeradas = base.filter(g=>!atuais.has(g.projeto+'|'+g.os)).sort((a,b)=>b.t-a.t);
   const totIni = base.reduce((a,g)=>a+g.t,0);
+  SUPL_ZERADAS = zeradas;
   const colsEvo = v => evo ? v : '';
   const celEvo = (b,a) => colsEvo('<td class="num supl-ini">'+n(b)+'</td><td class="num supl-evo">'+suplDif(a-b)+'</td>');
   const nCols = fix+SUPL_COLS.length+1+manual.length+(evo?2:0);
