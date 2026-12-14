@@ -945,6 +945,8 @@ tr.medido-row td, tr.medido-row td *{font-weight:800 !important;}
 .bm-box.bm-resp-sum table{width:auto;min-width:480px;}
 .bm-box.bm-resp-sum th,.bm-box.bm-resp-sum td{white-space:nowrap;}
 .bm-box.bm-resp-sum th{text-align:center;}
+.bm-sum-ctl{margin:12px 0 6px;}
+.bm-resp-sum{margin-top:0;}
 .bm-note{font-size:11.5px;color:var(--text-muted);margin:6px 2px 0;}
 .bm-filters{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 22px;margin:0 0 10px;padding:8px 12px;background:var(--surface);border:1px solid var(--border);border-radius:10px;}
 .bm-fg{display:flex;flex-wrap:wrap;align-items:center;gap:6px;}
@@ -5968,8 +5970,8 @@ function bmRenderCanvas(model, o){
   if (sum){
     let yy = y + rowsN*RH + 18, x = M;
     sum.head.forEach((t,i)=>{ cell(x, yy, sum.w[i], GREEN, t, '#042341', '700', 'center'); x += sum.w[i]; }); yy += RH;
-    sum.rows.forEach(r=>{ const tot = r[0]==='Total', rc = BM_RESP_COR[r[0]]; x = M;
-      r.forEach((t,i)=>{ cell(x, yy, sum.w[i], tot ? NAVY : (!i && rc) ? rc[0] : '#ffffff', t, tot ? '#ffffff' : (!i && rc) ? rc[1] : '#1b2a3a', (tot||!i) ? '700' : '400', 'center'); x += sum.w[i]; }); yy += RH; });
+    sum.rows.forEach(r=>{ const tot = r.tipo==='tot', grp = r.tipo==='grp', rc = BM_RESP_COR[r[0]]; x = M;
+      r.forEach((t,i)=>{ cell(x, yy, sum.w[i], tot ? NAVY : (!i && rc) ? rc[0] : grp ? GREY : '#ffffff', t, tot ? '#ffffff' : (!i && rc) ? rc[1] : '#1b2a3a', (tot||grp||(!i && rc)) ? '700' : '400', 'center'); x += sum.w[i]; }); yy += RH; });
   }
   cx.fillStyle = '#5b6b7c'; cx.font = font(11); cx.textAlign = 'left'; cx.fillText('BM = Jun/26 → BM-22.'+(BM_HIDE.d ? '' : '  Saldo Pendente = valor pendente do BM, em milhões de R$.'), M, height - M + 4);
   return cv;
@@ -6011,8 +6013,8 @@ function bmMailBuild(o){
   if (sum){
     h += '</table><br><table style="border-collapse:collapse;'+ft+'"><tr>'+sum.head.map(t=>td(esc(t),'center','#92D050','#042341',true)).join('')+'</tr>';
     tsv += '\n'+sum.head.join('\t')+'\n';
-    sum.rows.forEach(r=>{ const tot = r[0]==='Total', rc = BM_RESP_COR[r[0]];
-      h += '<tr>'+r.map((t,i)=>td(esc(t),'center', tot ? '#12305a' : (!i && rc) ? rc[0] : '#ffffff', tot ? '#ffffff' : (!i && rc) ? rc[1] : '#1b2a3a', tot || !i)).join('')+'</tr>';
+    sum.rows.forEach(r=>{ const tot = r.tipo==='tot', grp = r.tipo==='grp', rc = BM_RESP_COR[r[0]];
+      h += '<tr>'+r.map((t,i)=>td(esc(t),'center', tot ? '#12305a' : (!i && rc) ? rc[0] : grp ? '#d9d9d9' : '#ffffff', tot ? '#ffffff' : (!i && rc) ? rc[1] : '#1b2a3a', tot || grp || (!i && !!rc))).join('')+'</tr>';
       tsv += r.join('\t')+'\n'; });
   }
   return { h:h+'</table>', tsv };
@@ -6055,7 +6057,7 @@ function bmExportXlsx(){
     blocks.forEach((b,bi)=>{ if (bi) row.push(t('',0)); row = row.concat(b[i] || cols.map(()=>t('',0))); });
     rows.push(row);
   }
-  if (!BM_HIDE.resp){ const r = bmRespResumo(); rows.push([], r.head.map(x=>t(x, S.hd))); r.rows.forEach(l=>rows.push(l.map((x,i)=>t(x, l[0]==='Total' ? S.tTxt : S.txt)))); }
+  if (!BM_HIDE.resp){ const r = bmRespResumo(); rows.push([], r.head.map(x=>t(x, S.hd))); r.rows.forEach(l=>rows.push(l.map(x=>t(x, l.tipo==='tot' ? S.tTxt : l.tipo==='grp' ? S.m : S.txt)))); }
   const wById = { a:14, b:10, resp:14, d:34, r:18 }, widths = [];
   model.forEach((b,bi)=>{ if (bi) widths.push(3); cols.forEach(c=>widths.push(wById[c.id])); });
   xlsxDownload([{ name:BM_TITLE, rows, widths }], BM_TITLE+'.xlsx');
@@ -6107,18 +6109,30 @@ function bmRespModel(){
     return Object.assign({}, b, { items });
   });
 }
-// resuminho: R$ por responsável, em cada contrato exibido e, ao lado, em cada mês (BM)
+// resuminho: R$ por responsável, em cada contrato exibido e, ao lado, em cada mês (BM); pode abrir em linhas RATEIO / FAD / FIA
+// e escolher o que entra na soma (fica salvo neste navegador)
+const BM_SUM = (function(){ const d = { det:true, off:[] }; try { const s = JSON.parse(localStorage.getItem('bmSum')); if (s){ d.det = s.det!==false; if (Array.isArray(s.off)) d.off = s.off; } } catch(e){} return d; })();
+const bmSumMods = () => BM_MODS.filter(k=>!BM_SUM.off.includes(k));
 function bmRespResumo(){
-  const base = bmRespBase();
+  const base = bmRespBase(), mods = bmSumMods();
   const marc = ['MOA','PCI'].filter(u=>BM_VIEW.units[u]), cont = marc.length ? marc : ['MOA','PCI'];
-  const val = (c, r) => Object.values(base[c]).filter(x=>!r || x.resp===r).reduce((a,x)=>a+x.rs,0);
-  const noMes = (m, r) => cont.reduce((a,c)=>a+BM_MODS.reduce((b,k)=>{ const x = base[c][m+'|'+k]; return b+(x && (!r || x.resp===r) ? x.rs : 0); },0),0);
-  const meses = bmMonths().filter(m=>Math.round(noMes(m,''))!==0);
-  const tot = cont.reduce((a,c)=>a+val(c),0);
-  const lin = (rot, r) => { const t = cont.reduce((a,c)=>a+val(c,r),0);
-    return [rot].concat(cont.length>1 ? cont.map(c=>bmFmtRS(val(c,r))) : [], [bmFmtRS(t), tot ? Math.round(t/tot*100)+'%' : '—'], meses.map(m=>bmFmtRS(noMes(m,r)))); };
-  return { head:['Responsável'].concat(cont.length>1 ? cont.map(c=>c+' (R$)') : [], [(cont.length>1 ? 'Total' : cont[0])+' (R$)', '%'], meses.map(m=>m.toLowerCase()+' · '+bmNum(m))),
-    rows:BM_RESP_OPC.map(r=>lin(r, r)).concat([lin('Total', '')]), w:[130].concat(cont.length>1 ? cont.map(()=>130) : [], [140, 70], meses.map(()=>112)) };
+  // r = responsável ('' = todos), ks = modalidades, ms = meses
+  const soma = (cs, r, ks, ms) => cs.reduce((a,c)=>a+ms.reduce((b,m)=>b+ks.reduce((t,k)=>{ const x = base[c][m+'|'+k]; return t+(x && (!r || x.resp===r) ? x.rs : 0); },0),0),0);
+  const todos = bmMonths(), meses = todos.filter(m=>Math.round(soma(cont,'',mods,[m]))!==0);
+  const tot = soma(cont, '', mods, todos);
+  const lin = (rot, r, ks, tipo) => {
+    const t = soma(cont, r, ks, todos), f = v => tipo==='mod' && !Math.round(v) ? '—' : bmFmtRS(v);
+    const l = [rot].concat(cont.length>1 ? cont.map(c=>f(soma([c],r,ks,todos))) : [], [f(t), tot && (tipo!=='mod' || Math.round(t)) ? Math.round(t/tot*100)+'%' : '—'], meses.map(m=>f(soma(cont,r,ks,[m]))));
+    l.tipo = tipo; l.vazio = !Math.round(t); return l;
+  };
+  const rows = [];
+  BM_RESP_OPC.forEach(r=>{ rows.push(lin(r, r, mods, BM_SUM.det ? 'grp' : 'resp'));
+    if (BM_SUM.det) mods.forEach(k=>{ const l = lin(k, r, [k], 'mod'); if (!l.vazio) rows.push(l); }); });
+  rows.push(lin('Total', '', mods, 'tot'));
+  if (BM_SUM.det && mods.length>1) mods.forEach(k=>rows.push(lin(k, '', [k], 'mod')));
+  const parcial = mods.length<BM_MODS.length ? ' ('+mods.join(' + ')+')' : '';
+  return { head:['Responsável'+parcial].concat(cont.length>1 ? cont.map(c=>c+' (R$)') : [], [(cont.length>1 ? 'Total' : cont[0])+' (R$)', '%'], meses.map(m=>m.toLowerCase()+' · '+bmNum(m))),
+    rows, w:[parcial ? 190 : 130].concat(cont.length>1 ? cont.map(()=>130) : [], [140, 70], meses.map(()=>112)) };
 }
 function bmRespCel(it){
   if (!it.resp) return '—';
@@ -6128,9 +6142,22 @@ function bmRespCel(it){
 }
 function bmRespResumoHTML(){
   const r = bmRespResumo();
-  return '<div><div class="bm-box bm-resp-sum"><table class="bm-tbl-sum"><thead><tr>'+r.head.map(t=>'<th>'+esc(t)+'</th>').join('')+'</tr></thead><tbody>'+
-    r.rows.map(l=>'<tr class="'+(l[0]==='Total'?'bm-t':'bm-r')+'">'+l.map((t,i)=>'<td style="text-align:center">'+(!i && l[0]!=='Total' ? '<span class="bm-resp-chip '+bmRespCls(t)+'">'+t+'</span>' : esc(t))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></div>';
+  const btn = (attr, on, lbl, tit) => '<button type="button" class="evol-quick'+(on?' bm-on':'')+'" '+attr+' title="'+tit+'">'+lbl+'</button>';
+  const ctl = '<div class="bm-filters bm-sum-ctl"><div class="bm-fg"><span>Resumo</span>'+btn('data-bm-sumdet="1"', BM_SUM.det, '☰ Por modalidade', 'Cada responsável com as linhas RATEIO / FAD / FIA')+btn('data-bm-sumdet="0"', !BM_SUM.det, 'Σ Somado', 'Uma linha por responsável, já somada')+'</div>'+
+    '<div class="bm-fg"><span>Somar</span>'+BM_MODS.map(k=>{ const on = !BM_SUM.off.includes(k); return btn('data-bm-summod="'+k+'"', on, (on?'✔ ':'')+k, 'Incluir / tirar '+k+' da soma do resumo'); }).join('')+'</div></div>';
+  const cls = l => l.tipo==='tot' ? 'bm-t' : l.tipo==='grp' ? 'bm-m' : 'bm-r';
+  const rot = l => l.tipo==='grp' || l.tipo==='resp' ? '<span class="bm-resp-chip '+bmRespCls(l[0])+'">'+l[0]+'</span>' : esc(l[0]);
+  return '<div>'+ctl+'<div class="bm-box bm-resp-sum"><table class="bm-tbl-sum"><thead><tr>'+r.head.map(t=>'<th>'+esc(t)+'</th>').join('')+'</tr></thead><tbody>'+
+    r.rows.map(l=>'<tr class="'+cls(l)+'">'+l.map((t,i)=>'<td style="text-align:center">'+(i ? esc(t) : rot(l))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></div>';
 }
+document.addEventListener('click', e=>{
+  const d = e.target.closest && e.target.closest('[data-bm-sumdet]'), m = e.target.closest && e.target.closest('[data-bm-summod]');
+  if (!d && !m) return;
+  if (d) BM_SUM.det = d.dataset.bmSumdet==='1';
+  else { const k = m.dataset.bmSummod; if (!BM_SUM.off.includes(k) && bmSumMods().length===1) return; BM_SUM.off = BM_SUM.off.includes(k) ? BM_SUM.off.filter(x=>x!==k) : BM_SUM.off.concat(k); }
+  try { localStorage.setItem('bmSum', JSON.stringify(BM_SUM)); } catch(_){}
+  bmRerender();
+});
 document.addEventListener('click', e=>{
   if (!(e.target.closest && e.target.closest('[data-bm-resp-reset]'))) return;
   if (!confirm('Apagar os responsáveis que você definiu e voltar ao cadastrado?')) return;
