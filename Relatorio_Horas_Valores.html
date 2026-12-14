@@ -935,8 +935,6 @@ tr.medido-row td, tr.medido-row td *{font-weight:800 !important;}
 .bm-box tr.bm-t td{background:var(--navy);color:#fff;font-weight:800;padding:6px 10px;}
 #bm-resumo table.bm-tbl th,#bm-resumo table.bm-tbl td{text-align:center;}
 #bm-resumo table.bm-tbl tr.bm-r td{padding-left:10px;}
-.bm-resp-sec{margin-top:18px;}
-.bm-resp-sec .bm-head{margin-bottom:8px;}
 .bm-resp-sel{font:inherit;font-weight:800;font-size:11.5px;border:1px solid #b9c6d6;border-radius:6px;padding:1px 4px;cursor:pointer;max-width:100%;}
 .bm-resp-chip{display:inline-block;font-weight:800;font-size:11.5px;border-radius:6px;padding:1px 8px;}
 .bm-resp-sel.r-tct,.bm-resp-chip.r-tct{background:#FCE4D6;color:#9c4a00;}
@@ -945,6 +943,7 @@ tr.medido-row td, tr.medido-row td *{font-weight:800 !important;}
 .bm-resp-sel.man{border:2px solid #12305a;}
 .bm-resp-sum{margin-top:12px;display:inline-block;}
 .bm-box.bm-resp-sum table{width:auto;min-width:480px;}
+.bm-box.bm-resp-sum th,.bm-box.bm-resp-sum td{white-space:nowrap;}
 .bm-box.bm-resp-sum th{text-align:center;}
 .bm-note{font-size:11.5px;color:var(--text-muted);margin:6px 2px 0;}
 .bm-filters{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 22px;margin:0 0 10px;padding:8px 12px;background:var(--surface);border:1px solid var(--border);border-radius:10px;}
@@ -5827,7 +5826,8 @@ const bmAllMonths = () => DISPLAY_MONTHS.slice().sort((a,b)=>mesKey(a)-mesKey(b)
 const bmMonths = () => bmAllMonths().filter(m=>BM_VIEW.off.indexOf(m)===-1);
 function bmValues(d, mes){ return { RATEIO:(d.rateioTotal[mes]||{rs:0}).rs, FAD:(d.totalGeral[mes]||{rs:0}).rs, FIA:(d.fiaTotal[mes]||{rs:0}).rs }; }
 // modelo unico (tela, imagem, tabela copiada e Excel usam o mesmo): por unidade, itens {k: m (mes) | r (modalidade) | t (total) | tr (total da modalidade), a, b, rs}
-function bmModel(){
+function bmModel(){ return bmRespModel(); }
+function bmModelBase(){
   const meses = bmMonths();
   // GERAL segue o filtro de Contratos: so MOA ou so PCI marcado = GERAL soma so ele; os dois (ou nenhum) = MOA + PCI
   const marcados = ['MOA','PCI'].filter(u=>BM_VIEW.units[u]), srcGeral = marcados.length===1 ? marcados[0] : 'GERAL';
@@ -5897,8 +5897,8 @@ function bmPeriodTxt(){ const m = bmMonths(); if (!m.length) return 'nenhum per�
 const BM_H_D = 'Δ (BM − FR) Saldo Pendente (R$ milhões)', BM_H_R = 'R$ Pendente';
 const BM_HIDE = (function(){ try { return JSON.parse(localStorage.getItem('bmHide')) || { d:false, r:false }; } catch(e){ return { d:false, r:false }; } })();
 function bmCols(){
-  return [ { id:'a', h:'Período', al:'center' }, { id:'b', h:'N° BM', al:'center' }, { id:'d', h:BM_H_D, al:'center' }, { id:'r', h:BM_H_R, al:'center' } ]
-    .filter(c=> !(c.id==='d' && BM_HIDE.d) && !(c.id==='r' && BM_HIDE.r));
+  return [ { id:'a', h:'Período', al:'center' }, { id:'b', h:'N° BM', al:'center' }, { id:'resp', h:'Responsável', al:'center' }, { id:'d', h:BM_H_D, al:'center' }, { id:'r', h:BM_H_R, al:'center' } ]
+    .filter(c=> !(c.id==='resp' && BM_HIDE.resp) && !(c.id==='d' && BM_HIDE.d) && !(c.id==='r' && BM_HIDE.r));
 }
 const bmFmtK = v => (v/1e6).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});   // em milhoes de R$
 function bmCellTxt(it, id){
@@ -5916,19 +5916,20 @@ function renderBmResumo(){
       const cls = it.k==='m' ? 'bm-m' : it.k==='t' ? 'bm-t' : 'bm-r';
       const dbl = (it.k==='r' || it.k==='tr') ? ' data-bm-dbl="'+it.a+'|'+(it.mes||'')+'|'+b.src+'" title="Duplo clique: extrato por Fiscal (FA, descrição, quantidades e R$)"' : '';
       const tg = it.key ? ' data-bm-tg="'+it.key+'" data-bm-open="'+(it.open?1:0)+'" title="Clique para '+(it.open?'fechar':'abrir')+' RATEIO / FAD / FIA"' : '';
-      h += '<tr class="'+cls+'"'+dbl+tg+'>'+cols.map(c=>'<td'+(c.al==='right'?' class="num"':'')+'>'+(it.key && c.id==='a' ? '<span class="bm-tw">'+(it.open?'▼':'▶')+'</span>' : '')+esc(bmCellTxt(it, c.id))+'</td>').join('')+'</tr>';
+      h += '<tr class="'+cls+'"'+dbl+tg+'>'+cols.map(c=>'<td'+(c.al==='right'?' class="num"':'')+'>'+(c.id==='resp' ? bmRespCel(it) : (it.key && c.id==='a' ? '<span class="bm-tw">'+(it.open?'▼':'▶')+'</span>' : '')+esc(bmCellTxt(it, c.id)))+'</td>').join('')+'</tr>';
     });
     if (b.empty) h += '<tr class="bm-r"><td colspan="'+cols.length+'">Sem pendências nos meses selecionados.</td></tr>';
     return h+'</tbody></table></div>';
   };
   const chip = (k, lbl) => '<button type="button" class="evol-quick'+(BM_HIDE[k]?' bm-off':'')+'" data-bm-hide="'+k+'" title="Mostrar / ocultar esta coluna de valores (vale também para imagem, tabela copiada e Excel)">'+(BM_HIDE[k]?'🚫 ':'👁 ')+lbl+'</button>';
   return '<div class="bm-head"><b>'+esc(BM_TITLE)+'</b><span class="bm-acts">'+
-    chip('d','Saldo Pendente (milhões)')+chip('r','R$ Pendente')+
+    chip('resp','Responsável')+chip('d','Saldo Pendente (milhões)')+chip('r','R$ Pendente')+
+    (!BM_HIDE.resp && Object.keys(BM_RESP).length ? '<button type="button" class="evol-quick" data-bm-resp-reset="1" title="Apaga os responsáveis que você definiu e volta ao cadastrado">↺ Responsável cadastrado</button>' : '')+
     '<button type="button" class="evol-quick" data-bm-img="1" title="Copia o resumo como imagem nítida: cole no e-mail, no Teams ou no WhatsApp" style="font-weight:800">📷 Copiar imagem (e-mail / Teams)</button>'+
     '<button type="button" class="evol-quick" data-bm-copy="1" title="Copia o resumo como tabela formatada (para colar no corpo do e-mail ou no Excel)">📋 Copiar tabela</button>'+
     '<button type="button" class="evol-quick" data-bm-xls="1" title="Baixa o resumo em Excel (.xlsx)">📊 Exportar Excel</button></span></div>'+
     bmFiltersHTML()+
-    '<div class="bm-wrap">'+bmModel().map(box).join('')+'</div><div class="bm-note">'+esc(BM_NOTE)+' Saldo Pendente em milhões de R$. Segue o filtro de Meses do topo e os filtros acima; imagem, tabela copiada e Excel saem como está na tela.</div>'+bmRespHTML();
+    '<div class="bm-wrap">'+bmModel().map(box).join('')+'</div>'+(BM_HIDE.resp ? '' : bmRespResumoHTML())+'<div class="bm-note">'+esc(BM_NOTE)+' Saldo Pendente em milhões de R$. Segue o filtro de Meses do topo e os filtros acima; imagem, tabela copiada e Excel saem como está na tela.'+(BM_HIDE.resp ? '' : ' Responsável: escolha em cada linha (na linha do período vale para RATEIO / FAD / FIA); borda escura = definido por você, salvo neste navegador; sem escolha, vale o cadastrado.')+'</div>';
 }
 // 📷 imagem nítida (canvas): as duas unidades lado a lado, mesmas cores da tela
 function bmRenderCanvas(model, o){
@@ -5978,7 +5979,7 @@ async function bmCopyImage(btn){
   let msg = '';
   try {
     if (document.fonts && document.fonts.ready) await document.fonts.ready;
-    const blob = await new Promise(res=>bmRenderCanvas(bmModel()).toBlob(res,'image/png'));
+    const blob = await new Promise(res=>bmRenderCanvas(bmModel(), { summary:BM_HIDE.resp ? null : bmRespResumo() }).toBlob(res,'image/png'));
     try { await navigator.clipboard.write([ new ClipboardItem({ 'image/png':blob }) ]); msg = '✔ Imagem copiada! Cole no e-mail ou no Teams (Ctrl+V)'; }
     catch(clipErr){
       const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = BM_TITLE+'.png';
@@ -5990,7 +5991,7 @@ async function bmCopyImage(btn){
 }
 // 📋 tabela formatada (HTML com cores inline + TSV): cola direto no corpo do e-mail / Excel
 function bmMailBuild(o){
-  o = o || {}; const titulo = o.title || BM_TITLE, sum = o.summary || null;
+  o = o || {}; const titulo = o.title || BM_TITLE, sum = o.summary || (BM_HIDE.resp ? null : bmRespResumo());
   const model = o.model || bmModel(), cols = o.cols || bmCols(), n = cols.length, ft = 'font-family:Calibri,Arial,sans-serif;', bd = 'border:1px solid #c9d3df;';
   const td = (v, a, bg, col, bold) => '<td style="'+ft+bd+'font-size:10.5pt;padding:4px 9px;text-align:'+a+';background:'+bg+';color:'+col+';'+(bold?'font-weight:bold;':'')+'">'+v+'</td>';
   let h = '<table style="border-collapse:collapse;'+ft+'"><tr><td colspan="'+n+'" style="'+ft+'font-size:15pt;font-weight:bold;color:#12305a;padding:2px 0;">'+esc(titulo)+'</td></tr>'+
@@ -6037,6 +6038,7 @@ function bmExportXlsx(){
       rows.push(cols.map(c=>{
         if (c.id==='a') return t(it.a, it.k==='m' ? S.m : it.k==='t' ? S.tTxt : S.ind);
         if (c.id==='b') return t(it.b, it.k==='m' ? S.m : it.k==='t' ? S.tTxt : S.txt);
+        if (c.id==='resp') return t(it.resp||'—', it.k==='m' ? S.m : it.k==='t' ? S.tTxt : S.txt);
         if (z) return t('—', S.txt);
         const v = c.id==='d' ? it.rs/1e6 : it.rs;
         if (c.id==='r') return num(v, it.k==='m' ? 31 : it.k==='t' ? 33 : 32);   // sem casas decimais
@@ -6053,7 +6055,8 @@ function bmExportXlsx(){
     blocks.forEach((b,bi)=>{ if (bi) row.push(t('',0)); row = row.concat(b[i] || cols.map(()=>t('',0))); });
     rows.push(row);
   }
-  const wById = { a:14, b:10, d:34, r:18 }, widths = [];
+  if (!BM_HIDE.resp){ const r = bmRespResumo(); rows.push([], r.head.map(x=>t(x, S.hd))); r.rows.forEach(l=>rows.push(l.map((x,i)=>t(x, l[0]==='Total' ? S.tTxt : S.txt)))); }
+  const wById = { a:14, b:10, resp:14, d:34, r:18 }, widths = [];
   model.forEach((b,bi)=>{ if (bi) widths.push(3); cols.forEach(c=>widths.push(wById[c.id])); });
   xlsxDownload([{ name:BM_TITLE, rows, widths }], BM_TITLE+'.xlsx');
 }
@@ -6063,7 +6066,6 @@ function bmExportXlsx(){
 const BM_RESP_OPC = ['TCT','USM','TCT/USM'];
 const BM_RESP_COR = { 'TCT':['#FCE4D6','#9c4a00'], 'USM':['#DDEBF7','#1f4e79'], 'TCT/USM':['#E4DFEC','#5b3a8e'] };
 const BM_MODS = ['RATEIO','FAD','FIA'];
-const BM_RESP_TITLE = BM_TITLE+' — Responsabilidade das pendências';
 let BM_RESP = (function(){ try { return JSON.parse(localStorage.getItem('bmResp')||'{}')||{}; } catch(e){ return {}; } })();
 const bmRespSave = () => { try { localStorage.setItem('bmResp', JSON.stringify(BM_RESP)); } catch(e){} };
 const bmRespCls = r => r==='TCT' ? 'r-tct' : r==='USM' ? 'r-usm' : 'r-amb';
@@ -6089,7 +6091,7 @@ function bmRespBase(){
 }
 function bmRespModel(){
   const base = bmRespBase(), meses = bmMonths();
-  return bmModel().map(b=>{
+  return bmModelBase().map(b=>{
     const contratos = b.src==='GERAL' ? ['MOA','PCI'] : [b.src];
     const celulas = (ms, mods) => { const l = []; contratos.forEach(c=>ms.forEach(m=>mods.forEach(k=>{ const x = base[c][m+'|'+k]; if (x && Math.round(x.rs)!==0) l.push(x); }))); return l; };
     const items = b.items.map(it=>{
@@ -6105,70 +6107,34 @@ function bmRespModel(){
     return Object.assign({}, b, { items });
   });
 }
-// resuminho: R$ por responsável, em cada contrato exibido
+// resuminho: R$ por responsável, em cada contrato exibido e, ao lado, em cada mês (BM)
 function bmRespResumo(){
   const base = bmRespBase();
   const marc = ['MOA','PCI'].filter(u=>BM_VIEW.units[u]), cont = marc.length ? marc : ['MOA','PCI'];
   const val = (c, r) => Object.values(base[c]).filter(x=>!r || x.resp===r).reduce((a,x)=>a+x.rs,0);
+  const noMes = (m, r) => cont.reduce((a,c)=>a+BM_MODS.reduce((b,k)=>{ const x = base[c][m+'|'+k]; return b+(x && (!r || x.resp===r) ? x.rs : 0); },0),0);
+  const meses = bmMonths().filter(m=>Math.round(noMes(m,''))!==0);
   const tot = cont.reduce((a,c)=>a+val(c),0);
   const lin = (rot, r) => { const t = cont.reduce((a,c)=>a+val(c,r),0);
-    return [rot].concat(cont.length>1 ? cont.map(c=>bmFmtRS(val(c,r))) : [], [bmFmtRS(t), tot ? Math.round(t/tot*100)+'%' : '—']); };
-  return { head:['Responsável'].concat(cont.length>1 ? cont.map(c=>c+' (R$)') : [], [(cont.length>1 ? 'Total' : cont[0])+' (R$)', '%']),
-    rows:BM_RESP_OPC.map(r=>lin(r, r)).concat([lin('Total', '')]), w:[130].concat(cont.length>1 ? cont.map(()=>130) : [], [140, 70]) };
+    return [rot].concat(cont.length>1 ? cont.map(c=>bmFmtRS(val(c,r))) : [], [bmFmtRS(t), tot ? Math.round(t/tot*100)+'%' : '—'], meses.map(m=>bmFmtRS(noMes(m,r)))); };
+  return { head:['Responsável'].concat(cont.length>1 ? cont.map(c=>c+' (R$)') : [], [(cont.length>1 ? 'Total' : cont[0])+' (R$)', '%'], meses.map(m=>m.toLowerCase()+' · '+bmNum(m))),
+    rows:BM_RESP_OPC.map(r=>lin(r, r)).concat([lin('Total', '')]), w:[130].concat(cont.length>1 ? cont.map(()=>130) : [], [140, 70], meses.map(()=>112)) };
 }
-const bmRespCols = () => { const c = bmCols(); c.splice(2, 0, { id:'resp', h:'Responsável', al:'center' }); return c; };
-function bmRespHTML(){
-  const cols = bmRespCols();
-  const cel = (it, c) => {
-    if (c.id!=='resp') return (it.k==='m' || it.k==='t') && c.id==='a' ? '<span class="bm-tw">'+(it.open?'▼':'▶')+'</span>'+esc(bmCellTxt(it, c.id)) : esc(bmCellTxt(it, c.id));
-    if (!it.resp) return '—';
-    if (!it.edita) return '<span class="bm-resp-chip '+bmRespCls(it.resp)+'" title="'+esc(it.dica)+'">'+it.resp+'</span>';
-    return '<select class="bm-resp-sel '+bmRespCls(it.resp)+(it.man?' man':'')+'" data-bm-resp="'+esc(it.alvo)+'" title="'+esc(it.dica+(it.man?' · definido por você':''))+'">'+
-      BM_RESP_OPC.map(o=>'<option'+(o===it.resp?' selected':'')+'>'+o+'</option>').join('')+(it.man?'<option value="">↺ Cadastrado</option>':'')+'</select>';
-  };
-  const box = b => '<div class="bm-box"><table class="bm-tbl bm-resp-tbl"><colgroup>'+cols.map(c=>'<col data-role="'+c.id+'">').join('')+'</colgroup><thead>'+
-    '<tr class="bm-ttl"><th colspan="'+(cols.length-1)+'">'+bmUnitTitle()+'</th><th class="bm-unit">'+esc(b.label)+'</th></tr><tr>'+cols.map(c=>'<th>'+esc(c.h)+'</th>').join('')+'</tr></thead><tbody>'+
-    b.items.map(it=>'<tr class="'+(it.k==='m'?'bm-m':it.k==='t'?'bm-t':'bm-r')+'"'+(it.key?' data-bm-tg="'+it.key+'" data-bm-open="'+(it.open?1:0)+'"':'')+'>'+cols.map(c=>'<td>'+cel(it, c)+'</td>').join('')+'</tr>').join('')+
-    (b.empty ? '<tr class="bm-r"><td colspan="'+cols.length+'">Sem pendências nos meses selecionados.</td></tr>' : '')+'</tbody></table></div>';
+function bmRespCel(it){
+  if (!it.resp) return '—';
+  if (!it.edita) return '<span class="bm-resp-chip '+bmRespCls(it.resp)+'" title="'+esc(it.dica)+'">'+it.resp+'</span>';
+  return '<select class="bm-resp-sel '+bmRespCls(it.resp)+(it.man?' man':'')+'" data-bm-resp="'+esc(it.alvo)+'" title="'+esc(it.dica+(it.man?' · definido por você':''))+'">'+
+    BM_RESP_OPC.map(o=>'<option'+(o===it.resp?' selected':'')+'>'+o+'</option>').join('')+(it.man?'<option value="">↺ Cadastrado</option>':'')+'</select>';
+}
+function bmRespResumoHTML(){
   const r = bmRespResumo();
-  const resumo = '<div class="bm-box bm-resp-sum"><table class="bm-tbl-sum"><thead><tr>'+r.head.map(t=>'<th>'+esc(t)+'</th>').join('')+'</tr></thead><tbody>'+
-    r.rows.map(l=>'<tr class="'+(l[0]==='Total'?'bm-t':'bm-r')+'">'+l.map((t,i)=>'<td style="text-align:center">'+(!i && l[0]!=='Total' ? '<span class="bm-resp-chip '+bmRespCls(t)+'">'+t+'</span>' : esc(t))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
-  const manual = Object.keys(BM_RESP).length;
-  return '<div class="bm-resp-sec"><div class="bm-head"><b>Responsabilidade das pendências — para envio por e-mail</b><span class="bm-acts">'+
-    '<button type="button" class="evol-quick" data-bm-resp-img="1" style="font-weight:800" title="Copia o quadro e o resumo como imagem: cole no e-mail ou no Teams">📷 Copiar imagem (e-mail / Teams)</button>'+
-    '<button type="button" class="evol-quick" data-bm-resp-copy="1" title="Copia como tabela formatada para o corpo do e-mail">📋 Copiar tabela</button>'+
-    (manual ? '<button type="button" class="evol-quick" data-bm-resp-reset="1" title="Apaga o que você definiu e volta ao responsável cadastrado">↺ Voltar ao cadastrado</button>' : '')+'</span></div>'+
-    '<div class="bm-wrap">'+bmRespModel().map(box).join('')+'</div><div>'+resumo+'</div>'+
-    '<div class="bm-note">Escolha o responsável em cada linha (na linha do período, vale para RATEIO / FAD / FIA daquele mês). A escolha fica salva neste navegador; borda escura = definido por você. Sem escolha, vale o cadastrado em cada pendência.</div></div>';
-}
-function bmRespOpcoes(){ return { model:bmRespModel(), cols:bmRespCols(), title:BM_RESP_TITLE, summary:bmRespResumo() }; }
-async function bmRespCopyImage(btn){
-  const old = btn.textContent; btn.textContent = '⌛ Gerando imagem…'; btn.disabled = true;
-  let msg = '';
-  try {
-    if (document.fonts && document.fonts.ready) await document.fonts.ready;
-    const o = bmRespOpcoes(), blob = await new Promise(res=>bmRenderCanvas(o.model, o).toBlob(res,'image/png'));
-    try { await navigator.clipboard.write([ new ClipboardItem({ 'image/png':blob }) ]); msg = '✔ Imagem copiada! Cole no e-mail (Ctrl+V)'; }
-    catch(clipErr){
-      const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = 'Responsabilidade das pendencias.png';
-      document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(()=>URL.revokeObjectURL(url), 4000);
-      msg = '💾 Imagem baixada (o navegador não deixou copiar)';
-    }
-  } catch(err){ console.error(err); msg = 'Não foi possível gerar a imagem'; }
-  btn.textContent = msg; setTimeout(()=>{ btn.textContent = old; btn.disabled = false; }, 3800);
-}
-async function bmRespCopyTable(btn){
-  const { h, tsv } = bmMailBuild(bmRespOpcoes()), full = '<html><head><meta charset="utf-8"></head><body>'+h+'</body></html>';
-  let ok = false;
-  try { await navigator.clipboard.write([ new ClipboardItem({ 'text/html':new Blob([full],{type:'text/html'}), 'text/plain':new Blob([tsv],{type:'text/plain'}) }) ]); ok = true; }
-  catch(e){ console.error(e); }
-  const old = btn.textContent; btn.textContent = ok ? '✔ Copiado! Cole no e-mail (Ctrl+V)' : 'Não foi possível copiar'; setTimeout(()=>{ btn.textContent = old; }, 3500);
+  return '<div><div class="bm-box bm-resp-sum"><table class="bm-tbl-sum"><thead><tr>'+r.head.map(t=>'<th>'+esc(t)+'</th>').join('')+'</tr></thead><tbody>'+
+    r.rows.map(l=>'<tr class="'+(l[0]==='Total'?'bm-t':'bm-r')+'">'+l.map((t,i)=>'<td style="text-align:center">'+(!i && l[0]!=='Total' ? '<span class="bm-resp-chip '+bmRespCls(t)+'">'+t+'</span>' : esc(t))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></div>';
 }
 document.addEventListener('click', e=>{
-  const q = s => e.target.closest && e.target.closest(s); let el;
-  if ((el = q('[data-bm-resp-img]'))) bmRespCopyImage(el);
-  else if ((el = q('[data-bm-resp-copy]'))) bmRespCopyTable(el);
-  else if (q('[data-bm-resp-reset]')){ if (!confirm('Apagar os responsáveis que você definiu e voltar ao cadastrado?')) return; BM_RESP = {}; bmRespSave(); bmRerender(); }
+  if (!(e.target.closest && e.target.closest('[data-bm-resp-reset]'))) return;
+  if (!confirm('Apagar os responsáveis que você definiu e voltar ao cadastrado?')) return;
+  BM_RESP = {}; bmRespSave(); bmRerender();
 });
 document.addEventListener('change', e=>{
   const sel = e.target.closest && e.target.closest('[data-bm-resp]'); if (!sel) return;
@@ -6178,7 +6144,7 @@ document.addEventListener('change', e=>{
 });
 // duplo clique numa linha FAD / FIA / RATEIO do resumo BM x Recebimento: abre o extrato por Fiscal (mesma janela do Resumo de Pendencias)
 document.addEventListener('dblclick', e=>{
-  const tr = e.target.closest && e.target.closest('tr[data-bm-dbl]'); if (!tr) return;
+  const tr = e.target.closest && !e.target.closest('select') && e.target.closest('tr[data-bm-dbl]'); if (!tr) return;
   const p = tr.dataset.bmDbl.split('|'), kind = p[0], mes = p[1], proj = p[2];
   const idx = { FAD:0, FIA:1, RATEIO:2 }[kind]; if (idx===undefined) return;
   const s = pendBuild().secs.find(x=>x.idx===idx); if (!s) return;
@@ -6199,7 +6165,7 @@ function updateBmResumo(active){
   el.innerHTML = (active==='GERAL' || active==='MOA' || active==='PCI' || active==='PEND') ? renderBmResumo() : '';
   bmApplyWidths();
   const ids = bmCols().map(c=>c.id);
-  el.querySelectorAll('table.bm-tbl:not(.bm-resp-tbl)').forEach(t=>enableColResize(t, 'bm', ids));
+  el.querySelectorAll('table.bm-tbl').forEach(t=>enableColResize(t, 'bm', ids));
 }
 // larguras das colunas do resumo (padrão ou as que você arrastou, guardadas no navegador); MOA e PCI sempre iguais
 const BM_W0 = { resp:104, a:112, b:70, d:138, r:136 };   // MOA, PCI e GERAL cabem lado a lado numa tela de ~1500 px
