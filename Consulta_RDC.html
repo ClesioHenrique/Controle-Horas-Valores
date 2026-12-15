@@ -1470,6 +1470,8 @@ const OBS_S3 = "Usiminas";
 const OBS_FIA = "Usiminas";
 const OBS_RATEIO = "Usiminas";
 
+// FIA "Pendente de aprovação" (OS criada, aguardando o aprovador) = "Aprovação Financeira": entra nesse item do resumo
+const fiaSitNorm = s => /^\s*pendente de aprova/i.test(String(s||'')) ? 'Aprovação Financeira' : s;
 const FIA_ITEMS = [
   { label:"Em criação OS para FIA", obs:"Techint" },   /* a Techint cria a OS da FIA; o RATEIO e criado pela Usiminas */
   { label:"FIA criada", obs:OBS_FIA },   /* OS da FIA ja criada, aguardando a Aprovação Financeira */
@@ -1671,7 +1673,7 @@ function buildTable(proj, useOs){
   const rateioExtr = filterProj(RAW_RATEIO_EXTRATO, proj);
   const fiaMedido = filterProj(RAW_FIA_MEDIDO, proj);
   const rateioMedido = filterProj(RAW_RATEIO_MEDIDO, proj);
-  function fiaSituacaoFor(label, month){ return sumWhere(fiaExtr, r=>r.situacao===label, month); }
+  function fiaSituacaoFor(label, month){ return sumWhere(fiaExtr, r=>fiaSitNorm(r.situacao)===label, month); }
   function rateioSituacaoFor(label, month){ return sumWhere(rateioExtr, r=>r.situacao===label, month); }
   function fiaMedidoFor(month){ return sumWhere(fiaMedido, r=>true, month); }
   function rateioMedidoFor(month){ return sumWhere(rateioMedido, r=>true, month); }
@@ -4714,7 +4716,7 @@ function pendDetailRowsFor(scope){
     if (it.sec===1 || it.sec===2){                // FIA / RATEIO: fiscal = sempre Usiminas; "OS" = item da planilha; "RDC" = descricao (col AD) ou Nº FA
       const tp = it.sec===1 ? 'FIA' : 'RAT', dk = tp+'|'+it.label; if (done.has(dk)) return; done.add(dk);
       const isMed = evolNorm(it.label).indexOf('medido')===0;
-      (RAW_FIARAT_DETAIL||[]).filter(r=>r.t===tp && (isMed ? r.m===1 : (r.e===1 && r.situacao===it.label))).forEach(r=>{
+      (RAW_FIARAT_DETAIL||[]).filter(r=>r.t===tp && (isMed ? r.m===1 : (r.e===1 && (tp==='FIA' ? fiaSitNorm(r.situacao) : r.situacao)===it.label))).forEach(r=>{
         // tipo HH (pessoas): item (esquerda) = FUNCAO (col J) e descricao (direita) = nome da pessoa (col AD); se a col J so repete o nome, fica so o nome
         const gente = r.aa==='HH' && r.nome && !/^n\/?a$/i.test(r.nome);
         const funcao = gente && r.item && r.item.trim().toUpperCase()!==r.nome.trim().toUpperCase() ? r.item : '';
@@ -7095,7 +7097,7 @@ function openFiaRatSitModal(kind, sit, proj, col){
   const labels = (kind==='FIA' ? FIA_ITEMS : RATEIO_ITEMS).map(i=>nz(i.label));
   const inMonth = r => col==='__TOTAL__' ? DISPLAY_MONTHS.includes(r.mesano) : r.mesano===col;
   const rows = RAW_FIARAT_DETAIL.filter(r=>r.t===kind && (proj==='GERAL' || r.projeto===proj) && inMonth(r)
-    && (sit ? (r.e===1 && nz(r.situacao)===nz(sit)) : ((r.e===1 && labels.includes(nz(r.situacao))) || r.m===1)));
+    && (sit ? (r.e===1 && nz(kind==='FIA' ? fiaSitNorm(r.situacao) : r.situacao)===nz(sit)) : ((r.e===1 && labels.includes(nz(kind==='FIA' ? fiaSitNorm(r.situacao) : r.situacao))) || r.m===1)));
   const map = new Map();
   rows.forEach(r=>{
     const k = [r.situacao, r.mesano, r.fa, r.item, r.nome, r.projeto, r.un||'', r.aa||''].join('|');
