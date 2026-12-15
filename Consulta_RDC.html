@@ -5968,10 +5968,14 @@ function bmDrawCards(cx, x, y, cards){
     cx.font = '400 10px '+FONT; cx.fillText(k.sub, xi+12, y+43, BM_CARD_W-16);
   });
 }
+function bmMailTd(v, al, bg, cor, bold, w, pt){
+  pt = pt || 8;
+  return '<td bgcolor="'+bg+'" align="'+al+'" valign="middle"'+(w ? ' width="'+w+'"' : '')+' style="font-family:Calibri,Arial,sans-serif;border:1px solid #c9d3df;font-size:'+pt+'pt;line-height:1.15;padding:1px 4px;text-align:'+al+';background:'+bg+';color:'+cor+'"><font face="Calibri, Arial" color="'+cor+'" style="font-size:'+pt+'pt">'+(bold ? '<b>'+v+'</b>' : v)+'</font></td>';
+}
 function bmCardsMail(cards){
   const ft = 'font-family:Calibri,Arial,sans-serif;';
-  return '<table style="border-collapse:separate;border-spacing:5px 0;'+ft+'"><tr>'+cards.map(k=>{ const cor = BM_RESP_COR[k.r] || ['#12305a','#ffffff'];
-    return '<td align="center" style="'+ft+'background:'+cor[0]+';color:'+cor[1]+';padding:5px 16px;text-align:center"><span style="font-size:8.5pt;font-weight:bold">'+(k.r ? 'COM '+k.r : 'TOTAL PENDENTE')+'</span><br><b style="font-size:14pt">'+k.val+'</b><br><span style="font-size:8.5pt">'+k.sub+'</span></td>'; }).join('')+'</tr></table>';
+  return '<table cellspacing="3" cellpadding="0" style="border-collapse:separate;'+ft+'"><tr>'+cards.map(k=>{ const cor = BM_RESP_COR[k.r] || ['#12305a','#ffffff'], c = cor[1];
+    return '<td bgcolor="'+cor[0]+'" align="center" width="112" style="'+ft+'background:'+cor[0]+';color:'+c+';padding:3px 6px;text-align:center"><font face="Calibri, Arial" color="'+c+'" style="font-size:7pt"><b>'+(k.r ? 'COM '+k.r : 'TOTAL PENDENTE')+'</b></font><br><font face="Calibri, Arial" color="'+c+'" style="font-size:11pt"><b>'+k.val+'</b></font><br><font face="Calibri, Arial" color="'+c+'" style="font-size:7pt">'+k.sub+'</font></td>'; }).join('')+'</tr></table>';
 }
 function bmSumLayout(sum, w, fs){
   const cx = document.createElement('canvas').getContext('2d'), FONT = '"Segoe UI", Calibri, Arial, sans-serif';
@@ -6058,7 +6062,7 @@ async function bmCopyImage(btn){
 function bmMailBuild(o){
   o = o || {}; const titulo = o.title || BM_TITLE, sum = o.summary || (BM_HIDE.resp ? null : bmRespResumo());
   const model = o.model || bmModel(), cols = o.cols || bmCols(), n = cols.length, ft = 'font-family:Calibri,Arial,sans-serif;', bd = 'border:1px solid #c9d3df;';
-  const td = (v, a, bg, col, bold) => '<td style="'+ft+bd+'font-size:10.5pt;padding:4px 9px;text-align:'+a+';background:'+bg+';color:'+col+';'+(bold?'font-weight:bold;':'')+'">'+v+'</td>';
+  const td = (v, a, bg, col, bold) => bmMailTd(v, a, bg, col, bold, 0, 9);
   let h = '<table style="border-collapse:collapse;'+ft+'"><tr><td colspan="'+n+'" style="'+ft+'font-size:15pt;font-weight:bold;color:#12305a;padding:2px 0;">'+esc(titulo)+'</td></tr>'+
     '<tr><td colspan="'+n+'" style="'+ft+'font-size:10pt;color:#5b6b7c;padding:0 0 8px;">'+esc(BM_NOTE)+' · '+esc(bmPeriodTxt())+' · gerado em '+new Date().toLocaleDateString('pt-BR')+'</td></tr>';
   let tsv = titulo+'\n';
@@ -6289,10 +6293,11 @@ async function bmSumAcao(a, btn){
   }
   else if (a==='copy'){
     const sum = bmRespResumo(), n = sum.head.length, ft = 'font-family:Calibri,Arial,sans-serif;';
-    const td = (v, al, bg, cor, bold) => '<td align="'+al+'" style="'+ft+'border:1px solid #c9d3df;font-size:9.5pt;padding:2px 6px;text-align:'+al+';background:'+bg+';color:'+cor+';'+(bold?'font-weight:bold;':'')+'">'+v+'</td>';
-    const h = '<table style="border-collapse:collapse;'+ft+'"><tr><td colspan="'+n+'" style="'+ft+'font-size:12.5pt;font-weight:bold;color:#12305a">'+esc(BM_SUM_TITLE)+'</td></tr><tr><td colspan="'+n+'" style="'+ft+'font-size:9pt;color:#5b6b7c;padding-bottom:5px">'+esc(bmSumSub())+'</td></tr></table>'+bmCardsMail(sum.cards)+'<br><table style="border-collapse:collapse;'+ft+'">'+
-      '<tr>'+sum.head.map(t=>td(esc(t),'center','#92D050','#042341',true)).join('')+'</tr>'+
-      sum.rows.map(r=>{ const tot = r.tipo==='tot', grp = r.tipo==='grp', rc = BM_RESP_COR[r[0]]; return '<tr>'+r.map((t,i)=>td(esc(t).replace(/\n/g,'<br>')||'&nbsp;', sum.obs && i===n-1?'left':'center', tot ? '#12305a' : (!i && rc) ? rc[0] : grp ? '#d9d9d9' : '#ffffff', tot ? '#ffffff' : (!i && rc) ? rc[1] : '#1b2a3a', tot || grp || (!i && !!rc))).join('')+'</tr>'; }).join('')+'</table>';
+    const wm = sum.roles.map((r,i)=> r==='s_resp' ? (bmSumMods().length<BM_MODS.length ? 96 : 66) : r==='s_pct' ? 34 : r==='s_mes' ? 52 : r==='s_obs' ? Math.min(260, Math.max(170, sum.w[i]*0.7)) : 56), wt = wm.reduce((a,b)=>a+b,0);
+    const td = (v, al, bg, cor, bold, i) => bmMailTd(v, al, bg, cor, bold, wm[i]);
+    const h = '<table width="'+wt+'" cellspacing="0" cellpadding="0" style="border-collapse:collapse;'+ft+'"><tr><td colspan="'+n+'" style="'+ft+'font-size:10.5pt;font-weight:bold;color:#12305a">'+esc(BM_SUM_TITLE)+'</td></tr><tr><td colspan="'+n+'" style="'+ft+'font-size:8pt;color:#5b6b7c;padding-bottom:4px">'+esc(bmSumSub())+'</td></tr></table>'+bmCardsMail(sum.cards)+'<br><table width="'+wt+'" cellspacing="0" cellpadding="0" style="border-collapse:collapse;'+ft+'">'+
+      '<tr>'+sum.head.map((t,i)=>td(esc(t),'center','#92D050','#042341',true,i)).join('')+'</tr>'+
+      sum.rows.map(r=>{ const tot = r.tipo==='tot', grp = r.tipo==='grp', rc = BM_RESP_COR[r[0]]; return '<tr>'+r.map((t,i)=>td(esc(t).replace(/\n/g,'<br>')||'&nbsp;', sum.obs && i===n-1?'left':'center', tot ? '#12305a' : (!i && rc) ? rc[0] : grp ? '#d9d9d9' : '#ffffff', tot ? '#ffffff' : (!i && rc) ? rc[1] : '#1b2a3a', tot || grp || (!i && !!rc), i)).join('')+'</tr>'; }).join('')+'</table>';
     const tsv = sum.cards.map(k=>[k.rot, k.val, k.p]).concat([[]], [sum.head], sum.rows).map(r=>r.map(t=>String(t).replace(/\s*\n\s*/g,' ')).join('\t')).join('\n');
     try { await navigator.clipboard.write([ new ClipboardItem({ 'text/html':new Blob(['<html><head><meta charset="utf-8"></head><body>'+h+'</body></html>'],{type:'text/html'}), 'text/plain':new Blob([tsv],{type:'text/plain'}) }) ]); bmSumAviso(btn, '✔ Copiado! Cole no e-mail (Ctrl+V)'); }
     catch(e){ console.error(e); bmSumAviso(btn, 'Não foi possível copiar'); }
