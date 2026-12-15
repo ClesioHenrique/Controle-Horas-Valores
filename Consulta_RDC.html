@@ -6181,7 +6181,7 @@ function bmRespModel(){
 }
 // resuminho: R$ por responsável, em cada contrato exibido e, ao lado, em cada mês (BM); pode abrir em linhas RATEIO / FAD / FIA
 // e escolher o que entra na soma (fica salvo neste navegador)
-const BM_SUM = (function(){ const d = { det:true, off:[], un:'rs', ord:'fixa', fw:1000 }; try { const s = JSON.parse(localStorage.getItem('bmSum')); if (s){ d.det = s.det!==false; if (Array.isArray(s.off)) d.off = s.off; if (['rs','mi','ambos'].includes(s.un)) d.un = s.un; if (s.ord==='valor') d.ord = 'valor'; if ([700,850,1000,1200,1600].includes(s.fw)) d.fw = s.fw; } } catch(e){} return d; })();
+const BM_SUM = (function(){ const d = { det:true, off:[], un:'rs', ord:'fixa', fw:1000, vis:['TCT','USM','TCT/USM','Total'] }; try { const s = JSON.parse(localStorage.getItem('bmSum')); if (s){ d.det = s.det!==false; if (Array.isArray(s.off)) d.off = s.off; if (['rs','mi','ambos'].includes(s.un)) d.un = s.un; if (s.ord==='valor') d.ord = 'valor'; if ([700,850,1000,1200,1600].includes(s.fw)) d.fw = s.fw; } } catch(e){} return d; })();
 const bmSumMods = () => BM_MODS.filter(k=>!BM_SUM.off.includes(k));
 // observações livres de cada linha do resumo (salvas neste navegador)
 let BM_OBS = (function(){ try { return JSON.parse(localStorage.getItem('bmObs')||'{}')||{}; } catch(e){ return {}; } })();
@@ -6207,12 +6207,13 @@ function bmRespResumo(){
   const ordMods = (r, ks) => porValor ? ks.slice().sort((a,b)=>soma(cont,r,[b],todos)-soma(cont,r,[a],todos)) : ks;
   const resps = porValor ? BM_RESP_OPC.slice().sort((a,b)=>soma(cont,b,mods,todos)-soma(cont,a,mods,todos)) : BM_RESP_OPC;
   const rows = [];
-  resps.forEach(r=>{ rows.push(lin(r, r, mods, BM_SUM.det ? 'grp' : 'resp'));
+  const vis = x => BM_SUM.vis.includes(x);
+  resps.filter(vis).forEach(r=>{ rows.push(lin(r, r, mods, BM_SUM.det ? 'grp' : 'resp'));
     if (BM_SUM.det) ordMods(r, mods).forEach(k=>{ const l = lin(k, r, [k], 'mod'); if (!l.vazio) rows.push(l); }); });
-  rows.push(lin('Total', '', mods, 'tot'));
-  if (BM_SUM.det && mods.length>1) ordMods('', mods).forEach(k=>rows.push(lin(k, '', [k], 'mod')));
+  if (vis('Total')){ rows.push(lin('Total', '', mods, 'tot'));
+    if (BM_SUM.det && mods.length>1) ordMods('', mods).forEach(k=>rows.push(lin(k, '', [k], 'mod'))); }
   const parcial = mods.length<BM_MODS.length ? ' ('+mods.join(' + ')+')' : '';
-  const cards = resps.concat(['']).map(r=>{ const v = soma(cont, r, mods, todos), p = tot ? Math.round(v/tot*100)+'%' : '—';
+  const cards = resps.concat(['']).filter(r=>vis(r || 'Total')).map(r=>{ const v = soma(cont, r, mods, todos), p = tot ? Math.round(v/tot*100)+'%' : '—';
     return { r, rot:r||'Total', v, val:(mi ? 'MR$ '+bmFmtM(v) : 'R$ '+bmFmtRS(v)), p, sub:p+' do total'+(ambos ? ' · MR$ '+bmFmtM(v) : ''), mods }; });
   const roles = ['s_resp'].concat(cont.length>1 ? cont.map(()=>'s_num') : [], ['s_num'], ambos ? ['s_num'] : [], ['s_pct'], meses.map(()=>'s_mes'), BM_SUM_VER.obs ? ['s_obs'] : []);
   return { head:['Responsável'+parcial].concat(cont.length>1 ? cont.map(c=>c+' ('+uRot+')') : [], [(cont.length>1 ? 'Total' : cont[0])+' ('+uRot+')'], ambos ? [(cont.length>1 ? 'Total' : cont[0])+' (MR$)'] : [], ['%'], meses.map(m=>m.toLowerCase()+' · '+bmNum(m)), BM_SUM_VER.obs ? ['Observações'] : []), obs:BM_SUM_VER.obs, un, cards,
@@ -6232,6 +6233,7 @@ function bmRespResumoHTML(){
   const ctl = '<div class="bm-filters bm-sum-ctl"><div class="bm-fg"><span>Resumo</span>'+btn('data-bm-sumdet="1"', BM_SUM.det, '☰ Por modalidade', 'Cada responsável com as linhas RATEIO / FAD / FIA')+btn('data-bm-sumdet="0"', !BM_SUM.det, 'Σ Somado', 'Uma linha por responsável, já somada')+'</div>'+
     '<div class="bm-fg"><span>Valores</span>'+[['rs','R$'],['mi','Milhões (MR$)'],['ambos','R$ + MR$']].map(o=>btn('data-bm-sumun="'+o[0]+'"', BM_SUM.un===o[0], o[1], 'Mostrar o resumo em '+o[1])).join('')+'</div>'+
     '<div class="bm-fg"><span>Ordem</span>'+btn('data-bm-sumord="fixa"', BM_SUM.ord==='fixa', 'TCT · USM · TCT/USM', 'Ordem fixa dos responsáveis')+btn('data-bm-sumord="valor"', BM_SUM.ord==='valor', '▼ Maior valor', 'Responsáveis e modalidades do maior para o menor valor')+'</div>'+
+    '<div class="bm-fg"><span>Mostrar só</span>'+[['*','Todos'],['Total','Total geral'],['TCT','TCT'],['USM','USM'],['TCT/USM','TCT/USM']].map(o=>btn('data-bm-sumvis="'+o[0]+'"', o[0]==='*' ? BM_SUM.vis.length===4 : BM_SUM.vis.length===1 && BM_SUM.vis[0]===o[0], o[1], o[0]==='*' ? 'Mostrar tudo' : 'Deixar só '+o[1]+' no resumo')).join('')+'</div>'+
     '<div class="bm-fg"><span>Somar</span>'+BM_MODS.map(k=>{ const on = !BM_SUM.off.includes(k); return btn('data-bm-summod="'+k+'"', on, (on?'✔ ':'')+k, 'Incluir / tirar '+k+' da soma do resumo'); }).join('')+'</div>'+
     '<div class="bm-fg">'+[['meses','Meses','Abrir / ocultar as colunas dos meses (BM)'],['obs','Observações','Abrir / ocultar a coluna de observações (o texto continua salvo)']].map(o=>'<button type="button" class="bm-ver'+(BM_SUM_VER[o[0]]?'':' off')+'" data-bm-sumver="'+o[0]+'" title="'+o[2]+'">'+(BM_SUM_VER[o[0]]?'▲ Ocultar ':'▶ Mostrar ')+o[1]+'</button>').join('')+'</div>'+
     '<div class="bm-fg"><span>Enviar o resumo</span>'+acao('img','📷 Imagem (e-mail)','Copia o resumo como imagem, no tamanho de e-mail')+acao('copy','📋 Copiar','Copia o resumo como tabela formatada')+acao('excel','📊 Excel','Baixa o resumo em .xlsx')+acao('print','🖨 Imprimir','Imprime só o resumo')+'</div>'+
@@ -6248,9 +6250,11 @@ function bmRespResumoHTML(){
 
 }
 document.addEventListener('click', e=>{
-  const d = e.target.closest && e.target.closest('[data-bm-sumdet]'), m = e.target.closest && e.target.closest('[data-bm-summod]'), u = e.target.closest && e.target.closest('[data-bm-sumun]'), o = e.target.closest && e.target.closest('[data-bm-sumord]');
-  if (!d && !m && !u && !o) return;
-  if (d) BM_SUM.det = d.dataset.bmSumdet==='1';
+  const d = e.target.closest && e.target.closest('[data-bm-sumdet]'), m = e.target.closest && e.target.closest('[data-bm-summod]'), u = e.target.closest && e.target.closest('[data-bm-sumun]'), o = e.target.closest && e.target.closest('[data-bm-sumord]'), v = e.target.closest && e.target.closest('[data-bm-sumvis]');
+  if (!d && !m && !u && !o && !v) return;
+  if (v){ const k = v.dataset.bmSumvis, todos = ['TCT','USM','TCT/USM','Total'];
+    BM_SUM.vis = k==='*' ? todos : [k]; }
+  else if (d) BM_SUM.det = d.dataset.bmSumdet==='1';
   else if (u) BM_SUM.un = u.dataset.bmSumun;
   else if (o) BM_SUM.ord = o.dataset.bmSumord;
   else { const k = m.dataset.bmSummod; if (!BM_SUM.off.includes(k) && bmSumMods().length===1) return; BM_SUM.off = BM_SUM.off.includes(k) ? BM_SUM.off.filter(x=>x!==k) : BM_SUM.off.concat(k); }
