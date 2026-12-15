@@ -1228,6 +1228,7 @@ try { if (localStorage.getItem('darkTheme') === '1') document.documentElement.cl
     <button type="button" class="if-toggle" id="btn-toggle-print-charts">📊 Gráficos na impressão: <span id="print-charts-label">não</span></button>
     <button type="button" class="if-toggle" id="btn-export-pdf">🖨 Exportar PDF (todas as abas)</button>
     <label class="if-toggle pdf-rev" title="Revisão que vai no nome do PDF (Status_SGE_DD_MM_AA_revNN). Volta para 00 quando a data muda">Rev. do PDF: <input type="number" id="pdf-rev" min="0" max="99" step="1" value="00"></label>
+    <label class="if-toggle" title="Esconde as colunas dos meses da tabela principal e deixa só o Total Geral (com todos os itens)"><input type="checkbox" id="mes-hide"> Ocultar meses</label>
     <label class="if-toggle" title="Esconde as colunas Total anterior e Δ evolução (tabela principal, Resumo de Pendências, SGE Mobile, RDC não aprovada e Pendente de Aprovação)"><input type="checkbox" id="cmp-hide"> Ocultar anterior / Δ</label>
     <label class="if-toggle" title="Mostra, na coluna Observações da tabela principal, os fiscais com OS, HH e RDC de cada item (desligado por padrão)"><input type="checkbox" id="main-obs-show"> Fiscais/OS na tabela</label>
     <label class="if-toggle" title="Esconde a OS que aparece junto do fiscal / aprovador (Observações da tabela principal e do Resumo de Pendências, e SGE Mobile)"><input type="checkbox" id="obs-os-hide"> Ocultar OS</label>
@@ -1762,8 +1763,10 @@ document.addEventListener('dblclick', e=>{
   try { window.getSelection().removeAllRanges(); } catch(_){}
   openPendExtratoModal('__main', proj==='GERAL' ? 'tot' : proj.toLowerCase(), kind);
 });
+// MES_HIDE: esconde as colunas dos meses da tabela principal (fica so o Total Geral, com todos os itens)
+let MES_HIDE = false; try { MES_HIDE = localStorage.getItem('mesHide')==='1'; } catch(e){}
 function renderTableHTML(data, printMode){
-  const { proj, cols } = data;
+  const { proj } = data, cols = MES_HIDE ? ['__TOTAL__'] : data.cols;
   const cmpOn = !CMP_HIDE && (!printMode || CMP_EXPORT);   // colunas "Total anterior" e "Δ evolução" (na imagem / PDF so se o usuario ligar)
   const cmpAnt = mainAntInfo();
   const nCols = 2 + cols.length*3 + 1 + (cmpOn ? 4 : 0);
@@ -1868,7 +1871,7 @@ function renderTableHTML(data, printMode){
     };
     const H = calc(0), R = calc(1);
     const cel = (x, money) => { if (!Math.round(x)) return '<td class="num cmp-dlt cmp-zero">—</td>'; return '<td class="num cmp-dlt">'+(x>0?'+':'−')+(money?fmtBRL(Math.abs(x)):fmtInt(Math.abs(x)))+'</td>'; };
-    const linha = (cls, txt, h, r) => '<tr class="conc '+cls+'"><td class="item-idx"></td><td class="desc" colspan="'+(1+data.cols.length*3)+'">'+txt+'</td><td class="cmp-ant" colspan="2"></td>'+h+r+'<td class="obs"></td></tr>';
+    const linha = (cls, txt, h, r) => '<tr class="conc '+cls+'"><td class="item-idx"></td><td class="desc" colspan="'+(1+cols.length*3)+'">'+txt+'</td><td class="cmp-ant" colspan="2"></td>'+h+r+'<td class="obs"></td></tr>';
     const zero = v => '<td class="num cmp-dlt '+(v.saldo ? 'cmp-dn' : 'conc-zero')+'">';
     // botao -/+ no titulo recolhe o resumo (fica so o titulo com o saldo); a escolha fica salva neste navegador
     const botao = (printMode || EXPORT_CONTEXT) ? '' : '<button type="button" class="conc-tog" data-conc-tog="1" title="'+(CONC_FECHADO?'Abrir':'Fechar')+' o fechamento">'+(CONC_FECHADO?'+':'−')+'</button>';
@@ -1886,7 +1889,7 @@ function renderTableHTML(data, printMode){
   function rowCellsX(values, base, opts, sk){
     opts = opts || {};
     let out = '';
-    data.cols.forEach(c=>{
+    cols.forEach(c=>{
       const v = values[c];
       const hl = (opts.hlTotal && c==='__TOTAL__') ? ' hl-yellow' : ((opts.rdcLink && c==='__TOTAL__') ? ' hl-blue' : '');
       const hhText = opts.noHH ? 'n/a' : fmtInt(v.hh);
@@ -7809,6 +7812,7 @@ function pdfBuild(images){
 }
 // nome do anexo do e-mail: Status_SGE_DD_MM_AA_revNN, com a data "Atualizado em" do dashboard e a revisao do campo
 let CMP_HIDE = false;
+{ const cb = document.getElementById('mes-hide'); if (cb){ cb.checked = MES_HIDE; cb.addEventListener('change', ()=>{ MES_HIDE = cb.checked; try { localStorage.setItem('mesHide', MES_HIDE ? '1' : '0'); } catch(e){} render(); }); } }
 try { CMP_HIDE = localStorage.getItem('cmpHide')==='1'; } catch(e){}
 { const cb = document.getElementById('cmp-hide'); if (cb){ cb.checked = CMP_HIDE; cb.addEventListener('change', ()=>{ CMP_HIDE = cb.checked; try { localStorage.setItem('cmpHide', CMP_HIDE ? '1' : '0'); } catch(e){} render(); }); } }
 let MAIN_OBS_SHOW = false;   // fiscais / OS / HH / RDC na coluna Observações da tabela principal (padrao: oculto)
