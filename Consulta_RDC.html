@@ -947,6 +947,7 @@ tr.medido-row td, tr.medido-row td *{font-weight:800 !important;}
 .bm-box.bm-resp-sum th{text-align:center;}
 .bm-sum-ctl{margin:12px 0 6px;}
 .bm-sum-ctl .bm-foto{margin-left:auto;}
+.bm-sum-ctl .bm-foto select{font:inherit;font-weight:700;font-size:12px;border:1px solid #b9c6d6;border-radius:6px;padding:4px 6px;}
 .bm-ver{font-family:inherit;font-size:13px;font-weight:800;line-height:1.2;padding:8px 16px;border-radius:8px;border:2px solid #12305a;background:#12305a;color:#fff;cursor:pointer;box-shadow:0 2px 5px rgba(4,35,65,.25);}
 .bm-ver.off{background:#FFD83D;border-color:#b98a00;color:#2b2000;}
 .bm-ver:hover{filter:brightness(1.08);}
@@ -6180,7 +6181,7 @@ function bmRespModel(){
 }
 // resuminho: R$ por responsável, em cada contrato exibido e, ao lado, em cada mês (BM); pode abrir em linhas RATEIO / FAD / FIA
 // e escolher o que entra na soma (fica salvo neste navegador)
-const BM_SUM = (function(){ const d = { det:true, off:[], un:'rs', ord:'fixa' }; try { const s = JSON.parse(localStorage.getItem('bmSum')); if (s){ d.det = s.det!==false; if (Array.isArray(s.off)) d.off = s.off; if (['rs','mi','ambos'].includes(s.un)) d.un = s.un; if (s.ord==='valor') d.ord = 'valor'; } } catch(e){} return d; })();
+const BM_SUM = (function(){ const d = { det:true, off:[], un:'rs', ord:'fixa', fw:1000 }; try { const s = JSON.parse(localStorage.getItem('bmSum')); if (s){ d.det = s.det!==false; if (Array.isArray(s.off)) d.off = s.off; if (['rs','mi','ambos'].includes(s.un)) d.un = s.un; if (s.ord==='valor') d.ord = 'valor'; if ([700,850,1000,1200,1600].includes(s.fw)) d.fw = s.fw; } } catch(e){} return d; })();
 const bmSumMods = () => BM_MODS.filter(k=>!BM_SUM.off.includes(k));
 // observações livres de cada linha do resumo (salvas neste navegador)
 let BM_OBS = (function(){ try { return JSON.parse(localStorage.getItem('bmObs')||'{}')||{}; } catch(e){ return {}; } })();
@@ -6234,7 +6235,7 @@ function bmRespResumoHTML(){
     '<div class="bm-fg"><span>Somar</span>'+BM_MODS.map(k=>{ const on = !BM_SUM.off.includes(k); return btn('data-bm-summod="'+k+'"', on, (on?'✔ ':'')+k, 'Incluir / tirar '+k+' da soma do resumo'); }).join('')+'</div>'+
     '<div class="bm-fg">'+[['meses','Meses','Abrir / ocultar as colunas dos meses (BM)'],['obs','Observações','Abrir / ocultar a coluna de observações (o texto continua salvo)']].map(o=>'<button type="button" class="bm-ver'+(BM_SUM_VER[o[0]]?'':' off')+'" data-bm-sumver="'+o[0]+'" title="'+o[2]+'">'+(BM_SUM_VER[o[0]]?'▲ Ocultar ':'▶ Mostrar ')+o[1]+'</button>').join('')+'</div>'+
     '<div class="bm-fg"><span>Enviar o resumo</span>'+acao('img','📷 Imagem (e-mail)','Copia o resumo como imagem, no tamanho de e-mail')+acao('copy','📋 Copiar','Copia o resumo como tabela formatada')+acao('excel','📊 Excel','Baixa o resumo em .xlsx')+acao('print','🖨 Imprimir','Imprime só o resumo')+'</div>'+
-    '<div class="bm-fg bm-foto"><button type="button" class="bm-ver" data-bm-sumacao="foto" title="Foto do resumo na maior nitidez (imagem 3x, mostrada no tamanho normal no e-mail)">📷 Foto nítida</button></div></div>';
+    '<div class="bm-fg bm-foto"><span>Largura</span><select data-bm-fotow title="Largura final da foto, em pixels (no Outlook a imagem aparece com esse tamanho)">'+[700,850,1000,1200,1600].map(w=>'<option value="'+w+'"'+(BM_SUM.fw===w?' selected':'')+'>'+w+' px</option>').join('')+'</select><button type="button" class="bm-ver" data-bm-sumacao="foto" title="Foto nítida do resumo, com a largura escolhida">📷 Foto nítida</button></div></div>';
   const cls = l => l.tipo==='tot' ? 'bm-t' : l.tipo==='grp' ? 'bm-m' : 'bm-r';
   const rot = l => l.tipo==='grp' || l.tipo==='resp' ? '<span class="bm-resp-chip '+bmRespCls(l[0])+'">'+l[0]+'</span>' : esc(l[0]);
   const cards = '<div class="bm-resp-cards">'+r.cards.map(k=>'<div class="bm-card '+(k.r ? bmRespCls(k.r) : 'r-tot')+'" data-bm-cel="'+k.r+';'+k.mods.join(',')+';;" title="Clique para ver o detalhe"><span>'+(k.r ? 'Com '+k.r : 'Total pendente')+'</span><b>'+k.val+'</b><small>'+k.sub+'</small></div>').join('')+'</div>';
@@ -6262,6 +6263,8 @@ document.addEventListener('click', e=>{
   BM_RESP = {}; bmRespSave(); bmRerender();
 });
 document.addEventListener('change', e=>{
+  const fw = e.target.closest && e.target.closest('[data-bm-fotow]');
+  if (fw){ BM_SUM.fw = +fw.value; try { localStorage.setItem('bmSum', JSON.stringify(BM_SUM)); } catch(_){} return; }
   const sel = e.target.closest && e.target.closest('[data-bm-resp]'); if (!sel) return;
   const [cs, ms, mods] = sel.dataset.bmResp.split('|').map(x=>x.split(','));
   cs.forEach(c=>ms.forEach(m=>mods.forEach(k=>{ const chave = c+'|'+m+'|'+k; if (sel.value) BM_RESP[chave] = sel.value; else delete BM_RESP[chave]; })));
@@ -6275,10 +6278,11 @@ function bmSumEmailW(sum){
   const n = sum.head.length;
   return sum.head.map((t,i)=> i===0 ? (bmSumMods().length<BM_MODS.length ? 132 : 88) : sum.obs && i===n-1 ? Math.min(600, Math.max(220, sum.w[i])) : t==='%' ? 40 : sum.meta[i] && sum.meta[i].m ? 68 : 80);
 }
-function bmSumCanvas(S){
+function bmSumCanvas(S, largura){
   S = S || 1.15; const sum = bmRespResumo(), M = 12, n = sum.head.length;
   const w = bmSumEmailW(sum);
   const lay = bmSumLayout(sum, w, 11.5), width = Math.max(lay.width + M*2, BM_CARD_W*4 + 24 + M*2), height = M + 24 + 20 + BM_CARD_H + 10 + lay.height + M;
+  if (largura) S = largura / width;   // largura final em pixels: o Outlook mostra a imagem no tamanho dela
   const cv = document.createElement('canvas'), cx = cv.getContext('2d');
   cv.width = Math.round(width*S); cv.height = Math.round(height*S); cx.scale(S,S);
   cx.fillStyle = '#ffffff'; cx.fillRect(0,0,width,height); cx.textBaseline = 'middle';
@@ -6303,8 +6307,7 @@ function bmSumApplyWidths(){
 function bmSumAviso(btn, msg){ const old = btn.textContent; btn.textContent = msg; setTimeout(()=>{ btn.textContent = old; }, 3200); }
 async function bmSumAcao(a, btn){
   if (a==='img' || a==='foto'){
-    let blob = await new Promise(res=>bmSumCanvas(a==='foto' ? 3 : 1.15).toBlob(res,'image/png'));
-    if (a==='foto') blob = await bmPngDpi(blob, 288);
+    const blob = await new Promise(res=>(a==='foto' ? bmSumCanvas(0, BM_SUM.fw) : bmSumCanvas(1.15)).toBlob(res,'image/png'));
     try { await navigator.clipboard.write([ new ClipboardItem({ 'image/png':blob }) ]); bmSumAviso(btn, '✔ Copiada! Cole no e-mail (Ctrl+V)'); }
     catch(e){ const url = URL.createObjectURL(blob), l = document.createElement('a'); l.href = url; l.download = 'Responsabilidade das pendencias.png'; document.body.appendChild(l); l.click(); l.remove(); setTimeout(()=>URL.revokeObjectURL(url), 4000); bmSumAviso(btn, '💾 Imagem baixada'); }
   }
