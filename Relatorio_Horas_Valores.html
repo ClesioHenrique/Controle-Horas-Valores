@@ -4504,9 +4504,31 @@ function snapPorOS(){
   return { main, pend };
 }
 // antes de trocar os dados: se a data mudou, os dados que estavam na tela viram o "Total anterior"; no mesmo dia, mantem a foto
-function pendFotoAntesDeAtualizar(novoIso){
+// A "foto" do dia anterior fica guardada neste navegador (localStorage 'fotoAnt'): ao reabrir a pagina os dados voltam ao embutido
+// (10/12, p.ex.), mas o "Total anterior" tem de ser o ultimo dia carregado aqui (14/12), nao o do embutido.
+//   cur  = foto dos dados do ultimo dia carregado (vira o "anterior" quando entra um dia mais novo)
+//   prev = o "anterior" que valia nesse dia (volta a valer se a planilha do mesmo dia for lida de novo)
+const FOTO_KEYS = ['RAW_PEND_ANTERIOR','RAW_MOBILE_ANTERIOR','RAW_MAIN_ANTERIOR','RAW_EXT_ANTERIOR','RAW_RDC_ANTERIOR','RAW_SGE_ANTERIOR'];
+const fotoDia = iso => { const d = new Date(iso); return d.getFullYear()*10000 + (d.getMonth()+1)*100 + d.getDate(); };
+function fotoLer(){ try { const o = JSON.parse(localStorage.getItem('fotoAnt')||'null'); return o && o.cur && o.cur.snap ? o : null; } catch(e){ return null; } }
+function fotoAtuais(){ return { RAW_PEND_ANTERIOR:RAW_PEND_ANTERIOR, RAW_MOBILE_ANTERIOR:RAW_MOBILE_ANTERIOR, RAW_MAIN_ANTERIOR:RAW_MAIN_ANTERIOR, RAW_EXT_ANTERIOR:RAW_EXT_ANTERIOR, RAW_RDC_ANTERIOR:RAW_RDC_ANTERIOR, RAW_SGE_ANTERIOR:RAW_SGE_ANTERIOR }; }
+function fotoAplicar(snap){ RAW_PEND_ANTERIOR = snap.RAW_PEND_ANTERIOR; RAW_MOBILE_ANTERIOR = snap.RAW_MOBILE_ANTERIOR; RAW_MAIN_ANTERIOR = snap.RAW_MAIN_ANTERIOR; RAW_EXT_ANTERIOR = snap.RAW_EXT_ANTERIOR; RAW_RDC_ANTERIOR = snap.RAW_RDC_ANTERIOR; RAW_SGE_ANTERIOR = snap.RAW_SGE_ANTERIOR; }
+let FOTO_ISO = null;
+// depois de aplicar os dados novos: guarda a foto deles (e o anterior em uso) para as proximas aberturas
+function fotoSalvarDepois(){
+  if (!FOTO_ISO) return;
   try {
-    const dia = iso => { const d = new Date(iso); return d.getFullYear()*10000 + (d.getMonth()+1)*100 + d.getDate(); };
+    const d = dmyShort(FOTO_ISO), sx = snapPorOS();
+    const cur = { iso:FOTO_ISO, snap:{ RAW_PEND_ANTERIOR:[{ d, k:pendSnapshotNow(), x:sx.pend }], RAW_MOBILE_ANTERIOR:[{ d, k:mobileSnapNow() }], RAW_MAIN_ANTERIOR:[{ d, p:mainSnapNow(), x:sx.main, fv:2 }], RAW_EXT_ANTERIOR:[{ d, k:extSnapNow() }], RAW_RDC_ANTERIOR:[{ d, k:rdcSnapNow() }], RAW_SGE_ANTERIOR:[{ d, k:sgeSnapNow() }] } };
+    localStorage.setItem('fotoAnt', JSON.stringify({ cur, prev:fotoAtuais() }));
+  } catch(e){ console.warn('nao consegui guardar a foto do "Total anterior":', e); }
+}
+function pendFotoAntesDeAtualizar(novoIso){
+  FOTO_ISO = novoIso;
+  try {
+    const dia = fotoDia, st = fotoLer();
+    if (st && dia(st.cur.iso) < dia(novoIso)){ fotoAplicar(st.cur.snap); DATA_ASOF = novoIso; return; }          // dia mais novo: o ultimo dia carregado aqui vira o anterior
+    if (st && dia(st.cur.iso) === dia(novoIso) && st.prev){ fotoAplicar(st.prev); DATA_ASOF = novoIso; return; }  // mesmo dia: mantem o anterior que valia
     if (DATA_ASOF && dia(DATA_ASOF) !== dia(novoIso)){
       const sx = snapPorOS();
       RAW_PEND_ANTERIOR = [{ d:dmyShort(DATA_ASOF), k:pendSnapshotNow(), x:sx.pend }];
@@ -9086,8 +9108,9 @@ window.addEventListener('resize', ()=>{
       var tIni = performance.now();
       var nd = await regenerateFromFile(file);
       var tLido = performance.now();
-      pendFotoAntesDeAtualizar(new Date().toISOString());   // os dados de agora viram o "Total anterior"
+      pendFotoAntesDeAtualizar(new Date(file.lastModified || Date.now()).toISOString());   // o ultimo dia carregado aqui vira o "Total anterior"
       applyNewData(nd);
+      fotoSalvarDepois();
       console.info('[xlsx] total: ler+calcular '+Math.round(tLido-tIni)+' ms, aplicar na tela '+Math.round(performance.now()-tLido)+' ms');
       dlBtn.style.display = 'inline-flex';
       var mesDepois = ultimoMesExtrato();
@@ -9152,6 +9175,7 @@ window.addEventListener('resize', ()=>{
         var nd = await regenerateFromFile(file);
         pendFotoAntesDeAtualizar(new Date(file.lastModified).toISOString());
         applyNewData(nd);
+        fotoSalvarDepois();
         dlBtn.style.display = 'inline-flex';
         showUpdateToast('Dados carregados automaticamente a partir de "'+file.name+'" (versão mais recente salva no seu computador).', false);
       } else {
