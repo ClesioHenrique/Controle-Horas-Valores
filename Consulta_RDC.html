@@ -6009,22 +6009,22 @@ function bmDrawSum(cx, x0, y0, L){
 }
 function bmRenderCanvas(model, o){
   o = o || {}; const titulo = o.title || BM_TITLE, sum = o.summary || null;
-  const S = 2, FONT = '"Segoe UI", Calibri, Arial, sans-serif', GREEN = '#92D050', GREY = '#d9d9d9', NAVY = '#12305a', LINE = '#c9d3df';
-  const cols = o.cols || bmCols(), wById = { a:112, b:84, resp:112, d:268, r:150 }, cw = cols.map(c=>wById[c.id]), BW = cw.reduce((a,b)=>a+b,0), GAP = 22, M = 20, RH = 26, PADX = 10;
+  const S = 1.15, FONT = '"Segoe UI", Calibri, Arial, sans-serif', GREEN = '#92D050', GREY = '#d9d9d9', NAVY = '#12305a', LINE = '#c9d3df';
+  const cols = o.cols || bmCols(), wById = { a:68, b:54, resp:76, d:104, r:86 }, cw = cols.map(c=>wById[c.id]), BW = cw.reduce((a,b)=>a+b,0), GAP = 14, M = 12, RH = 21, PADX = 6;
   const rowsN = Math.max.apply(null, model.map(b=>2 + Math.max(1, b.items.length)));
-  const lay = sum ? bmSumLayout(sum, sum.w, 13) : null, sw = lay ? Math.max(lay.width, BM_CARD_W*4+24) : 0, sh = lay ? lay.height + BM_CARD_H + 28 : 0;
-  const width = Math.max(M*2 + BW*model.length + GAP*(model.length-1), 620, sw + M*2), height = M + 34 + 22 + 22 + 10 + rowsN*RH + sh + 30 + M;
+  const lay = sum ? bmSumLayout(sum, bmSumEmailW(sum), 11.5) : null, sw = lay ? Math.max(lay.width, BM_CARD_W*4+24) : 0, sh = lay ? lay.height + BM_CARD_H + 28 : 0;
+  const width = Math.max(M*2 + BW*model.length + GAP*(model.length-1), 620, sw + M*2), height = M + 26 + 18 + 18 + 8 + rowsN*RH + sh + 26 + M;
   const cv = document.createElement('canvas'), cx = cv.getContext('2d');
-  cv.width = width*S; cv.height = height*S; cx.scale(S,S);
+  cv.width = Math.round(width*S); cv.height = Math.round(height*S); cx.scale(S,S);
   cx.fillStyle = '#ffffff'; cx.fillRect(0,0,width,height); cx.textBaseline = 'middle';
   const font = (px,w) => (w||'400')+' '+px+'px '+FONT;
   let y = M;
-  cx.fillStyle = NAVY; cx.font = font(22,'700'); cx.fillText(titulo, M, y+17); y += 34;
-  cx.fillStyle = '#5b6b7c'; cx.font = font(13); cx.fillText('Pendências por mês de competência e BM · '+bmPeriodTxt()+' · gerado em '+new Date().toLocaleDateString('pt-BR'), M, y+11); y += 22;
-  cx.fillStyle = '#5b6b7c'; cx.font = font(12); cx.fillText(bmUnitTitle()+(BM_HIDE.d ? '' : ' (milhões de R$)')+' — tudo o que ainda não virou FR', M, y+11); y += 22 + 10;
+  cx.fillStyle = NAVY; cx.font = font(17,'700'); cx.fillText(titulo, M, y+13); y += 26;
+  cx.fillStyle = '#5b6b7c'; cx.font = font(11); cx.fillText('Pendências por mês de competência e BM · '+bmPeriodTxt()+' · gerado em '+new Date().toLocaleDateString('pt-BR'), M, y+9); y += 18;
+  cx.fillStyle = '#5b6b7c'; cx.font = font(10.5); cx.fillText(bmUnitTitle()+(BM_HIDE.d ? '' : ' (milhões de R$)')+' — tudo o que ainda não virou FR', M, y+9); y += 18 + 8;
   const cell = (x, yy, w, bg, txt, color, weight, align) => {
     cx.fillStyle = bg; cx.fillRect(x, yy, w, RH); cx.strokeStyle = LINE; cx.lineWidth = 1; cx.strokeRect(x+.5, yy+.5, w-1, RH-1);
-    cx.fillStyle = color; cx.font = font(13, weight); cx.textAlign = align; cx.fillText(txt, align==='right' ? x+w-PADX : align==='center' ? x+w/2 : x+PADX, yy+RH/2+1, w-8); cx.textAlign = 'left';
+    cx.fillStyle = color; cx.font = font(11, weight); cx.textAlign = align; cx.fillText(txt, align==='right' ? x+w-PADX : align==='center' ? x+w/2 : x+PADX, yy+RH/2+1, w-8); cx.textAlign = 'left';
   };
   model.forEach((b, bi)=>{
     const x0 = M + bi*(BW+GAP); let yy = y, x;
@@ -6033,7 +6033,7 @@ function bmRenderCanvas(model, o){
     if (cw.length>1){ cell(x0, yy, BW-wU, '#ffffff', bmUnitTitle(), NAVY, '700', 'center'); cell(x0+BW-wU, yy, wU, '#FFF2CC', b.label, NAVY, '700', 'center'); }
     else cell(x0, yy, BW, '#FFF2CC', b.label, NAVY, '700', 'center');
     yy += RH;
-    x = x0; cols.forEach((c,i)=>{ cell(x, yy, cw[i], GREEN, c.h, '#042341', '700', c.al); x += cw[i]; }); yy += RH;
+    x = x0; cols.forEach((c,i)=>{ cell(x, yy, cw[i], GREEN, c.id==='d' ? 'Saldo Pend. (MR$)' : c.h, '#042341', '700', c.al); x += cw[i]; }); yy += RH;
     if (b.empty){ cell(x0, yy, BW, '#ffffff', 'Sem pendências nos meses selecionados.', '#5b6b7c', '400', 'center'); yy += RH; }
     b.items.forEach(it=>{
       const isM = it.k==='m', isT = it.k==='t', bg = isM ? GREY : isT ? NAVY : '#ffffff', col = isT ? '#ffffff' : '#1b2a3a', wt = (isM||isT) ? '700' : '400';
@@ -6269,9 +6269,13 @@ document.addEventListener('change', e=>{
 const BM_SUM_TITLE = 'Responsabilidade das pendências — BM x Recebimento';
 const bmSumSub = () => 'Valores em R$ · '+bmPeriodTxt()+' · gerado em '+new Date().toLocaleDateString('pt-BR')+(bmSumMods().length<BM_MODS.length ? ' · soma: '+bmSumMods().join(' + ') : '')+(BM_SUM.un==='mi' ? ' · em milhões de R$ (MR$)' : '');
 // imagem compacta (cerca de 1.100 px de largura), para colar no corpo do e-mail
+function bmSumEmailW(sum){
+  const n = sum.head.length;
+  return sum.head.map((t,i)=> i===0 ? (bmSumMods().length<BM_MODS.length ? 132 : 88) : sum.obs && i===n-1 ? Math.min(600, Math.max(220, sum.w[i])) : t==='%' ? 40 : sum.meta[i] && sum.meta[i].m ? 68 : 80);
+}
 function bmSumCanvas(){
   const sum = bmRespResumo(), S = 1.15, M = 12, n = sum.head.length;
-  const w = sum.head.map((t,i)=> i===0 ? (bmSumMods().length<BM_MODS.length ? 132 : 88) : sum.obs && i===n-1 ? Math.min(600, Math.max(220, sum.w[i])) : t==='%' ? 40 : sum.meta[i] && sum.meta[i].m ? 68 : 80);
+  const w = bmSumEmailW(sum);
   const lay = bmSumLayout(sum, w, 11.5), width = Math.max(lay.width + M*2, BM_CARD_W*4 + 24 + M*2), height = M + 24 + 20 + BM_CARD_H + 10 + lay.height + M;
   const cv = document.createElement('canvas'), cx = cv.getContext('2d');
   cv.width = Math.round(width*S); cv.height = Math.round(height*S); cx.scale(S,S);
