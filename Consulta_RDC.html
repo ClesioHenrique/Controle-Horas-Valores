@@ -4358,8 +4358,10 @@ document.addEventListener('click', e=>{
   if (PEND_ST_OPEN && !e.target.closest('[data-pn-stopen],.pn-stpanel')){ PEND_ST_OPEN = false; const w = document.getElementById('pend-st-wrap'); if (w) w.innerHTML = pendStDropHTML(); }
 });
 document.getElementById('content').addEventListener('click', e=>{
+  const mi = e.target.closest('[data-pn-mi]');
+  if (mi){ PKR_MI = mi.dataset.pnMi==='1'; try { localStorage.setItem('pkrMi', PKR_MI?'1':'0'); } catch(err){} pendRefresh(); return; }
   const rb = e.target.closest('[data-pn-resp]');
-  if (rb){ PEND_RESP = rb.dataset.pnResp; document.querySelectorAll('[data-pn-resp]').forEach(b=>b.classList.toggle('pkr-on', b.dataset.pnResp===PEND_RESP)); pendRefresh(); return; }
+  if (rb){ PEND_RESP = (rb.classList.contains('pkr-card') && rb.dataset.pnResp===PEND_RESP) ? 'all' : rb.dataset.pnResp; document.querySelectorAll('button[data-pn-resp]').forEach(b=>b.classList.toggle('pkr-on', b.dataset.pnResp===PEND_RESP)); pendRefresh(); return; }
   if (e.target.closest('[data-pn-stopen]')){ PEND_ST_OPEN = !PEND_ST_OPEN; const w = document.getElementById('pend-st-wrap'); if (w) w.innerHTML = pendStDropHTML(); return; }
   const q = e.target.closest('[data-pn-stq]');
   if (q){ PEND_ST = q.dataset.pnStq==='all' ? null : []; pendStRefresh(); }
@@ -4370,7 +4372,16 @@ document.getElementById('content').addEventListener('change', e=>{
   if (cb.checked && i===-1) cur.push(l); else if (!cb.checked && i!==-1) cur.splice(i,1);
   PEND_ST = cur.length===all.length ? null : cur; pendStRefresh();
 });
-function pendRefresh(){ const w = document.getElementById('pend-wrap'); if (w) w.innerHTML = pendTableHTML(); pendOsRefresh(); }
+// quadros de soma por responsabilidade (Techint x Usiminas) acima da tabela; clicar num quadro filtra a tabela (clicar de novo volta a Todos)
+function pendRespCardsHTML(){
+  const B = pendBuild(), tct = B.byResp.Techint, usm = B.byResp.Usiminas, tot = (tct.tot||0)+(usm.tot||0);
+  const mod = r => { const m = {}; B.secs.forEach(s=>s.groups.forEach(g=>g.items.forEach(it=>{ if (it.resp!==r) return; const v = B.mkv(it,'__TOTAL__').tot; if (Math.abs(v)>0.5){ const n = ['FADS','FIA','RATEIO'][s.idx]; m[n] = (m[n]||0)+v; } }))); return Object.keys(m).map(k=>k+' '+pkrM(m[k])).join(' · '); };
+  const card = (k, nome, v, extra) => '<div class="pkr-card'+(PEND_RESP===k?' on':'')+'" data-pn-resp="'+k+'" title="Clique para filtrar a tabela por este responsável"><b>'+nome+'</b><div class="pkr-big">'+pkrM(v.tot)+'</div><div class="pkr-sm">'+(v.hna ? '' : fmtInt(v.hTot)+' HH · ')+fmtPct(tot ? v.tot/tot : 0)+' do total</div>'+(extra ? '<div class="pkr-sm">'+esc(extra)+'</div>' : '')+'</div>';
+  const all = { tot, hTot:(tct.hTot||0)+(usm.hTot||0), hna:false };
+  return '<div class="pe-resp" style="margin-top:8px"><span class="pe-flbl">Soma por responsabilidade · clique para filtrar</span><span style="margin-left:12px">Valores:</span>'+[[0,'R$'],[1,'Milhões']].map(x=>'<button type="button" data-pn-mi="'+x[0]+'" class="'+((PKR_MI?1:0)===x[0]?'on':'')+'">'+x[1]+'</button>').join('')+'</div>'+
+    '<div class="pkr-wrap">'+card('all','Total geral pendente',all,'')+card('Techint','Responsabilidade Techint (TCT)',tct,mod('Techint'))+card('Usiminas','Responsabilidade Usiminas (USM)',usm,mod('Usiminas'))+'</div>';
+}
+function pendRefresh(){ const w = document.getElementById('pend-wrap'); if (w) w.innerHTML = pendTableHTML(); const c = document.getElementById('pend-resp-wrap'); if (c) c.innerHTML = pendRespCardsHTML(); pendOsRefresh(); }
 function pendOsRefresh(){ const o = document.getElementById('pend-os-wrap'); if (o) o.innerHTML = pendOsPanelHTML(); }
 // Painel "OS" (destacado em amarelo): tudo que as FADS tem referenciado a OS digitada -> Status > Fiscal (mes, RDC, HH, R$)
 function pendOsPanelHTML(){
@@ -4998,7 +5009,7 @@ document.getElementById('content').addEventListener('click', e=>{
   openPendExtratoModal(tr.dataset.pnScope, td.dataset.pr, td.classList.contains('pn-hh') ? 'hh' : 'rs');
 });
 function renderPendHTML(forExport){
-  return '<div class="fiscal-block pend-block" style="border-top:none;margin-top:0;padding-top:0;">'+(forExport?'':'<div id="pend-filters-wrap">'+pendFiltersHTML()+'</div>'+pendControlsHTML())+'<div id="pend-os-wrap">'+(forExport?'':pendOsPanelHTML())+'</div><div id="pend-wrap">'+pendTableHTML()+'</div></div>';
+  return '<div class="fiscal-block pend-block" style="border-top:none;margin-top:0;padding-top:0;">'+(forExport?'':'<div id="pend-filters-wrap">'+pendFiltersHTML()+'</div>'+pendControlsHTML())+'<div id="pend-os-wrap">'+(forExport?'':pendOsPanelHTML())+'</div><div id="pend-resp-wrap">'+(forExport?'':pendRespCardsHTML())+'</div><div id="pend-wrap">'+pendTableHTML()+'</div></div>';
 }
 function renderPendKpiStrip(){
   const B = pendBuild(), T = '__TOTAL__', g = B.grand(T);
