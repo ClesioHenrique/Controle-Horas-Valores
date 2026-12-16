@@ -898,6 +898,8 @@ td.fa-detail:hover{background:#eaf3fb !important;}
 /* botao "camera" no modal: copia o resumo aberto como imagem nitida (html2canvas em escala 3x),
    pra colar em e-mail/WhatsApp sem o borrado de um print de tela comum — pedido do usuario em
    01/10/2026. Fica junto do X, e some da propria captura (igual o .fa-modal-close). */
+.pend-controls .evol-chip.pkr-on{background:#ffe600!important;border-color:#e0c800!important;color:#1b2a3a!important;}
+table.pend-tbl tr.pkr-hl td{background:#fff3a0!important;color:#1b2a3a!important;}
 .pkr-bar{float:right;margin-right:14px;display:inline-flex;gap:4px;align-items:center;font-size:11.5px;color:var(--text-muted);}
 .pkr-bar button{border:1px solid var(--border);background:#fff;border-radius:6px;padding:2px 9px;font-size:11.5px;font-weight:700;color:var(--navy);cursor:pointer;}
 .pkr-bar button.on{background:#ffe600;border-color:#e0c800;color:#1b2a3a;}
@@ -4000,8 +4002,27 @@ function mainObsInfo(proj, sk){
   MAIN_OBS_CACHE.set(ck, out); return out;
 }
 let PEND_SCOPES = {};   // id -> {title, items:[{sec,label,resp}], mes}: o que cada linha representa (usado no extrato por fiscal)
+// filtro por responsavel (Todos / TCT / USM) do demonstrativo: so a tela; mantem so os status do responsavel escolhido
+let PEND_RESP = 'all';
+function pendApplyResp(B){
+  if (PEND_RESP==='all' || PEND_SNAP_OUT) return;   // a foto do "Total anterior" sempre usa o total completo
+  const want = PEND_RESP, nova = [];
+  B.secs.forEach(s=>{
+    const groups = [];
+    s.groups.forEach(g=>{
+      const its = g.items.filter(it=>it.resp===want); if (!its.length) return;
+      groups.push(Object.assign({}, g, { items:its, get:(d,c)=>its.reduce((x,it)=>x+(it.get(d,c)||0),0), hget: its.some(it=>it.hget) ? (d,c)=>its.reduce((x,it)=>x+(it.hget ? (it.hget(d,c)||0) : 0),0) : undefined }));
+    });
+    if (groups.length) nova.push(Object.assign({}, s, { groups }));
+  });
+  B.secs.length = 0; nova.forEach(s=>B.secs.push(s));
+  const other = want==='Techint' ? 'Usiminas' : 'Techint';
+  B.byResp[other] = { moa:0, pci:0, tot:0, hMoa:0, hPci:0, hTot:0, hna:true };
+}
 function pendTableHTML(){
-  const B = pendBuild(), months = pendCols(), T = '__TOTAL__', V = pendVis(B);
+  const B = pendBuild(), months = pendCols(), T = '__TOTAL__';
+  pendApplyResp(B);
+  const V = pendVis(B), RHL = PEND_RESP!=='all' && !PEND_SNAP_OUT;
   const g0 = B.grand(T), gt = g0.tot || 0;
   const pct = v => gt ? fmtPct(v/gt) : '—';
   const money = v => Math.round(v)===0 ? '—' : 'R$ '+fmtBRL(v);
@@ -4069,7 +4090,7 @@ function pendTableHTML(){
   const dlt = (x, money) => { if (Math.round(x)===0) return '<td class="pn-dlt pn-zero">—</td>'; return '<td class="pn-dlt '+(x>0?'pn-up':'pn-dn')+'" title="'+(x>0?'Pendência aumentou':'Pendência diminuiu')+' desde '+esc(ant.d)+'">'+(x>0?'+':'−')+(money?'R$ ':'')+(money?fmtBRL(Math.abs(x)):fmtInt(Math.abs(x)))+'</td>'; };
   const extraCells = (sk, v, agg) => {
     if (!totK.length) return '';
-    if ((agg && !aggOK) || (MAIN_OS_OFF.length && ant.k && !ant.x)) return totK.map(()=>'<td class="pn-ant pn-zero">—</td>').join('')+totK.map(()=>'<td class="pn-dlt pn-zero">—</td>').join('');
+    if (RHL || (agg && !aggOK) || (MAIN_OS_OFF.length && ant.k && !ant.x)) return totK.map(()=>'<td class="pn-ant pn-zero">—</td>').join('')+totK.map(()=>'<td class="pn-dlt pn-zero">—</td>').join('');
     let pv; if (!ant.k) pv = { hh:v.hTot, rs:v.tot }; else { const s = (ant.k[sk] || [0,0,0,0]).slice(); MAIN_OS_OFF.map(osNorm).forEach(os=>{ const u = ant.x && ant.x[os] && ant.x[os][sk]; if (u) for (let i=0;i<4;i++) s[i] -= u[i]; }); pv = { hh:(antUseM?s[0]:0)+(antUseP?s[2]:0), rs:(antUseM?s[1]:0)+(antUseP?s[3]:0) }; }
     return totK.map(k=> k==='hh' ? '<td class="pn-ant pn-num-a'+(v.hna?' pn-na':'')+'">'+(v.hna?'n/a':(Math.round(pv.hh)===0?'—':fmtInt(pv.hh)))+'</td>' : '<td class="pn-ant pn-num-a">'+(Math.round(pv.rs)===0?'—':'R$ '+fmtBRL(pv.rs))+'</td>').join('')+
            totK.map(k=> k==='hh' ? (v.hna ? '<td class="pn-dlt pn-na">n/a</td>' : dlt(v.hTot-pv.hh, false)) : dlt(v.tot-pv.rs, true)).join('');
@@ -4089,14 +4110,14 @@ function pendTableHTML(){
     const secM = r.cls==='pn-sec' && secMonths.has(r.k);
     const tg = hasKids ? '<span class="pn-tg" data-pn-k="'+esc(r.k)+'"'+(secM ? ' data-pn-m="'+esc(r.k)+'M" title="Recolher / expandir só as linhas de mês (os status abaixo continuam)"' : ' title="Recolher / expandir"')+'>'+((PEND_COLLAPSED.has(r.k) || (secM && PEND_COLLAPSED.has(r.k+'M')))?'▸':'▾')+'</span> ' : '';
     if (r.hdr) return '<tr class="'+r.cls+(hidden?' pn-hidden':'')+'"><td class="pn-item"></td><td class="pn-desc" colspan="'+(V.n-1)+'">'+tg+'<span class="pn-hdr-t">'+esc(r.desc)+'</span> <span class="pn-note">(clique em '+(PEND_COLLAPSED.has(r.k)?'▸':'▾')+' para '+(PEND_COLLAPSED.has(r.k)?'mostrar':'agrupar')+' os meses)</span></td></tr>';
-    return '<tr class="'+r.cls+(hidden?' pn-hidden':'')+(r.sc?' pn-click':'')+'"'+scAttr(r.sc)+'><td class="pn-item">'+r.item+'</td><td class="pn-desc">'+tg+r.desc+'</td>'+V.cols.map(c=>cell(r.v,c)).join('')+pctCell(r)+extraCells(r.k, r.v, false)+tail(r, r.k)+'</tr>';
+    return '<tr class="'+r.cls+(hidden?' pn-hidden':'')+(r.sc?' pn-click':'')+((RHL && r.cls==='pn-it')?' pkr-hl':'')+'"'+scAttr(r.sc)+'><td class="pn-item">'+r.item+'</td><td class="pn-desc">'+tg+r.desc+'</td>'+V.cols.map(c=>cell(r.v,c)).join('')+pctCell(r)+extraCells(r.k, r.v, false)+tail(r, r.k)+'</tr>';
   };
   const topRow = (cls, desc, v, obs, pctTxt, sc) => {
     const sk = cls==='pn-grand' ? 'top:grand' : cls==='pn-sub1' ? 'top:sub1' : cls==='pn-sub2' ? 'top:sub2' : cls.indexOf('pn-res-tot')>=0 ? 'top:total' : 'top:'+desc;
     if (PEND_SNAP_OUT) PEND_SNAP_OUT[sk] = pendSnapVals(v);
     if (!SH[cls.indexOf('pn-res')===0 ? 'res' : 'top']) return '';
     const agg = cls==='pn-grand' || cls==='pn-sub1' || cls==='pn-sub2' || cls.indexOf('pn-res-tot')>=0;
-    return '<tr class="'+cls+(sc?' pn-click':'')+'"'+scAttr(sc)+'><td class="pn-item"></td><td class="pn-desc">'+desc+'</td>'+V.cols.map(c=>cell(v,c)).join('')+pctCell({pctTxt})+extraCells(sk, v, agg)+tail({pctTxt, obs}, 'top:'+desc)+'</tr>';
+    return '<tr class="'+cls+(sc?' pn-click':'')+((RHL && ((cls==='pn-sub1' && PEND_RESP==='Techint') || (cls==='pn-sub2' && PEND_RESP==='Usiminas')))?' pkr-hl':'')+'"'+scAttr(sc)+'><td class="pn-item"></td><td class="pn-desc">'+desc+'</td>'+V.cols.map(c=>cell(v,c)).join('')+pctCell({pctTxt})+extraCells(sk, v, agg)+tail({pctTxt, obs}, 'top:'+desc)+'</tr>';
   };
   // cabecalho em dois niveis: MOA / PCI / TOTAL com HH e R$ embaixo
   const nm = {moa:'MOA', pci:'PCI', tot:'TOTAL'};
@@ -4116,7 +4137,7 @@ function pendTableHTML(){
     h += '<tr><th>Item</th><th>Descrição</th>'+V.cols.map(c=>'<th>'+nm[c.pr]+' '+(c.kind==='hh'?'(HH)':'(R$)')+'</th>').join('')+'<th>(%)</th>'+totK.map(k=>'<th>Anterior '+(k==='hh'?'(HH)':'(R$)')+'</th>').join('')+totK.map(k=>'<th>Δ '+(k==='hh'?'(HH)':'(R$)')+'</th>').join('')+'<th class="pn-obsh">Observações</th></tr></thead><tbody>';
   }
   const respItems = r => allItems.filter(i=>i.resp===r);
-  h += topRow('pn-grand','Total Geral pendente', g0, 'Meses: '+months.join(', '), '100,0%', newSc('Total Geral pendente', allItems));
+  h += topRow('pn-grand','Total Geral pendente'+(RHL ? (PEND_RESP==='Techint' ? ' — só TCT' : ' — só USM') : ''), g0, 'Meses: '+months.join(', '), '100,0%', newSc('Total Geral pendente', allItems));
   h += topRow('pn-sub1','Pendente com a Techint (TCT)', B.byResp.Techint, 'Enviar suplementação / ajustar / concluir elaboração', pct(B.byResp.Techint.tot), newSc('Pendente com a Techint (TCT)', respItems('Techint')));
   h += topRow('pn-sub2','Pendente com a Usiminas (USM)', B.byResp.Usiminas, 'Aprovar / realizar RDC / liberar FR', pct(B.byResp.Usiminas.tot), newSc('Pendente com a Usiminas (USM)', respItems('Usiminas')));
   if (SH.res) h += '<tr class="pn-band"><td colspan="'+V.n+'">FAD / FIA &amp; RATEIO</td></tr>';
@@ -4300,7 +4321,9 @@ function pendPrint(level){
 }
 document.addEventListener('click', e=>{ const b = e.target.closest('[data-pn-print]'); if (b) pendPrint(b.dataset.pnPrint); });
 function pendControlsHTML(){
-  return '<div class="pend-controls"><span class="evol-flbl">Níveis</span>'+
+  return '<div class="pend-controls"><span class="evol-flbl">Mostrar só</span>'+
+    [['all','Todos'],['Techint','TCT'],['Usiminas','USM']].map(x=>'<button type="button" class="evol-chip'+(PEND_RESP===x[0]?' pkr-on':'')+'" data-pn-resp="'+x[0]+'" title="Mostra só os status sob responsabilidade de '+x[1]+' (destaque em amarelo)">'+x[1]+'</button>').join('')+
+    '<span class="evol-flbl" style="margin-left:14px">Níveis</span>'+
     [1,2,3,4].map(n=>'<button type="button" class="evol-chip" data-pn-level="'+n+'" title="Mostrar até o nível '+n+'">'+n+'</button>').join('')+
     '<button type="button" class="evol-quick" data-pn-level="4">Expandir tudo</button><button type="button" class="evol-quick" data-pn-level="1">Recolher tudo</button>'+
     '<span class="pend-hint">1 = FADS/FIA/RATEIO · 2 = grupos · 3 = status · 4 = meses de cada status</span>'+
@@ -4332,6 +4355,8 @@ document.addEventListener('click', e=>{
   if (PEND_ST_OPEN && !e.target.closest('[data-pn-stopen],.pn-stpanel')){ PEND_ST_OPEN = false; const w = document.getElementById('pend-st-wrap'); if (w) w.innerHTML = pendStDropHTML(); }
 });
 document.getElementById('content').addEventListener('click', e=>{
+  const rb = e.target.closest('[data-pn-resp]');
+  if (rb){ PEND_RESP = rb.dataset.pnResp; document.querySelectorAll('[data-pn-resp]').forEach(b=>b.classList.toggle('pkr-on', b.dataset.pnResp===PEND_RESP)); pendRefresh(); return; }
   if (e.target.closest('[data-pn-stopen]')){ PEND_ST_OPEN = !PEND_ST_OPEN; const w = document.getElementById('pend-st-wrap'); if (w) w.innerHTML = pendStDropHTML(); return; }
   const q = e.target.closest('[data-pn-stq]');
   if (q){ PEND_ST = q.dataset.pnStq==='all' ? null : []; pendStRefresh(); }
