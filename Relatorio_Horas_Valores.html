@@ -900,6 +900,9 @@ td.fa-detail:hover{background:#eaf3fb !important;}
    01/10/2026. Fica junto do X, e some da propria captura (igual o .fa-modal-close). */
 .pend-controls .evol-chip.pkr-on{background:#ffe600!important;border-color:#e0c800!important;color:#1b2a3a!important;}
 table.pend-tbl tr.pkr-hl td{background:#fff3a0!important;color:#1b2a3a!important;}
+.pe-resp{display:flex;gap:4px;align-items:center;margin:0 0 8px;font-size:11.5px;color:var(--text-muted);}
+.pe-resp button{border:1px solid var(--border);background:#fff;border-radius:6px;padding:2px 9px;font-size:11.5px;font-weight:700;color:var(--navy);cursor:pointer;}
+.pe-resp button.on{background:#ffe600;border-color:#e0c800;color:#1b2a3a;}
 .pkr-bar{float:right;margin-right:14px;display:inline-flex;gap:4px;align-items:center;font-size:11.5px;color:var(--text-muted);}
 .pkr-bar button{border:1px solid var(--border);background:#fff;border-radius:6px;padding:2px 9px;font-size:11.5px;font-weight:700;color:var(--navy);cursor:pointer;}
 .pkr-bar button.on{background:#ffe600;border-color:#e0c800;color:#1b2a3a;}
@@ -4810,14 +4813,27 @@ function pendScopeTotal(scope){
   });
   return rs;
 }
-let PEND_EXT_FSEL = [], PEND_EXT_FOPEN = false, PEND_EXT_LAST = null;
+let PEND_EXT_FSEL = [], PEND_EXT_FOPEN = false, PEND_EXT_LAST = null, PEND_EXT_RESP = 'all';
 function openPendExtratoModal(id, pr, kind, keep, inline){
   // inline=true: nao abre a janela nem mexe no filtro de fiscal dela; devolve {title,sub,body} para o painel amarelo
   const scope = PEND_SCOPES[id]; if (!scope) return;
   PEND_EXT_PR = pr || 'tot';
-  if (!keep && !inline){ PEND_EXT_FSEL = []; PEND_EXT_FOPEN = false; }
+  if (!keep && !inline){ PEND_EXT_FSEL = []; PEND_EXT_FOPEN = false; PEND_EXT_RESP = 'all'; }
   if (!inline) PEND_EXT_LAST = [id, pr, kind];
-  const rowsAll = pendDetailRowsFor(scope);
+  const rowsFull = pendDetailRowsFor(scope);
+  // responsabilidade de cada status (TCT = Techint, USM = Usiminas), pela lista de status do recorte clicado
+  const respMap = new Map(); scope.items.forEach(it=>{ if (!respMap.has(it.label)) respMap.set(it.label, it.resp); });
+  const respOf = r => respMap.get(r.status) || pendResp(r.status);
+  const rowsAll = (inline || PEND_EXT_RESP==='all') ? rowsFull : rowsFull.filter(r=>respOf(r)===PEND_EXT_RESP);
+  const respHTML = (() => {
+    if (inline) return '';
+    const S = { Techint:{ rs:0, hh:0 }, Usiminas:{ rs:0, hh:0 } };
+    rowsFull.forEach(r=>{ const x = S[respOf(r)]; if (x){ x.rs += r.rs; x.hh += r.hh; } });
+    const tt = S.Techint.rs + S.Usiminas.rs;
+    const card = (k, nome, x) => '<div class="pkr-card'+(PEND_EXT_RESP===k?' on':'')+'" data-pe-resp="'+k+'" title="Clique para filtrar"><b>'+nome+'</b><div class="pkr-big">R$ '+fmtBRL(x.rs)+'</div><div class="pkr-sm">'+(x.hh>0 ? fmtInt(x.hh)+' HH · ' : '')+fmtPct(tt ? x.rs/tt : 0)+' do total</div></div>';
+    return '<div class="pe-resp"><span class="pe-flbl">Mostrar só:</span>'+[['all','Todos'],['Techint','TCT'],['Usiminas','USM']].map(x=>'<button type="button" class="'+(PEND_EXT_RESP===x[0]?'on':'')+'" data-pe-resp="'+x[0]+'">'+x[1]+'</button>').join('')+'</div>'+
+      '<div class="pkr-wrap">'+card('all','Total (TCT + USM)',{ rs:tt, hh:S.Techint.hh+S.Usiminas.hh })+card('Techint','Responsabilidade Techint (TCT)',S.Techint)+card('Usiminas','Responsabilidade Usiminas (USM)',S.Usiminas)+'</div>';
+  })();
   const fiscAll = Array.from(new Set(rowsAll.map(r=>r.fiscal))).sort((a,b)=>String(a).localeCompare(String(b),'pt-BR'));
   if (!inline) PEND_EXT_FSEL = PEND_EXT_FSEL.filter(f=>fiscAll.includes(f));
   let rows = (PEND_EXT_FSEL.length && !inline) ? rowsAll.filter(r=>PEND_EXT_FSEL.includes(r.fiscal)) : rowsAll;
@@ -4952,6 +4968,7 @@ function openPendExtratoModal(id, pr, kind, keep, inline){
     body += '<div class="pe-note">'+nota.map(esc).join(' ')+'</div>';
   }
   if (inline) return { title:ttl, sub:sbt, body:body };
+  body = respHTML + body;
   document.getElementById('fa-modal-body').innerHTML = body;
   document.getElementById('fa-modal-backdrop').classList.add('open');
 }
@@ -4959,6 +4976,7 @@ function openPendExtratoModal(id, pr, kind, keep, inline){
   const body = document.getElementById('fa-modal-body');
   const redo = () => { if (PEND_EXT_LAST) openPendExtratoModal(PEND_EXT_LAST[0], PEND_EXT_LAST[1], PEND_EXT_LAST[2], true); };
   body.addEventListener('click', e=>{
+    const rr = e.target.closest('[data-pe-resp]'); if (rr){ PEND_EXT_RESP = rr.dataset.peResp; PEND_EXT_FSEL = []; redo(); return; }
     if (e.target.closest('[data-pe-open]')){ PEND_EXT_FOPEN = !PEND_EXT_FOPEN; redo(); return; }
     if (e.target.closest('[data-pe-clr]')){ PEND_EXT_FSEL = []; redo(); return; }
     if (e.target.closest('[data-pe-all]')){ PEND_EXT_FSEL = Array.from(body.querySelectorAll('input[data-pe-f]')).filter(i=>i.parentElement.style.display!=='none').map(i=>i.dataset.peF); redo(); return; }
@@ -5427,20 +5445,43 @@ document.getElementById('kpi-strip').addEventListener('click', e=>{
       const rs = its.reduce((x,i)=>x+i.rs,0), hh = its.reduce((x,i)=>x+i.hh,0); totRS += rs; totHH += hh;
       secs.push({ title:s.title, its, rs, hh, hna:its.every(i=>i.hna) });
     });
-    let h = '<table class="pe-tbl"><thead><tr><th>Modalidade / Status pendente</th><th>Resp.</th><th class="num">HH</th><th class="num">R$</th><th class="num">%</th></tr></thead><tbody>';
-    secs.forEach(s=>{
-      h += '<tr class="pe-fis"><td>'+esc(s.title)+'</td><td></td><td class="num">'+(s.hna?'n/a':fmtInt(s.hh))+'</td><td class="num">R$ '+fmtBRL(s.rs)+'</td><td class="num">'+fmtPct(totRS?s.rs/totRS:0)+'</td></tr>';
-      s.its.forEach(i=>{ h += '<tr class="pe-os"><td class="pe-osn">'+esc(i.label)+'</td><td>'+i.resp+'</td><td class="num">'+(i.hna?'n/a':fmtInt(i.hh))+'</td><td class="num">R$ '+fmtBRL(i.rs)+'</td><td class="num">'+fmtPct(totRS?i.rs/totRS:0)+'</td></tr>'; });
-    });
-    h += '<tr class="fa-total"><td>Total</td><td></td><td class="num">'+fmtInt(totHH)+'</td><td class="num">R$ '+fmtBRL(totRS)+'</td><td class="num">100,0%</td></tr></tbody></table>';
-    return secs.length ? h : '<div class="fiscal-empty">Nada pendente neste recorte.</div>';
+    if (!secs.length){ PKR.on = false; return '<div class="fiscal-empty">Nada pendente neste recorte.</div>'; }
+    return pkrMake(secs, totRS, totHH, true, true);
   });
   document.getElementById('fa-modal-title').textContent = ttl+' — resumo do que está pendente';
   document.getElementById('fa-modal-sub').textContent = (PEND_PROJS.length===2?'MOA e PCI':PEND_PROJS[0])+' · '+pendMonthsEff().join(', ')+' · na mesma ordem do relatório';
   document.getElementById('fa-modal-body').innerHTML = html;
+  pkrBar(PKR.on);
   document.getElementById('fa-modal-backdrop').classList.add('open');
 });
 const PKR = { f:'all', secs:null, on:false, render:null };
+// monta o resumo "modalidade / status" com os quadros por responsabilidade e o filtro (usado nas janelas Total geral e Pendente TCT/USM)
+function pkrMake(secs, totRS, totHH, hhFirst, pctRS){
+  PKR.secs = secs; PKR.f = 'all';
+  const two = o => hhFirst ? '<td class="num">'+(o.hna?'n/a':fmtInt(o.hh))+'</td><td class="num">R$ '+fmtBRL(o.rs)+'</td>' : '<td class="num">R$ '+fmtBRL(o.rs)+'</td><td class="num">'+(o.hna?'n/a':fmtInt(o.hh))+'</td>';
+    PKR.render = f => {
+      const S2 = secs.map(s=>{ const its = f==='all' ? s.its : s.its.filter(i=>i.resp===f); return { title:s.title, its, rs:its.reduce((x,i)=>x+i.rs,0), hh:its.reduce((x,i)=>x+i.hh,0), hna:its.length>0 && its.every(i=>i.hna) }; }).filter(s=>s.its.length);
+      const fRS = S2.reduce((x,s)=>x+s.rs,0), fHH = S2.reduce((x,s)=>x+s.hh,0);
+      // soma por responsabilidade (sempre sobre o total geral, para nao mudar ao filtrar)
+      const R = { TCT:{ rs:0, hh:0, n:0, mod:{} }, USM:{ rs:0, hh:0, n:0, mod:{} } };
+      secs.forEach(s=>s.its.forEach(i=>{ const r = R[i.resp]; r.rs += i.rs; if (!i.hna) r.hh += i.hh; r.n++; const m = s.title.split(' ')[0]; r.mod[m] = (r.mod[m]||0) + i.rs; }));
+      const card = (k, nome, r) => { const on = PKR.f===k; const pc = totRS ? r.rs/totRS : 0;
+        return '<div class="pkr-card'+(on?' on':'')+'" data-pkr-f="'+k+'" title="Clique para filtrar"><b>'+nome+'</b><div class="pkr-big">R$ '+fmtBRL(r.rs)+'</div><div class="pkr-sm">'+(hhFirst ? fmtInt(r.hh)+' HH · ' : '')+fmtPct(pc)+' do total · '+r.n+' status</div>'+(k==='all' ? '' : '<div class="pkr-sm">'+Object.keys(r.mod).map(m=>esc(m)+' R$ '+fmtBRL(r.mod[m])).join(' · ')+'</div>')+'</div>'; };
+      const sumAll = { rs:totRS, hh:totHH, n:R.TCT.n+R.USM.n, mod:{} };
+      const ban = '<div class="pkr-wrap">'+card('all','Total geral',sumAll)+card('TCT','Responsabilidade Techint (TCT)',R.TCT)+card('USM','Responsabilidade Usiminas (USM)',R.USM)+'</div>';
+      const pbH = hhFirst && !pctRS, b2 = pbH ? totHH : totRS;
+      const cP2 = o => '<td class="num">'+fmtPct(b2 ? (pbH ? o.hh : o.rs)/b2 : 0)+'</td>';
+      let h = '<table class="pe-tbl"><thead><tr><th>Modalidade / Status</th><th>Resp.</th>'+(hhFirst?'<th class="num">HH</th><th class="num">R$</th>':'<th class="num">R$</th><th class="num">HH</th>')+'<th class="num">%</th></tr></thead><tbody>';
+      S2.forEach(s=>{
+        h += '<tr class="pe-fis"><td>'+esc(s.title)+'</td><td></td>'+two(s)+cP2(s)+'</tr>';
+        s.its.forEach(i=>{ h += '<tr class="pe-os'+(f!=='all'?' pkr-hl':'')+'"><td class="pe-osn">'+esc(i.label)+'</td><td>'+i.resp+'</td>'+two(i)+cP2(i)+'</tr>'; });
+      });
+      h += '<tr class="fa-total"><td>'+(f==='all' ? 'Total' : 'Total ('+f+')')+'</td><td></td>'+(hhFirst ? '<td class="num">'+fmtInt(fHH)+'</td><td class="num">R$ '+fmtBRL(fRS)+'</td>' : '<td class="num">R$ '+fmtBRL(fRS)+'</td><td class="num">'+fmtInt(fHH)+'</td>')+'<td class="num">'+fmtPct(b2 ? (pbH?fHH:fRS)/b2 : 0)+'</td></tr></tbody></table>';
+      return ban + (S2.length ? h : '<div class="fiscal-empty">Nada neste recorte.</div>');
+    };
+  PKR.on = secs.length>0;
+  return PKR.render('all');
+}
 // clique em "Total Geral" (R$ ou HH) das abas Geral / MOA / PCI: resumo do detalhamento por modalidade e status (meses e filtros da própria aba)
 document.getElementById('kpi-strip').addEventListener('click', e=>{
   const t = e.target.closest('[data-pksum]'); if (!t) return;
@@ -5457,32 +5498,7 @@ document.getElementById('kpi-strip').addEventListener('click', e=>{
       const rs = its.reduce((x,i)=>x+i.rs,0), hh = its.reduce((x,i)=>x+i.hh,0); totRS += rs; totHH += hh;
       secs.push({ title:s.title, its, rs, hh, hna:its.every(i=>i.hna) });
     });
-    PKR.secs = secs; PKR.f = 'all';
-    const base = hhFirst ? totHH : totRS, val = o => hhFirst ? o.hh : o.rs;
-    const cH = o => '<td class="num">'+(o.hna?'n/a':fmtInt(o.hh))+'</td>', cR = o => '<td class="num">R$ '+fmtBRL(o.rs)+'</td>', cP = o => '<td class="num">'+fmtPct(base ? val(o)/base : 0)+'</td>';
-    const two = o => hhFirst ? cH(o)+cR(o) : cR(o)+cH(o);
-    PKR.render = f => {
-      const S2 = secs.map(s=>{ const its = f==='all' ? s.its : s.its.filter(i=>i.resp===f); return { title:s.title, its, rs:its.reduce((x,i)=>x+i.rs,0), hh:its.reduce((x,i)=>x+i.hh,0), hna:its.length>0 && its.every(i=>i.hna) }; }).filter(s=>s.its.length);
-      const fRS = S2.reduce((x,s)=>x+s.rs,0), fHH = S2.reduce((x,s)=>x+s.hh,0);
-      // soma por responsabilidade (sempre sobre o total geral, para nao mudar ao filtrar)
-      const R = { TCT:{ rs:0, hh:0, n:0, mod:{} }, USM:{ rs:0, hh:0, n:0, mod:{} } };
-      secs.forEach(s=>s.its.forEach(i=>{ const r = R[i.resp]; r.rs += i.rs; if (!i.hna) r.hh += i.hh; r.n++; const m = s.title.split(' ')[0]; r.mod[m] = (r.mod[m]||0) + i.rs; }));
-      const card = (k, nome, r) => { const on = PKR.f===k; const pc = totRS ? r.rs/totRS : 0;
-        return '<div class="pkr-card'+(on?' on':'')+'" data-pkr-f="'+k+'" title="Clique para filtrar"><b>'+nome+'</b><div class="pkr-big">R$ '+fmtBRL(r.rs)+'</div><div class="pkr-sm">'+(hhFirst ? fmtInt(r.hh)+' HH · ' : '')+fmtPct(pc)+' do total · '+r.n+' status</div>'+(k==='all' ? '' : '<div class="pkr-sm">'+Object.keys(r.mod).map(m=>esc(m)+' R$ '+fmtBRL(r.mod[m])).join(' · ')+'</div>')+'</div>'; };
-      const sumAll = { rs:totRS, hh:totHH, n:R.TCT.n+R.USM.n, mod:{} };
-      const ban = '<div class="pkr-wrap">'+card('all','Total geral',sumAll)+card('TCT','Responsabilidade Techint (TCT)',R.TCT)+card('USM','Responsabilidade Usiminas (USM)',R.USM)+'</div>';
-      const b2 = hhFirst ? totHH : totRS;
-      const cP2 = o => '<td class="num">'+fmtPct(b2 ? (hhFirst ? o.hh : o.rs)/b2 : 0)+'</td>';
-      let h = '<table class="pe-tbl"><thead><tr><th>Modalidade / Status</th><th>Resp.</th>'+(hhFirst?'<th class="num">HH</th><th class="num">R$</th>':'<th class="num">R$</th><th class="num">HH</th>')+'<th class="num">%</th></tr></thead><tbody>';
-      S2.forEach(s=>{
-        h += '<tr class="pe-fis"><td>'+esc(s.title)+'</td><td></td>'+two(s)+cP2(s)+'</tr>';
-        s.its.forEach(i=>{ h += '<tr class="pe-os'+(f!=='all'?' pkr-hl':'')+'"><td class="pe-osn">'+esc(i.label)+'</td><td>'+i.resp+'</td>'+two(i)+cP2(i)+'</tr>'; });
-      });
-      h += '<tr class="fa-total"><td>'+(f==='all' ? 'Total' : 'Total ('+f+')')+'</td><td></td>'+(hhFirst ? '<td class="num">'+fmtInt(fHH)+'</td><td class="num">R$ '+fmtBRL(fRS)+'</td>' : '<td class="num">R$ '+fmtBRL(fRS)+'</td><td class="num">'+fmtInt(fHH)+'</td>')+'<td class="num">'+fmtPct(b2 ? (hhFirst?fHH:fRS)/b2 : 0)+'</td></tr></tbody></table>';
-      return ban + (S2.length ? h : '<div class="fiscal-empty">Nada neste recorte.</div>');
-    };
-    html = secs.length ? PKR.render('all') : '<div class="fiscal-empty">Nada neste recorte.</div>';
-    PKR.on = secs.length>0;
+    html = pkrMake(secs, totRS, totHH, hhFirst);
   } finally {
     PEND_PROJS.length = 0; sp.forEach(p=>PEND_PROJS.push(p)); PEND_MODS.length = 0; sm.forEach(m=>PEND_MODS.push(m));
   }
