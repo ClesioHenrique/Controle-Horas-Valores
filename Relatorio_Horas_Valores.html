@@ -5455,10 +5455,13 @@ document.getElementById('kpi-strip').addEventListener('click', e=>{
   document.getElementById('fa-modal-backdrop').classList.add('open');
 });
 const PKR = { f:'all', secs:null, on:false, render:null };
+// valores em R$ ou em milhoes (R$ 7,96 mi); a escolha fica salva neste navegador
+let PKR_MI = (function(){ try { return localStorage.getItem('pkrMi')==='1'; } catch(e){ return false; } })();
+function pkrM(v){ return PKR_MI ? 'R$ '+((v||0)/1e6).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' mi' : 'R$ '+fmtBRL(v); }
 // monta o resumo "modalidade / status" com os quadros por responsabilidade e o filtro (usado nas janelas Total geral e Pendente TCT/USM)
 function pkrMake(secs, totRS, totHH, hhFirst, pctRS){
   PKR.secs = secs; PKR.f = 'all';
-  const two = o => hhFirst ? '<td class="num">'+(o.hna?'n/a':fmtInt(o.hh))+'</td><td class="num">R$ '+fmtBRL(o.rs)+'</td>' : '<td class="num">R$ '+fmtBRL(o.rs)+'</td><td class="num">'+(o.hna?'n/a':fmtInt(o.hh))+'</td>';
+  const two = o => hhFirst ? '<td class="num">'+(o.hna?'n/a':fmtInt(o.hh))+'</td><td class="num">'+pkrM(o.rs)+'</td>' : '<td class="num">'+pkrM(o.rs)+'</td><td class="num">'+(o.hna?'n/a':fmtInt(o.hh))+'</td>';
     PKR.render = f => {
       const S2 = secs.map(s=>{ const its = f==='all' ? s.its : s.its.filter(i=>i.resp===f); return { title:s.title, its, rs:its.reduce((x,i)=>x+i.rs,0), hh:its.reduce((x,i)=>x+i.hh,0), hna:its.length>0 && its.every(i=>i.hna) }; }).filter(s=>s.its.length);
       const fRS = S2.reduce((x,s)=>x+s.rs,0), fHH = S2.reduce((x,s)=>x+s.hh,0);
@@ -5466,7 +5469,7 @@ function pkrMake(secs, totRS, totHH, hhFirst, pctRS){
       const R = { TCT:{ rs:0, hh:0, n:0, mod:{} }, USM:{ rs:0, hh:0, n:0, mod:{} } };
       secs.forEach(s=>s.its.forEach(i=>{ const r = R[i.resp]; r.rs += i.rs; if (!i.hna) r.hh += i.hh; r.n++; const m = s.title.split(' ')[0]; r.mod[m] = (r.mod[m]||0) + i.rs; }));
       const card = (k, nome, r) => { const on = PKR.f===k; const pc = totRS ? r.rs/totRS : 0;
-        return '<div class="pkr-card'+(on?' on':'')+'" data-pkr-f="'+k+'" title="Clique para filtrar"><b>'+nome+'</b><div class="pkr-big">R$ '+fmtBRL(r.rs)+'</div><div class="pkr-sm">'+(hhFirst ? fmtInt(r.hh)+' HH · ' : '')+fmtPct(pc)+' do total · '+r.n+' status</div>'+(k==='all' ? '' : '<div class="pkr-sm">'+Object.keys(r.mod).map(m=>esc(m)+' R$ '+fmtBRL(r.mod[m])).join(' · ')+'</div>')+'</div>'; };
+        return '<div class="pkr-card'+(on?' on':'')+'" data-pkr-f="'+k+'" title="Clique para filtrar"><b>'+nome+'</b><div class="pkr-big">'+pkrM(r.rs)+'</div><div class="pkr-sm">'+(hhFirst ? fmtInt(r.hh)+' HH · ' : '')+fmtPct(pc)+' do total · '+r.n+' status</div>'+(k==='all' ? '' : '<div class="pkr-sm">'+Object.keys(r.mod).map(m=>esc(m)+' '+pkrM(r.mod[m])).join(' · ')+'</div>')+'</div>'; };
       const sumAll = { rs:totRS, hh:totHH, n:R.TCT.n+R.USM.n, mod:{} };
       const ban = '<div class="pkr-wrap">'+card('all','Total geral',sumAll)+card('TCT','Responsabilidade Techint (TCT)',R.TCT)+card('USM','Responsabilidade Usiminas (USM)',R.USM)+'</div>';
       const pbH = hhFirst && !pctRS, b2 = pbH ? totHH : totRS;
@@ -5476,7 +5479,7 @@ function pkrMake(secs, totRS, totHH, hhFirst, pctRS){
         h += '<tr class="pe-fis"><td>'+esc(s.title)+'</td><td></td>'+two(s)+cP2(s)+'</tr>';
         s.its.forEach(i=>{ h += '<tr class="pe-os'+(f!=='all'?' pkr-hl':'')+'"><td class="pe-osn">'+esc(i.label)+'</td><td>'+i.resp+'</td>'+two(i)+cP2(i)+'</tr>'; });
       });
-      h += '<tr class="fa-total"><td>'+(f==='all' ? 'Total' : 'Total ('+f+')')+'</td><td></td>'+(hhFirst ? '<td class="num">'+fmtInt(fHH)+'</td><td class="num">R$ '+fmtBRL(fRS)+'</td>' : '<td class="num">R$ '+fmtBRL(fRS)+'</td><td class="num">'+fmtInt(fHH)+'</td>')+'<td class="num">'+fmtPct(b2 ? (pbH?fHH:fRS)/b2 : 0)+'</td></tr></tbody></table>';
+      h += '<tr class="fa-total"><td>'+(f==='all' ? 'Total' : 'Total ('+f+')')+'</td><td></td>'+(hhFirst ? '<td class="num">'+fmtInt(fHH)+'</td><td class="num">'+pkrM(fRS)+'</td>' : '<td class="num">'+pkrM(fRS)+'</td><td class="num">'+fmtInt(fHH)+'</td>')+'<td class="num">'+fmtPct(b2 ? (pbH?fHH:fRS)/b2 : 0)+'</td></tr></tbody></table>';
       return ban + (S2.length ? h : '<div class="fiscal-empty">Nada neste recorte.</div>');
     };
   PKR.on = secs.length>0;
@@ -5513,10 +5516,10 @@ function pkrBar(show){
   let b = document.getElementById('pkr-bar'); if (b) b.remove();
   if (!show) return;
   b = document.createElement('span'); b.id = 'pkr-bar'; b.className = 'pkr-bar';
-  b.innerHTML = '<span>Mostrar só:</span>'+[['all','Todos'],['TCT','TCT'],['USM','USM']].map(x=>'<button type="button" data-pkr-f="'+x[0]+'" class="'+(PKR.f===x[0]?'on':'')+'">'+x[1]+'</button>').join('');
+  b.innerHTML = '<span>Mostrar só:</span>'+[['all','Todos'],['TCT','TCT'],['USM','USM']].map(x=>'<button type="button" data-pkr-f="'+x[0]+'" class="'+(PKR.f===x[0]?'on':'')+'">'+x[1]+'</button>').join('')+'<span style="margin-left:8px">Valores:</span>'+[[0,'R$'],[1,'Milhões']].map(x=>'<button type="button" data-pkr-mi="'+x[0]+'" class="'+((PKR_MI?1:0)===x[0]?'on':'')+'" title="Mostrar os valores em reais ou em milhões de reais">'+x[1]+'</button>').join('');
   const ref = document.getElementById('fa-modal-xlcopy'); ref.parentNode.insertBefore(b, ref.nextSibling);
 }
-document.getElementById('fa-modal-box').addEventListener('click', e=>{ const t = e.target.closest('[data-pkr-f]'); if (!t || !PKR.on || !document.getElementById('pkr-bar')) return; PKR.f = t.dataset.pkrF; document.getElementById('fa-modal-body').innerHTML = PKR.render(PKR.f); pkrBar(true); });
+document.getElementById('fa-modal-box').addEventListener('click', e=>{ const mi = e.target.closest('[data-pkr-mi]'); if (mi && PKR.on && document.getElementById('pkr-bar')){ PKR_MI = mi.dataset.pkrMi==='1'; try { localStorage.setItem('pkrMi', PKR_MI?'1':'0'); } catch(err){} document.getElementById('fa-modal-body').innerHTML = PKR.render(PKR.f); pkrBar(true); return; } const t = e.target.closest('[data-pkr-f]'); if (!t || !PKR.on || !document.getElementById('pkr-bar')) return; PKR.f = t.dataset.pkrF; document.getElementById('fa-modal-body').innerHTML = PKR.render(PKR.f); pkrBar(true); });
 // some o filtro quando a janela passa a mostrar outro conteudo
 new MutationObserver(()=>{ if (PKR.on && !document.querySelector('#fa-modal-body .pkr-wrap')){ PKR.on = false; pkrBar(false); } }).observe(document.getElementById('fa-modal-body'), { childList:true });
 // clique nos cartões das abas "RDC não aprovada" (resumo por fiscal) e "Pendente Aprovação Fiscalização" (resumo por aprovador)
