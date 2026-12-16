@@ -915,6 +915,8 @@ table.pend-tbl tr.pkr-hl td{background:#fff3a0!important;color:#1b2a3a!important
 .pkr-big{font-size:16px;font-weight:800;color:#1b2a3a;margin:2px 0;font-variant-numeric:tabular-nums;}
 .pkr-sm{font-size:11px;color:var(--text-muted);}
 table.pe-tbl tr.pkr-hl td{background:#fff9c4;}
+table.pe-tbl tr.pkr-click{cursor:pointer;}
+table.pe-tbl tr.pkr-click:hover td{background:#eaf3fb;}
 .fa-modal-camera{float:right;border:none;background:none;font-size:16px;cursor:pointer;color:var(--text-muted);line-height:1;margin-right:10px;padding:0;}
 .fa-modal-camera:hover{color:var(--navy);}
 .fa-modal-camera.busy{cursor:wait;opacity:.6;}
@@ -4831,7 +4833,7 @@ function openPendExtratoModal(id, pr, kind, keep, inline){
   // inline=true: nao abre a janela nem mexe no filtro de fiscal dela; devolve {title,sub,body} para o painel amarelo
   const scope = PEND_SCOPES[id]; if (!scope) return;
   PEND_EXT_PR = pr || 'tot';
-  if (!keep && !inline){ PEND_EXT_FSEL = []; PEND_EXT_FOPEN = false; PEND_EXT_RESP = 'all'; }
+  if (!keep && !inline){ PEND_EXT_FSEL = []; PEND_EXT_FOPEN = false; PEND_EXT_RESP = 'all'; PEND_EXT_BACK = PKR_BACKNEXT; PKR_BACKNEXT = null; }
   if (!inline) PEND_EXT_LAST = [id, pr, kind];
   const rowsFull = pendDetailRowsFor(scope);
   // responsabilidade de cada status (TCT = Techint, USM = Usiminas), pela lista de status do recorte clicado
@@ -4981,7 +4983,7 @@ function openPendExtratoModal(id, pr, kind, keep, inline){
     body += '<div class="pe-note">'+nota.map(esc).join(' ')+'</div>';
   }
   if (inline) return { title:ttl, sub:sbt, body:body };
-  body = respHTML + body;
+  body = (PEND_EXT_BACK ? '<div class="pe-resp"><button type="button" data-pkr-back="1" class="on">← Voltar ao resumo</button></div>' : '') + respHTML + body;
   document.getElementById('fa-modal-body').innerHTML = body;
   document.getElementById('fa-modal-backdrop').classList.add('open');
 }
@@ -4989,6 +4991,7 @@ function openPendExtratoModal(id, pr, kind, keep, inline){
   const body = document.getElementById('fa-modal-body');
   const redo = () => { if (PEND_EXT_LAST) openPendExtratoModal(PEND_EXT_LAST[0], PEND_EXT_LAST[1], PEND_EXT_LAST[2], true); };
   body.addEventListener('click', e=>{
+    if (e.target.closest('[data-pkr-back]')){ const b = PEND_EXT_BACK; PEND_EXT_BACK = null; if (b) b(); return; }
     const rr = e.target.closest('[data-pe-resp]'); if (rr){ PEND_EXT_RESP = rr.dataset.peResp; PEND_EXT_FSEL = []; redo(); return; }
     if (e.target.closest('[data-pe-open]')){ PEND_EXT_FOPEN = !PEND_EXT_FOPEN; redo(); return; }
     if (e.target.closest('[data-pe-clr]')){ PEND_EXT_FSEL = []; redo(); return; }
@@ -5453,13 +5456,13 @@ document.getElementById('kpi-strip').addEventListener('click', e=>{
     const okR = it => key==='tot' || (key==='tct' ? it.resp==='Techint' : it.resp==='Usiminas');
     const secs = []; let totRS = 0, totHH = 0;
     B.secs.forEach(s=>{
-      const its = []; s.groups.forEach(g=>g.items.forEach(it=>{ if (!okR(it)) return; const v = B.mkv(it,T); if (Math.abs(v.tot)>0.5 || v.hTot>0) its.push({ label:it.label, resp:it.resp==='Techint'?'TCT':'USM', rs:v.tot, hh:v.hTot, hna:v.hna }); }));
+      const its = []; s.groups.forEach(g=>g.items.forEach(it=>{ if (!okR(it)) return; const v = B.mkv(it,T); if (Math.abs(v.tot)>0.5 || v.hTot>0) its.push({ label:it.label, sec:s.idx, resp:it.resp==='Techint'?'TCT':'USM', rs:v.tot, hh:v.hTot, hna:v.hna }); }));
       if (!its.length) return;
       const rs = its.reduce((x,i)=>x+i.rs,0), hh = its.reduce((x,i)=>x+i.hh,0); totRS += rs; totHH += hh;
       secs.push({ title:s.title, its, rs, hh, hna:its.every(i=>i.hna) });
     });
     if (!secs.length){ PKR.on = false; return '<div class="fiscal-empty">Nada pendente neste recorte.</div>'; }
-    return pkrMake(secs, totRS, totHH, true, true);
+    const r = pkrMake(secs, totRS, totHH, true, true); PKR.src = '#kpi-strip [data-pk="'+key+'"]'; PKR.projs = null; return r;
   });
   document.getElementById('fa-modal-title').textContent = ttl+' — resumo do que está pendente';
   document.getElementById('fa-modal-sub').textContent = (PEND_PROJS.length===2?'MOA e PCI':PEND_PROJS[0])+' · '+pendMonthsEff().join(', ')+' · na mesma ordem do relatório';
@@ -5467,7 +5470,8 @@ document.getElementById('kpi-strip').addEventListener('click', e=>{
   pkrBar(PKR.on);
   document.getElementById('fa-modal-backdrop').classList.add('open');
 });
-const PKR = { f:'all', secs:null, on:false, render:null, ord:'rep' };
+const PKR = { f:'all', secs:null, on:false, render:null, ord:'rep', rk:false, src:'', projs:null, hhFirst:false };
+let PEND_EXT_BACK = null, PKR_BACKNEXT = null;
 // valores em R$ ou em milhoes (R$ 7,96 mi); a escolha fica salva neste navegador
 let PKR_MI = (function(){ try { return localStorage.getItem('pkrMi')==='1'; } catch(e){ return false; } })();
 function pkrM(v){ return PKR_MI ? 'R$ '+((v||0)/1e6).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' mi' : 'R$ '+fmtBRL(v); }
@@ -5483,8 +5487,21 @@ function pkrEtapa(l){
   if (/^Medido - Para emitir FR - SAP$/i.test(l)) return [6,'Emitir FR'];
   return [9,''];
 }
+// clicar num status: abre o extrato por Fiscal / aprovador (OS, RDC, situacao no SGE) so desse status, com botao de voltar
+function pkrOpenExtrato(k){
+  let it = null, sec = null; (PKR.secs||[]).forEach((s,a)=>s.its.forEach((i,b)=>{ if (i.k===k){ it = i; sec = s; } })); if (!it) return;
+  const id = '__pkr'+k, src = PKR.src;
+  PEND_SCOPES[id] = { title:it.label, items:[{ sec:it.sec, label:it.label, resp:it.resp==='TCT' ? 'Techint' : 'Usiminas' }], mes:null };
+  PKR_BACKNEXT = () => { const el = src ? document.querySelector(src) : null; if (el) el.click(); };
+  const sp = PEND_PROJS.slice(), sm = PEND_MODS.slice();
+  if (PKR.projs){ PEND_PROJS.length = 0; PKR.projs.forEach(p=>PEND_PROJS.push(p)); }
+  PEND_MODS.length = 0; [0,1,2].forEach(m=>PEND_MODS.push(m));
+  try { openPendExtratoModal(id, PKR.projs && PKR.projs.length===1 ? PKR.projs[0].toLowerCase() : 'tot', PKR.hhFirst ? 'hh' : 'rs'); }
+  finally { PEND_PROJS.length = 0; sp.forEach(p=>PEND_PROJS.push(p)); PEND_MODS.length = 0; sm.forEach(m=>PEND_MODS.push(m)); }
+}
 function pkrMake(secs, totRS, totHH, hhFirst, pctRS){
-  PKR.secs = secs; PKR.f = 'all';
+  PKR.secs = secs; PKR.f = 'all'; PKR.hhFirst = hhFirst;
+  secs.forEach((s,a)=>s.its.forEach((i,b)=>{ i.k = a+'.'+b; }));
   const two = o => hhFirst ? '<td class="num">'+(o.hna?'n/a':fmtInt(o.hh))+'</td><td class="num">'+pkrM(o.rs)+'</td>' : '<td class="num">'+pkrM(o.rs)+'</td><td class="num">'+(o.hna?'n/a':fmtInt(o.hh))+'</td>';
     PKR.render = f => {
       const S2 = secs.map(s=>{ const its = f==='all' ? s.its : s.its.filter(i=>i.resp===f); return { title:s.title, its, rs:its.reduce((x,i)=>x+i.rs,0), hh:its.reduce((x,i)=>x+i.hh,0), hna:its.length>0 && its.every(i=>i.hna) }; }).filter(s=>s.its.length);
@@ -5495,20 +5512,20 @@ function pkrMake(secs, totRS, totHH, hhFirst, pctRS){
       const card = (k, nome, r) => { const on = PKR.f===k; const pc = totRS ? r.rs/totRS : 0;
         return '<div class="pkr-card'+(on?' on':'')+'" data-pkr-f="'+k+'" title="Clique para filtrar"><b>'+nome+'</b><div class="pkr-big">'+pkrM(r.rs)+'</div><div class="pkr-sm">'+(hhFirst ? fmtInt(r.hh)+' HH · ' : '')+fmtPct(pc)+' do total · '+r.n+' status</div>'+(k==='all' ? '' : '<div class="pkr-sm">'+Object.keys(r.mod).map(m=>esc(m)+' '+pkrM(r.mod[m])).join(' · ')+'</div>')+'</div>'; };
       const sumAll = { rs:totRS, hh:totHH, n:R.TCT.n+R.USM.n, mod:{} };
-      const ban = '<div class="pkr-wrap">'+card('all','Total geral',sumAll)+card('TCT','Responsabilidade Techint (TCT)',R.TCT)+card('USM','Responsabilidade Usiminas (USM)',R.USM)+'</div>';
+      const ban = '<div class="pkr-wrap pkr-main">'+card('all','Total geral',sumAll)+card('TCT','Responsabilidade Techint (TCT)',R.TCT)+card('USM','Responsabilidade Usiminas (USM)',R.USM)+'</div>';
       const pbH = hhFirst && !pctRS, b2 = pbH ? totHH : totRS;
       const cP2 = o => '<td class="num">'+fmtPct(b2 ? (pbH ? o.hh : o.rs)/b2 : 0)+'</td>';
       // classificacao: etapa do fluxo ate a FR e ranking de valor dentro de cada responsavel
       const rk = new Map(); ['TCT','USM'].forEach(r=>{ const l = []; secs.forEach(s=>s.its.forEach(i=>{ if (i.resp===r) l.push(i); })); l.sort((a,b)=>b.rs-a.rs).forEach((i,n)=>rk.set(i,n+1)); });
       const et = i => pkrEtapa(i.label);
-      const xc = i => '<td class="pkr-et" title="'+esc(et(i)[1])+'">'+(et(i)[0]<9 ? '<b>'+et(i)[0]+'</b> · '+esc(et(i)[1]) : '—')+'</td><td class="num" title="Posição por valor entre os status de '+i.resp+'">'+(rk.get(i)||'—')+'º</td>';
+      const xc = i => '<td class="pkr-et" title="'+esc(et(i)[1])+'">'+(et(i)[0]<9 ? '<b>'+et(i)[0]+'</b> · '+esc(et(i)[1]) : '—')+'</td>'+(PKR.rk ? '<td class="num" title="Posição por valor entre os status de '+i.resp+'">'+(rk.get(i)||'—')+'º</td>' : '');
       const srt = its => PKR.ord==='etapa' ? its.slice().sort((a,b)=>et(a)[0]-et(b)[0] || b.rs-a.rs) : PKR.ord==='valor' ? its.slice().sort((a,b)=>b.rs-a.rs) : its;
-      let h = '<table class="pe-tbl"><thead><tr><th>Modalidade / Status</th><th>Resp.</th><th title="Ordem das etapas a concluir até a emissão da FR (1 = primeiro a resolver)">Etapa até a FR</th><th class="num" title="Posição por valor (R$) entre os status do mesmo responsável">Rank R$ (no resp.)</th>'+(hhFirst?'<th class="num">HH</th><th class="num">R$</th>':'<th class="num">R$</th><th class="num">HH</th>')+'<th class="num">%</th></tr></thead><tbody>';
+      let h = '<table class="pe-tbl"><thead><tr><th>Modalidade / Status</th><th>Resp.</th><th title="Ordem das etapas a concluir até a emissão da FR (1 = primeiro a resolver)">Etapa até a FR</th>'+(PKR.rk ? '<th class="num" title="Posição por valor (R$) entre os status do mesmo responsável">Rank R$ (no resp.)</th>' : '')+(hhFirst?'<th class="num">HH</th><th class="num">R$</th>':'<th class="num">R$</th><th class="num">HH</th>')+'<th class="num">%</th></tr></thead><tbody>';
       S2.forEach(s=>{
-        h += '<tr class="pe-fis"><td>'+esc(s.title)+'</td><td></td><td></td><td></td>'+two(s)+cP2(s)+'</tr>';
-        srt(s.its).forEach(i=>{ h += '<tr class="pe-os'+(f!=='all'?' pkr-hl':'')+'"><td class="pe-osn">'+esc(i.label)+'</td><td>'+i.resp+'</td>'+xc(i)+two(i)+cP2(i)+'</tr>'; });
+        h += '<tr class="pe-fis"><td>'+esc(s.title)+'</td><td></td><td></td>'+(PKR.rk ? '<td></td>' : '')+two(s)+cP2(s)+'</tr>';
+        srt(s.its).forEach(i=>{ h += '<tr class="pe-os pkr-click'+(f!=='all'?' pkr-hl':'')+'" data-pkr-k="'+i.k+'" title="Clique para ver os fiscais / aprovadores pendentes, OS e RDC deste status"><td class="pe-osn">'+esc(i.label)+'</td><td>'+i.resp+'</td>'+xc(i)+two(i)+cP2(i)+'</tr>'; });
       });
-      h += '<tr class="fa-total"><td>'+(f==='all' ? 'Total' : 'Total ('+f+')')+'</td><td></td><td></td><td></td>'+(hhFirst ? '<td class="num">'+fmtInt(fHH)+'</td><td class="num">'+pkrM(fRS)+'</td>' : '<td class="num">'+pkrM(fRS)+'</td><td class="num">'+fmtInt(fHH)+'</td>')+'<td class="num">'+fmtPct(b2 ? (pbH?fHH:fRS)/b2 : 0)+'</td></tr></tbody></table>';
+      h += '<tr class="fa-total"><td>'+(f==='all' ? 'Total' : 'Total ('+f+')')+'</td><td></td><td></td>'+(PKR.rk ? '<td></td>' : '')+(hhFirst ? '<td class="num">'+fmtInt(fHH)+'</td><td class="num">'+pkrM(fRS)+'</td>' : '<td class="num">'+pkrM(fRS)+'</td><td class="num">'+fmtInt(fHH)+'</td>')+'<td class="num">'+fmtPct(b2 ? (pbH?fHH:fRS)/b2 : 0)+'</td></tr></tbody></table>';
       return ban + (S2.length ? h : '<div class="fiscal-empty">Nada neste recorte.</div>');
     };
   PKR.on = secs.length>0;
@@ -5525,12 +5542,13 @@ document.getElementById('kpi-strip').addEventListener('click', e=>{
   try {
     const B = pendBuild(), T = '__TOTAL__', secs = []; let totRS = 0, totHH = 0;
     B.secs.forEach(s=>{
-      const its = []; s.groups.forEach(g=>g.items.forEach(it=>{ const v = B.mkv(it,T); if (Math.abs(v.tot)>0.5 || v.hTot>0) its.push({ label:it.label, resp:it.resp==='Techint'?'TCT':'USM', rs:v.tot, hh:v.hTot, hna:v.hna }); }));
+      const its = []; s.groups.forEach(g=>g.items.forEach(it=>{ const v = B.mkv(it,T); if (Math.abs(v.tot)>0.5 || v.hTot>0) its.push({ label:it.label, sec:s.idx, resp:it.resp==='Techint'?'TCT':'USM', rs:v.tot, hh:v.hTot, hna:v.hna }); }));
       if (!its.length) return;
       const rs = its.reduce((x,i)=>x+i.rs,0), hh = its.reduce((x,i)=>x+i.hh,0); totRS += rs; totHH += hh;
       secs.push({ title:s.title, its, rs, hh, hna:its.every(i=>i.hna) });
     });
     html = pkrMake(secs, totRS, totHH, hhFirst);
+    PKR.src = '#kpi-strip [data-pksum="'+kind+'"][data-proj="'+proj+'"]'; PKR.projs = proj==='GERAL' ? null : [proj];
   } finally {
     PEND_PROJS.length = 0; sp.forEach(p=>PEND_PROJS.push(p)); PEND_MODS.length = 0; sm.forEach(m=>PEND_MODS.push(m));
   }
@@ -5545,12 +5563,14 @@ function pkrBar(show){
   let b = document.getElementById('pkr-bar'); if (b) b.remove();
   if (!show) return;
   b = document.createElement('span'); b.id = 'pkr-bar'; b.className = 'pkr-bar';
-  b.innerHTML = '<span>Mostrar só:</span>'+[['all','Todos'],['TCT','TCT'],['USM','USM']].map(x=>'<button type="button" data-pkr-f="'+x[0]+'" class="'+(PKR.f===x[0]?'on':'')+'">'+x[1]+'</button>').join('')+'<span style="margin-left:8px">Ordem:</span>'+[['rep','Relatório'],['etapa','Etapas até a FR'],['valor','Maior R$']].map(x=>'<button type="button" data-pkr-ord="'+x[0]+'" class="'+(PKR.ord===x[0]?'on':'')+'" title="Como ordenar os status dentro de cada modalidade">'+x[1]+'</button>').join('')+'<span style="margin-left:8px">Valores:</span>'+[[0,'R$'],[1,'Milhões']].map(x=>'<button type="button" data-pkr-mi="'+x[0]+'" class="'+((PKR_MI?1:0)===x[0]?'on':'')+'" title="Mostrar os valores em reais ou em milhões de reais">'+x[1]+'</button>').join('');
+  b.innerHTML = '<span>Mostrar só:</span>'+[['all','Todos'],['TCT','TCT'],['USM','USM']].map(x=>'<button type="button" data-pkr-f="'+x[0]+'" class="'+(PKR.f===x[0]?'on':'')+'">'+x[1]+'</button>').join('')+'<span style="margin-left:8px">Ordem:</span>'+[['rep','Relatório'],['etapa','Etapas até a FR'],['valor','Maior R$']].map(x=>'<button type="button" data-pkr-ord="'+x[0]+'" class="'+(PKR.ord===x[0]?'on':'')+'" title="Como ordenar os status dentro de cada modalidade">'+x[1]+'</button>').join('')+'<span style="margin-left:8px">Colunas:</span><button type="button" data-pkr-rk="1" class="'+(PKR.rk?'on':'')+'" title="Mostrar / ocultar a posição por valor dentro de cada responsável">Rank R$</button><span style="margin-left:8px">Valores:</span>'+[[0,'R$'],[1,'Milhões']].map(x=>'<button type="button" data-pkr-mi="'+x[0]+'" class="'+((PKR_MI?1:0)===x[0]?'on':'')+'" title="Mostrar os valores em reais ou em milhões de reais">'+x[1]+'</button>').join('');
   const ref = document.getElementById('fa-modal-xlcopy'); ref.parentNode.insertBefore(b, ref.nextSibling);
 }
-document.getElementById('fa-modal-box').addEventListener('click', e=>{ const od = e.target.closest('[data-pkr-ord]'); if (od && PKR.on && document.getElementById('pkr-bar')){ PKR.ord = od.dataset.pkrOrd; document.getElementById('fa-modal-body').innerHTML = PKR.render(PKR.f); pkrBar(true); return; } const mi = e.target.closest('[data-pkr-mi]'); if (mi && PKR.on && document.getElementById('pkr-bar')){ PKR_MI = mi.dataset.pkrMi==='1'; try { localStorage.setItem('pkrMi', PKR_MI?'1':'0'); } catch(err){} document.getElementById('fa-modal-body').innerHTML = PKR.render(PKR.f); pkrBar(true); return; } const t = e.target.closest('[data-pkr-f]'); if (!t || !PKR.on || !document.getElementById('pkr-bar')) return; PKR.f = t.dataset.pkrF; document.getElementById('fa-modal-body').innerHTML = PKR.render(PKR.f); pkrBar(true); });
+document.getElementById('fa-modal-box').addEventListener('click', e=>{ const rkb = e.target.closest('[data-pkr-rk]'); if (rkb && PKR.on && document.getElementById('pkr-bar')){ PKR.rk = !PKR.rk; document.getElementById('fa-modal-body').innerHTML = PKR.render(PKR.f); pkrBar(true); return; }
+  const rw = e.target.closest('tr[data-pkr-k]'); if (rw && PKR.on && document.getElementById('pkr-bar')){ pkrOpenExtrato(rw.dataset.pkrK); return; }
+  const od = e.target.closest('[data-pkr-ord]'); if (od && PKR.on && document.getElementById('pkr-bar')){ PKR.ord = od.dataset.pkrOrd; document.getElementById('fa-modal-body').innerHTML = PKR.render(PKR.f); pkrBar(true); return; } const mi = e.target.closest('[data-pkr-mi]'); if (mi && PKR.on && document.getElementById('pkr-bar')){ PKR_MI = mi.dataset.pkrMi==='1'; try { localStorage.setItem('pkrMi', PKR_MI?'1':'0'); } catch(err){} document.getElementById('fa-modal-body').innerHTML = PKR.render(PKR.f); pkrBar(true); return; } const t = e.target.closest('[data-pkr-f]'); if (!t || !PKR.on || !document.getElementById('pkr-bar')) return; PKR.f = t.dataset.pkrF; document.getElementById('fa-modal-body').innerHTML = PKR.render(PKR.f); pkrBar(true); });
 // some o filtro quando a janela passa a mostrar outro conteudo
-new MutationObserver(()=>{ if (PKR.on && !document.querySelector('#fa-modal-body .pkr-wrap')){ PKR.on = false; pkrBar(false); } }).observe(document.getElementById('fa-modal-body'), { childList:true });
+new MutationObserver(()=>{ if (PKR.on && !document.querySelector('#fa-modal-body .pkr-main')){ PKR.on = false; pkrBar(false); } }).observe(document.getElementById('fa-modal-body'), { childList:true });
 // clique nos cartões das abas "RDC não aprovada" (resumo por fiscal) e "Pendente Aprovação Fiscalização" (resumo por aprovador)
 document.getElementById('kpi-strip').addEventListener('click', e=>{
   const t = e.target.closest('[data-pkl]'); if (!t) return;
