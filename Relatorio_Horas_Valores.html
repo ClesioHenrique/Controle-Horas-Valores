@@ -9025,8 +9025,8 @@ window.addEventListener('resize', ()=>{
      relatorio_horas_snapshot — leitura publica (chave anon), escrita so com login. Mesmo projeto
      e mesmo login do "Painel de Faturamento". Se o Supabase/CDN estiver fora do ar ou a tabela
      ainda nao existir, o relatorio segue normal com os dados embutidos no HTML. ---- */
-  var SUPABASE_URL = 'https://henuatkfajesczzjdilb.supabase.co';
-  var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhlbnVhdGtmYWplc2N6empkaWxiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODgxNTQ4MjksImV4cCI6MjEwMzczMDgyOX0.hKKDxg9Hu9SFVTHjfphD8U_SKTollLUpncm7fZo7zjU';
+  var SUPABASE_URL = 'https://ffsbhgbxpkuvoywffwby.supabase.co';
+  var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZmc2JoZ2J4cGt1dm95d2Zmd2J5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg1MzE1OTUsImV4cCI6MjEwNDEwNzU5NX0.iUANFIXqpVsLxDdO2YRj-YnS4qMlddYvusp2oaGrcbk';
   var SNAP_TABLE = 'relatorio_horas_snapshot';
   var supa = (window.supabase && window.supabase.createClient) ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
   var supaUser = null, supaUpdatedAt = null, pendingPublishName = null;
