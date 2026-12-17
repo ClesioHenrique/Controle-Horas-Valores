@@ -5565,7 +5565,8 @@ function pkrMake(secs, totRS, totHH, hhFirst, pctRS){
   PKR.secs = secs; PKR.f = 'all'; PKR.hhFirst = hhFirst; PKR.cmp = false;   // a comparacao com o dia anterior abre sempre desligada
   const ANT = pkrAnt(); secs.forEach(s=>s.its.forEach(i=>{ i.ant = ANT.get(i.key); }));
   secs.forEach((s,a)=>s.its.forEach((i,b)=>{ i.k = a+'.'+b; }));
-  const two = o => hhFirst ? '<td class="num">'+(o.hna?'n/a':fmtInt(o.hh))+'</td><td class="num">'+pkrM(o.rs)+'</td>' : '<td class="num">'+pkrM(o.rs)+'</td><td class="num">'+(o.hna?'n/a':fmtInt(o.hh))+'</td>';
+  const rsTd = v => '<td class="num" data-v="'+(PKR_MI ? v/1e6 : v)+'"'+(PKR_MI?' data-mi="1"':'')+'>'+pkrM(v)+'</td>';   // valor exato p/ copiar ao Excel (sem a soma de numeros ja arredondados)
+  const two = o => hhFirst ? '<td class="num">'+(o.hna?'n/a':fmtInt(o.hh))+'</td>'+rsTd(o.rs) : rsTd(o.rs)+'<td class="num">'+(o.hna?'n/a':fmtInt(o.hh))+'</td>';
     PKR.render = f => {
       const S2 = secs.map(s=>{ const its = f==='all' ? s.its : s.its.filter(i=>i.resp===f); return { title:s.title, its, rs:its.reduce((x,i)=>x+i.rs,0), hh:its.reduce((x,i)=>x+i.hh,0), hna:its.length>0 && its.every(i=>i.hna) }; }).filter(s=>s.its.length);
       const fRS = S2.reduce((x,s)=>x+s.rs,0), fHH = S2.reduce((x,s)=>x+s.hh,0);
@@ -5598,7 +5599,7 @@ function pkrMake(secs, totRS, totHH, hhFirst, pctRS){
         h += '<tr class="pe-fis"><td>'+esc(s.title)+'</td><td></td><td></td>'+(PKR.rk ? '<td></td>' : '')+two(s)+cP2(s)+cmpC(s, aSum(s.its))+'</tr>';
         srt(s.its).forEach(i=>{ h += '<tr class="pe-os pkr-click'+(f!=='all'?' pkr-hl':'')+'" data-pkr-k="'+i.k+'" title="Clique para ver os fiscais / aprovadores pendentes, OS e RDC deste status"><td class="pe-osn">'+esc(i.label)+'</td><td>'+i.resp+'</td>'+xc(i)+two(i)+cP2(i)+cmpC(i, i.ant || { hh:0, rs:0 })+'</tr>'; });
       });
-      h += '<tr class="fa-total"><td>'+(f==='all' ? 'Total' : 'Total ('+f+')')+'</td><td></td><td></td>'+(PKR.rk ? '<td></td>' : '')+(hhFirst ? '<td class="num">'+fmtInt(fHH)+'</td><td class="num">'+pkrM(fRS)+'</td>' : '<td class="num">'+pkrM(fRS)+'</td><td class="num">'+fmtInt(fHH)+'</td>')+'<td class="num">'+fmtPct(b2 ? (pbH?fHH:fRS)/b2 : 0)+'</td>'+cmpC({ rs:fRS, hh:fHH, hna:S2.length>0 && S2.every(s=>s.hna) }, aSum([].concat.apply([], S2.map(s=>s.its))))+'</tr></tbody></table>';
+      h += '<tr class="fa-total"><td>'+(f==='all' ? 'Total' : 'Total ('+f+')')+'</td><td></td><td></td>'+(PKR.rk ? '<td></td>' : '')+(hhFirst ? '<td class="num">'+fmtInt(fHH)+'</td>'+rsTd(fRS) : rsTd(fRS)+'<td class="num">'+fmtInt(fHH)+'</td>')+'<td class="num">'+fmtPct(b2 ? (pbH?fHH:fRS)/b2 : 0)+'</td>'+cmpC({ rs:fRS, hh:fHH, hna:S2.length>0 && S2.every(s=>s.hna) }, aSum([].concat.apply([], S2.map(s=>s.its))))+'</tr></tbody></table>';
       return ban + (S2.length ? h : '<div class="fiscal-empty">Nada neste recorte.</div>');
     };
   PKR.on = secs.length>0;
@@ -7792,8 +7793,9 @@ async function xlCopyExtrato(ctx){
     if (!isPe || totJ<0 || iK<0) return null;
     const lbl = c.querySelector('span').textContent.trim(), other = iK===iRS ? iHH : iRS;
     const rng = col => cA(col, 0)+':'+cA(col, totJ-1);
-    if (/^TOTAL PENDENTE/.test(lbl)) return { f:cA(iK,totJ), fmt:iK===iRS ? '"R$ "#,##0' : '#,##0' };
-    if (lbl==='HH' || lbl==='R$') return other>=0 && /\d/.test(c.querySelector('b').textContent) ? { f:cA(other,totJ), fmt:other===iRS ? '"R$ "#,##0' : '#,##0' } : null;
+    const fRS = table.querySelector('td[data-mi="1"]') ? '"R$ "0.00" mi"' : '"R$ "#,##0';
+    if (/^TOTAL PENDENTE/.test(lbl)) return { f:cA(iK,totJ), fmt:iK===iRS ? fRS : '#,##0' };
+    if (lbl==='HH' || lbl==='R$') return other>=0 && /\d/.test(c.querySelector('b').textContent) ? { f:cA(other,totJ), fmt:other===iRS ? fRS : '#,##0' } : null;
     if (lbl==='FISCAIS') return { f:'COUNT('+fisJ.map(j=>cA(iK,j)).join(',')+')', fmt:'0' };
     if (/^(RDC|PESSOAS)/.test(lbl)) return iQ>=0 ? { f:cA(iQ,totJ), fmt:'0' } : null;
     if (/^MAIOR VOLUME/.test(lbl)){
@@ -7817,7 +7819,7 @@ async function xlCopyExtrato(ctx){
         else { const nv = parseN(b.textContent); if (nv!==null){ at = ' x:num="'+nv+'" x:fmla="='+esc(cf.f)+'"'; bt = String(nv); } }
         if (at && !cf.str) at += '';
       }
-      return '<td colspan="'+spans[i]+'"'+at+' style="'+fx(c,{size:i===0?'20pt':'14pt',bold:true})+'border:'+cb+';border-top:none;padding-left:8px;vertical-align:top;white-space:nowrap;color:'+getComputedStyle(b).color+';'+(cf && !cf.str ? "mso-number-format:'"+cf.fmt.replace(/"/g,'\\0022').replace(/ /g,'\\ ').replace(/#/g,'\\#').replace(/,/g,'\\,').replace(/\$/g,'\\$')+"';" : '')+'">'+bt+(smx?'<br><span style="font-size:9pt;font-weight:normal;">'+esc(sm.textContent)+'</span>':'')+'</td>'; }).join('');
+      return '<td colspan="'+spans[i]+'"'+at+' style="'+fx(c,{size:i===0?'20pt':'14pt',bold:true})+'border:'+cb+';border-top:none;padding-left:8px;vertical-align:top;white-space:nowrap;color:'+getComputedStyle(b).color+';'+(cf && !cf.str ? "mso-number-format:'"+cf.fmt.replace(/"/g,'\\0022').replace(/ /g,'\\ ').replace(/#/g,'\\#').replace(/,/g,'\\,').replace(/\.0/g,'\\.0').replace(/\$/g,'\\$')+"';" : '')+'">'+bt+(smx?'<br><span style="font-size:9pt;font-weight:normal;">'+esc(sm.textContent)+'</span>':'')+'</td>'; }).join('');
     h += '<tr style="height:22px">'+lab+'</tr><tr style="height:'+(cards.some(c=>c.querySelector('small'))?'46':'38')+'px">'+val+'</tr><tr><td colspan="'+ncol+'"></td></tr>';
     tsv += cards.map(c=>c.innerText.replace(/\s*\n\s*/g,' ')).join('\t')+'\n\n';
   }
@@ -7839,11 +7841,11 @@ async function xlCopyExtrato(ctx){
         attrs = ' x:num="'+parseN(c.innerText)+'" x:fmla="=SUM('+fisJ.map(j=>cA(iQ,j)).join(',')+')"'; st += 'background:#ffee00;color:#12305a;font-weight:bold;';
       }
       if (bi>=0 && c.tagName==='TD' && (c0===iHH || c0===iRS || c0===iPC)){
-        const v = parseN(c.innerText), pl = plan[bi];
+        const v = c.dataset.v!==undefined && c.dataset.v!=='' ? parseFloat(c.dataset.v) : parseN(c.innerText), pl = plan[bi];
         if (v!==null){
           const pct = c0===iPC, val = pct ? v/100 : v;
           attrs = ' x:num="'+val+'"'; inner = String(val);
-          st += 'mso-number-format:'+(pct ? "'0\\.0%'" : c0===iHH ? "'\\#\\,\\#\\#0'" : "'\\0022R\\$\\0022\\ \\#\\,\\#\\#0'")+';';
+          st += 'mso-number-format:'+(pct ? "'0\\.0%'" : c0===iHH ? "'\\#\\,\\#\\#0'" : c.dataset.mi==='1' ? "'\\0022R\\$\\0022\\ 0\\.00\\0022\\ mi\\0022'" : "'\\0022R\\$\\0022\\ \\#\\,\\#\\#0'")+';';
           // enderecos A1 (o Excel nao le R1C1 em HTML): valem colando o bloco na celula A1 (linha do corpo j => linha tr0+2+j)
           const ad = (col, j) => xlsxColName(col) + (tr0 + 2 + j);
           if (!pct && pl.type!=='det' && pl.kids.length){
