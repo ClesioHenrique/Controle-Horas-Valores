@@ -8542,6 +8542,12 @@ window.addEventListener('resize', ()=>{
     var fiaExtratoAgg={}, rateioExtratoAgg={}, fiaMedidoAgg={}, rateioMedidoAgg={}, fiaMedidoDetail={}, rateioMedidoDetail={}, fadMedidoAgg={}, fadMedidoDetail={}, fadSubirAgg={};
     var sapLookup={};      // Nº SAP Med. (col H) -> {tipo (col N), hh (soma col K quando FAD)} p/ classificar as FR'S
     var pendAprovRows=[];  // detalhe "Pendente de aprovação" (FAD): Item PU, Nº FA, Item, Mês/Ano, Fornecedor
+    // FADs que a aba FAD_FIA & RATEIO ja marca como "Medida": o Extrato SGE as vezes ainda mostra "Aprovado" / "Medição em andamento" para elas
+    // (extrato desatualizado depois da medicao). Contadas nos dois lugares, o valor entrava duas vezes (em "Aprovado - SGE" e em "Medido - Para emitir FR").
+    // Fica so no "Medido": as linhas do Extrato com esses FADs saem de Aprovado / Medição em andamento.
+    var fadMedidaSet = {};
+    function normFadKey(v){ return isBlankV(v) ? '' : String(v).trim().replace(/^FAD[_\s-]*/i,'').replace(/\.0+$/,''); }
+    window.__dedupMed = { n:0, rs:0, hh:0, porMes:{} };
     for (var r=hdrIdx+1; r<rRows.length; r++){
       var row = rRows[r]; if (!row) continue;
       var fa=cellAt(row,C.fa), proj=cellAt(row,C.proj), tipo=cellAt(row,C.tipo);
@@ -8662,6 +8668,7 @@ window.addEventListener('resize', ()=>{
         // RATEIO nao tem "Nº Med." preenchido (col G sempre vazia nesta aba) — usa "Nº FA" (col D) no lugar
         var fk2=projS+'|'+mes+'|'+fa+'|'+sapmedS; if(!rateioMedidoDetail[fk2]) rateioMedidoDetail[fk2]={projeto:projS,mesano:mes,numfa:String(fa),numsapmed:sapmedS,forn:fornDet,rs:0}; rateioMedidoDetail[fk2].rs+=rsMed;
       }
+      if (tipoS==='FAD' && situS==='Medida'){ var fkM = normFadKey(fa); if (fkM) fadMedidaSet[fkM] = 1; }
       if (tipoS==='FAD' && situS==='Medida' && fatS==='Não faturado' && !jaEmitida){
         var k5=projS+'|'+mes; if(!fadMedidoAgg[k5]) fadMedidoAgg[k5]={projeto:projS,mesano:mes,hh:0,rs:0};
         var fMed = rs ? rsMed/rs : 1;
@@ -8725,6 +8732,12 @@ window.addEventListener('resize', ()=>{
         var kd = kv+'|'+dFad+'|'+dOs+'|'+dRdc+'|'+dFis+'|'+mesES;
         if(!evolDet[kd]) evolDet[kd]={v:[diaAt,projE,situES,utAt,dRdc,dFad,dOs,dFis,mesES],hh:0,rs:0};
         evolDet[kd].hh+=hhE; evolDet[kd].rs+=rsE;
+      }
+      // FAD ja "Medida" na FAD_FIA & RATEIO: nao conta de novo como Aprovado / Medição em andamento (ver fadMedidaSet)
+      var nSitD = normTxt(situES);
+      if ((nSitD.indexOf('aprovado')===0 || nSitD.indexOf('medicao em andamento')===0) && fadMedidaSet[normFadKey(cellAt(row2,E.fad))]){
+        var dm = window.__dedupMed; dm.n++; dm.rs += rsE; dm.hh += hhE; var kmo = projE+'|'+mesES; dm.porMes[kmo] = (dm.porMes[kmo]||0) + rsE;
+        continue;
       }
       var ke=projE+'|'+situES+'|'+mesES;
       if(!extratoAgg[ke]) extratoAgg[ke]={projeto:projE,situacao:situES,mesano:mesES,hh:0,rs:0};
