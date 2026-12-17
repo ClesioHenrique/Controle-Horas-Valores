@@ -136,7 +136,16 @@ button.confronto-banner-switch{background:transparent;cursor:pointer;font-family
 .supl-dn{color:#2e7d17;font-weight:800;}
 .supl-up{color:#c0392b;font-weight:800;}
 .supl-tbl tr.supl-zerada td{color:#7a8794;font-style:italic;background:#eef1f6;}
-.supl-evo-q{margin-top:8px;}
+.supl-evo-q{margin-top:0;}
+.supl-evol-flex{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;}
+.supl-evol-flex>.pk-panel{flex:1 1 760px;min-width:0;padding-bottom:8px;}
+.supl-evol-flex .pk-tile{padding:7px 11px;min-width:0;}
+.supl-evol-flex .pk-val{font-size:20px;}
+.supl-evol-flex .supl-pc{font-size:14px;margin-left:6px;}
+.supl-evol-flex .supl-evo-q{font-size:11.5px;}
+.supl-evol-flex .supl-evo-q th{padding:4px 8px;}
+.supl-evol-flex .supl-evo-q td{padding:2px 8px;white-space:nowrap;}
+.supl-evol-flex>.supl-evo-q{flex:0 0 auto;align-self:flex-start;margin-top:4px;}
 .supl-pk{margin-bottom:12px;}
 body.printing #print-content .supl-pk .pk-val{font-size:16px !important;}
 body.printing #print-content .supl-pk .supl-pc{font-size:12px !important;}
@@ -2570,9 +2579,9 @@ function suplEvolHTML(rows, base, zeradas){
   ];
   const lin = (rot, b, a, cls) => '<tr'+(cls?' class="'+cls+'"':'')+'><td class="l">'+esc(rot)+'</td><td>'+suplFmt(b)+'</td><td>'+suplFmt(a)+'</td><td>'+suplDif(a-b)+'</td><td>'+(b ? (a<b?'-':a>b?'+':'')+pc(a-b,b) : '—')+'</td></tr>';
   const tab = SUPL_COLS.map((c,i)=>lin(c[1], soma(base, g=>g.v[i]), soma(rows, g=>g.v[i]))).join('')+lin('Total Geral', ini, atu, 't');
-  return '<div id="supl-evol" class="supl-pk"><div class="pk-panel"><div class="pk-head"><span class="pk-live"></span>EVOLUÇÃO DAS SUPLEMENTAÇÕES · DESDE '+SUPL_BASE_DATA+'</div>'+
-    '<div class="pk-row pk-auto" style="--pkn:'+tiles.length+'">'+tiles.join('')+'</div></div>'+
-    '<table class="supl-q supl-evo-q">'+suplCols('suplq3',[330,150,150,150,90])+'<thead><tr><th>Pendência</th><th>Partida '+SUPL_BASE_DATA+'</th><th>Atual</th><th>Evolução</th><th>%</th></tr></thead><tbody>'+tab+'</tbody></table></div>';
+  return '<div id="supl-evol" class="supl-pk supl-evol-flex"><div class="pk-panel"><div class="pk-head"><span class="pk-live"></span>EVOLUÇÃO DAS SUPLEMENTAÇÕES · DESDE '+SUPL_BASE_DATA+'</div>'+
+    '<div class="pk-row pk-auto" style="--pkn:4">'+tiles.join('')+'</div></div>'+
+    '<table class="supl-q supl-evo-q">'+suplCols('suplq5',[250,90,90,90,60])+'<thead><tr><th>Pendência</th><th>Partida '+SUPL_BASE_DATA+'</th><th>Atual</th><th>Evolução</th><th>%</th></tr></thead><tbody>'+tab+'</tbody></table></div>';
 }
 document.addEventListener('click', e=>{
   if (!(e.target.closest && e.target.closest('[data-supl-obs]'))) return;
