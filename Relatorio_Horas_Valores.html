@@ -1274,6 +1274,7 @@ try { if (localStorage.getItem('darkTheme') === '1') document.documentElement.cl
     <button type="button" class="if-toggle" id="btn-toggle-print-charts">📊 Gráficos na impressão: <span id="print-charts-label">não</span></button>
     <button type="button" class="if-toggle" id="btn-export-pdf">🖨 Exportar PDF (todas as abas)</button>
     <label class="if-toggle pdf-rev" title="Revisão que vai no nome do PDF (Status_SGE_DD_MM_AA_revNN). Volta para 00 quando a data muda">Rev. do PDF: <input type="number" id="pdf-rev" min="0" max="99" step="1" value="00"></label>
+    <button type="button" class="if-toggle" id="btn-igualar-fia" title="Depois de ajustar a FIA na planilha e carregá-la: copia a FIA atual para o &quot;Total anterior&quot; (dia anterior), para o ajuste não aparecer como avanço">🔁 Igualar FIA do anterior ao atual</button>
     <label class="if-toggle" title="Mostra os valores em R$ de todas as tabelas e cartoes em milhoes de reais (R$ 7,67 mi)"><input type="checkbox" id="gmi"> Valores em milhões</label>
     <label class="if-toggle" title="Esconde as colunas dos meses da tabela principal e deixa só o Total Geral (com todos os itens)"><input type="checkbox" id="mes-hide"> Ocultar meses</label>
     <label class="if-toggle" title="Esconde as colunas Total anterior e Δ evolução (tabela principal, Resumo de Pendências, SGE Mobile, RDC não aprovada e Pendente de Aprovação)"><input type="checkbox" id="cmp-hide"> Ocultar anterior / Δ</label>
@@ -4641,6 +4642,52 @@ function fotoSalvarDepois(){
     const cur = { iso:FOTO_ISO, snap:{ RAW_PEND_ANTERIOR:[{ d, k:pendSnapshotNow(), x:sx.pend }], RAW_MOBILE_ANTERIOR:[{ d, k:mobileSnapNow() }], RAW_MAIN_ANTERIOR:[{ d, p:mainSnapNow(), x:sx.main, fv:2 }], RAW_EXT_ANTERIOR:[{ d, k:extSnapNow() }], RAW_RDC_ANTERIOR:[{ d, k:rdcSnapNow() }], RAW_SGE_ANTERIOR:[{ d, k:sgeSnapNow() }] } };
     localStorage.setItem('fotoAnt', JSON.stringify({ cur, prev:fotoAtuais() }));
   } catch(e){ console.warn('nao consegui guardar a foto do "Total anterior":', e); }
+}
+/* Iguala a FIA do "Total anterior" (foto do dia anterior) a FIA dos dados que estao na tela: depois de um ajuste na FIA da planilha,
+   a diferenca nao aparece como avanço. Mexe so nas linhas da FIA (Resumo de Pendencias e tabela principal) e nos totais que a incluem. */
+function fotoIgualarFIA(){
+  const r2 = v => Math.round(v*100)/100;
+  const A = RAW_PEND_ANTERIOR && RAW_PEND_ANTERIOR[0], M = RAW_MAIN_ANTERIOR && RAW_MAIN_ANTERIOR[0];
+  if (!A || !A.k) return { ok:false, msg:'Não há foto anterior para ajustar.' };
+  const nowP = pendSnapshotNow(), nowM = mainSnapNow(), sx = snapPorOS();
+  const B = pendBuild(), fia = B.secs.find(s=>s.idx===1), resp = {};
+  if (fia) fia.groups.forEach((g,gi)=>g.items.forEach((it,ii)=>{ resp['s1g'+gi+'i'+ii] = it.resp==='Techint' ? 'top:sub1' : 'top:sub2'; }));
+  const TOPF = 'top:FIA — equipamentos auxiliares', isFiaP = k => /^s1g/.test(k) || k.indexOf('fisc:1|')===0 || k===TOPF;
+  const add4 = (a, b, sg) => (a||[0,0,0,0]).map((v,i)=>r2(v + sg*((b||[0,0,0,0])[i]||0)));
+  // Resumo de Pendencias: old/cur = mapas chave -> [HH MOA, R$ MOA, HH PCI, R$ PCI]
+  const eqP = (old, cur) => {
+    const dTop = add4(cur[TOPF], old[TOPF], -1), dSub = { 'top:sub1':[0,0,0,0], 'top:sub2':[0,0,0,0] };
+    Object.keys(resp).forEach(k=>{ dSub[resp[k]] = add4(dSub[resp[k]], add4(cur[k], old[k], -1), 1); });
+    ['top:grand','top:total'].forEach(k=>{ if (old[k] || dTop.some(v=>v)) old[k] = add4(old[k], dTop, 1); });
+    ['top:sub1','top:sub2'].forEach(k=>{ if (old[k] || dSub[k].some(v=>v)) old[k] = add4(old[k], dSub[k], 1); });
+    Object.keys(old).forEach(k=>{ if (isFiaP(k)) delete old[k]; });
+    Object.keys(cur).forEach(k=>{ if (isFiaP(k)) old[k] = cur[k].slice(); });
+  };
+  eqP(A.k, nowP);
+  const xo = A.x = A.x || {}, oss = new Set(Object.keys(xo).concat(Object.keys(sx.pend)));
+  oss.forEach(os=>{ xo[os] = xo[os] || {}; eqP(xo[os], sx.pend[os] || {}); if (!Object.keys(xo[os]).length) delete xo[os]; });
+  // tabela principal: p[proj][linha][mes] = [HH, R$]; x[os][proj][linha][mes] = [dHH, dR$]
+  const AGG = { tfr:'f1', tgl:'f1', tmed:'f1_5' }, isFiaM = k => /^f1(_|$)/.test(k);
+  const eqM = (old, cur) => {
+    Object.keys(AGG).forEach(ak=>{
+      const src = AGG[ak], o = old[src] || {}, c = cur[src] || {}, meses = new Set(Object.keys(o).concat(Object.keys(c)));
+      if (!meses.size) return;
+      const t = old[ak] = old[ak] || {};
+      meses.forEach(m=>{ const a = t[m] || [0,0], x = o[m] || [0,0], y = c[m] || [0,0]; t[m] = [r2(a[0]+y[0]-x[0]), r2(a[1]+y[1]-x[1])]; });
+    });
+    Object.keys(old).forEach(k=>{ if (isFiaM(k)) delete old[k]; });
+    Object.keys(cur).forEach(k=>{ if (isFiaM(k)) old[k] = JSON.parse(JSON.stringify(cur[k])); });
+  };
+  let nM = 0;
+  if (M && M.p){
+    mainAntFix(M);
+    ['GERAL','MOA','PCI'].forEach(pj=>{ M.p[pj] = M.p[pj] || {}; eqM(M.p[pj], nowM[pj] || {}); nM++; });
+    const mx = M.x = M.x || {}, om = new Set(Object.keys(mx).concat(Object.keys(sx.main)));
+    om.forEach(os=>{ mx[os] = mx[os] || {}; ['GERAL','MOA','PCI'].forEach(pj=>{ const cp = (sx.main[os]||{})[pj]; if (!cp && !mx[os][pj]) return; mx[os][pj] = mx[os][pj] || {}; eqM(mx[os][pj], cp || {}); }); });
+  }
+  // guarda: ao reabrir a pagina e ler a planilha do mesmo dia, volta o "anterior" ja ajustado
+  try { const st = fotoLer(); if (st){ st.prev = fotoAtuais(); localStorage.setItem('fotoAnt', JSON.stringify(st)); } } catch(e){ console.warn('foto igualada: nao consegui guardar', e); }
+  return { ok:true, msg:'FIA do "Total anterior" ('+A.d+') igualada à FIA atual.' };
 }
 function pendFotoAntesDeAtualizar(novoIso){
   FOTO_ISO = novoIso;
@@ -8043,6 +8090,11 @@ function pdfBuild(images){
 }
 // nome do anexo do e-mail: Status_SGE_DD_MM_AA_revNN, com a data "Atualizado em" do dashboard e a revisao do campo
 let CMP_HIDE = false;
+{ const bt = document.getElementById('btn-igualar-fia'); if (bt) bt.addEventListener('click', ()=>{
+  if (!confirm('Igualar a FIA do "Total anterior" à FIA atual?\n\nA FIA (e os totais que a incluem) da foto do dia anterior passa a ter os mesmos valores de agora, para o seu ajuste não aparecer como avanço. FADS e RATEIO não mudam.')) return;
+  try { const r = fotoIgualarFIA(); if (r.ok) render(); if (typeof showUpdateToast === 'function') showUpdateToast(r.msg, !r.ok); else alert(r.msg); }
+  catch(e){ console.error(e); if (typeof showUpdateToast === 'function') showUpdateToast('Não consegui igualar a FIA: '+e.message, true); }
+}); }
 { const cb = document.getElementById('gmi'); if (cb){ cb.checked = GMI; cb.addEventListener('change', ()=>{ setGMI(cb.checked); render(); }); } }
 { const cb = document.getElementById('mes-hide'); if (cb){ cb.checked = MES_HIDE; cb.addEventListener('change', ()=>{ MES_HIDE = cb.checked; try { localStorage.setItem('mesHide', MES_HIDE ? '1' : '0'); } catch(e){} render(); }); } }
 try { CMP_HIDE = localStorage.getItem('cmpHide')==='1'; } catch(e){}
