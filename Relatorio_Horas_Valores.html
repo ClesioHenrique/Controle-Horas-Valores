@@ -2708,8 +2708,8 @@ function suplResize(){
 }
 function suplNao(t){ return String(t||'').trim().toLowerCase().replace('ã','a')==='nao'; }
 /* ---------------- Suplementação: filtros, detalhe ao clicar e botões (imprimir / copiar / Excel / imagem) ---------------- */
-const SUPL_F = { tipo:new Set(), envio:new Set(), exec:new Set(), stsup:new Set(), aprov:new Set(), stsge:new Set() };   // valores DESMARCADOS
-const SUPL_F_ROT = { tipo:'Tipo de pendência', envio:'Data de envio', exec:'Data de execução', stsup:'Status suplementação', aprov:'Aprovador pendente', stsge:'Status SGE' };
+const SUPL_F = { tipo:new Set(), os:new Set(), envio:new Set(), exec:new Set(), stsup:new Set(), aprov:new Set(), stsge:new Set() };   // valores DESMARCADOS
+const SUPL_F_ROT = { tipo:'Tipo de pendência', os:'OS', envio:'Data de envio', exec:'Data de execução', stsup:'Status suplementação', aprov:'Aprovador pendente', stsge:'Status SGE' };
 let SUPL_F_ABERTO = '', SUPL_EXPORT = false;
 function suplTab(){ const t = document.querySelector('.tab-btn.active'); return t ? t.dataset.proj : ''; }
 function suplRerender(){
@@ -2842,8 +2842,9 @@ function renderSuplHTML(tab){
   const campos = suplLoad(), fixos = new Map(RAW_SUPL_STATUS.map(r=>[String(r.os), r]));
   // opcoes dos filtros (todas as OS com pendencia) e linhas que passam
   const opcoes = { tipo:SUPL_COLS.map(c=>c[0]).filter(t=>tipos.has(t)) };
+  opcoes.os = [...new Set([...todas].map(x=>x.split('|')[1]||'(vazio)'))].sort((a,b)=>String(a).localeCompare(String(b),'pt-BR',{numeric:true}));
   ['envio','exec','stsup','aprov','stsge'].forEach(k=>{ opcoes[k] = [...new Set([...todas].map(x=>suplVals(x, campos, fixos)[k]))].sort(suplOrdem); });
-  const passa = g => { const v = suplVals(g.projeto+'|'+g.os, campos, fixos); return ['envio','exec','stsup','aprov','stsge'].every(k=>!SUPL_F[k].has(v[k])); };
+  const passa = g => { if (SUPL_F.os.has(g.os||'(vazio)')) return false; const v = suplVals(g.projeto+'|'+g.os, campos, fixos); return ['envio','exec','stsup','aprov','stsge'].every(k=>!SUPL_F[k].has(v[k])); };
   const rows = [...map.values()].filter(g=>Math.round(g.rs)!==0 && passa(g))
     .sort(suplCompara);
   const manual = suplManual();
