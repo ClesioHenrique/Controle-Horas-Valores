@@ -151,7 +151,15 @@ body.printing #print-content .supl-pk .supl-pc{font-size:12px !important;}
 .supl-f{position:relative;}
 .supl-f>button,.supl-limpa,.supl-acoes button{font-family:inherit;font-size:12px;color:#1f3864;background:#fff;border:1px solid #b8c4d6;border-radius:14px;padding:6px 12px;cursor:pointer;}
 .supl-f.on>button{background:#fff4c2;border-color:#d9a900;}
+.supl-f.os-f>button{display:inline-flex;align-items:center;gap:6px;font-weight:800;background:#fff4c2;border:1px solid #d9a900;padding:3px 4px 3px 12px;box-shadow:0 0 0 2px rgba(255,214,0,.35);}
+.supl-f.os-f>button b{background:#1f3864;color:#fff;border-radius:11px;padding:3px 10px;font-weight:700;}
 .supl-fp{position:absolute;top:calc(100% + 4px);left:0;z-index:40;background:#fff;border:1px solid #b8c4d6;border-radius:8px;box-shadow:0 8px 22px rgba(0,0,0,.18);padding:8px;min-width:240px;max-height:320px;overflow:auto;text-align:left;}
+.supl-fp.os{width:min(560px,92vw);}
+.supl-fos{display:flex;gap:6px;margin:0 0 6px;}
+.supl-fos input{flex:1;min-width:0;font-size:12.5px;padding:5px 8px;border:1px solid #b8c4d6;border-radius:6px;}
+.supl-fos button{font-size:12px;font-weight:700;padding:5px 10px;border:1px solid #b8c4d6;border-radius:6px;background:#fff7d6;cursor:pointer;white-space:nowrap;}
+.supl-fg{display:flex;flex-wrap:wrap;gap:2px 4px;}
+.supl-fg label{display:inline-block !important;width:86px;}
 .supl-fp label{display:block;font-size:12.5px;padding:3px 4px;white-space:nowrap;color:#111;cursor:pointer;}
 .supl-fa{display:flex;gap:6px;margin-bottom:6px;}
 .supl-fa button{font-size:11.5px;border:1px solid #b8c4d6;background:#f3f6fb;border-radius:10px;padding:3px 8px;cursor:pointer;color:#1f3864;}
@@ -2750,9 +2758,10 @@ function suplFiltrosHTML(opcoes){
   const ativos = Object.keys(SUPL_F).some(k=>SUPL_F[k].size);
   return '<div class="supl-filtros">'+Object.keys(SUPL_F).map(k=>{
     const vals = opcoes[k], sel = vals.filter(v=>!SUPL_F[k].has(v)).length;
-    return '<div class="supl-f'+(SUPL_F[k].size?' on':'')+'"><button type="button" data-supl-fb="'+k+'">'+SUPL_F_ROT[k]+': <b>'+(sel===vals.length?'todos':sel+' de '+vals.length)+'</b> ▾</button>'+
-      (SUPL_F_ABERTO===k ? '<div class="supl-fp"><div class="supl-fa"><button type="button" data-supl-fall="'+k+'">Marcar todos</button><button type="button" data-supl-fnone="'+k+'">Desmarcar todos</button></div>'+
-        vals.map(v=>'<label><input type="checkbox" data-supl-fc="'+k+'" value="'+esc(v)+'"'+(SUPL_F[k].has(v)?'':' checked')+'> '+esc(v)+'</label>').join('')+'</div>' : '')+'</div>';
+    return '<div class="supl-f'+(SUPL_F[k].size?' on':'')+(k==='os'?' os-f':'')+'"><button type="button" data-supl-fb="'+k+'">'+SUPL_F_ROT[k]+': <b>'+(sel===vals.length?'todos':sel+' de '+vals.length)+'</b> ▾</button>'+
+      (SUPL_F_ABERTO===k ? '<div class="supl-fp'+(k==='os'?' os':'')+'"><div class="supl-fa"><button type="button" data-supl-fall="'+k+'">Marcar todos</button><button type="button" data-supl-fnone="'+k+'">Desmarcar todos</button></div>'+
+        (k==='os' ? '<div class="supl-fos"><input type="text" data-supl-ostxt placeholder="Digite ou cole as OS (ex.: 44283, 44339 44376)" value="'+esc(sel===vals.length?'':vals.filter(v=>!SUPL_F.os.has(v)).join(', '))+'"><button type="button" data-supl-osap title="Mostra só as OS digitadas">Só estas</button></div>' : '')+
+        '<div class="'+(k==='os'?'supl-fg':'')+'">'+vals.map(v=>'<label><input type="checkbox" data-supl-fc="'+k+'" value="'+esc(v)+'"'+(SUPL_F[k].has(v)?'':' checked')+'> '+esc(v)+'</label>').join('')+'</div></div>' : '')+'</div>';
   }).join('')+suplOrdemHTML()+(ativos?'<button type="button" class="supl-limpa" data-supl-flimpa>✕ Limpar filtros</button>':'')+'</div>';
 }
 function suplBotoesHTML(){
@@ -2805,6 +2814,7 @@ function suplAbreDet(chave, col){
 document.addEventListener('click', e=>{
   const q = s => e.target.closest && e.target.closest(s); let el;
   if ((el = q('[data-supl-fb]'))){ SUPL_F_ABERTO = SUPL_F_ABERTO===el.dataset.suplFb ? '' : el.dataset.suplFb; suplRerender(); }
+  else if (q('[data-supl-osap]')) suplOsDigitadas();
   else if ((el = q('[data-supl-fall]'))){ SUPL_F[el.dataset.suplFall].clear(); suplRerender(); }
   else if ((el = q('[data-supl-fnone]'))){ const k = el.dataset.suplFnone; document.querySelectorAll('[data-supl-fc="'+k+'"]').forEach(c=>SUPL_F[k].add(c.value)); suplRerender(); }
   else if (q('[data-supl-flimpa]')){ Object.keys(SUPL_F).forEach(k=>SUPL_F[k].clear()); SUPL_F_ABERTO = ''; suplRerender(); }
@@ -2815,6 +2825,17 @@ document.addEventListener('click', e=>{
   else if ((el = q('[data-supl-det]'))){ const [k,c] = el.dataset.suplDet.split('#'); suplAbreDet(k, c); }
   else if (SUPL_F_ABERTO && e.target.isConnected && !q('.supl-f')){ SUPL_F_ABERTO = ''; suplRerender(); }
 });
+/* filtro de OS digitando/colando os numeros (separados por espaco, virgula, ponto e virgula ou linha) */
+function suplOsDigitadas(){
+  const inp = document.querySelector('[data-supl-ostxt]'); if (!inp) return;
+  const todas = [...document.querySelectorAll('[data-supl-fc="os"]')].map(c=>c.value);
+  const pedidas = new Set(inp.value.split(/[\s,;]+/).map(t=>t.trim()).filter(Boolean));
+  const achadas = todas.filter(v=>pedidas.has(v));
+  if (!achadas.length){ inp.style.borderColor = '#c0392b'; inp.title = 'Nenhuma dessas OS tem pendência nos filtros atuais'; return; }
+  SUPL_F.os.clear(); todas.forEach(v=>{ if (!pedidas.has(v)) SUPL_F.os.add(v); });
+  suplRerender();
+}
+document.addEventListener('keydown', e=>{ if (e.key==='Enter' && e.target && e.target.matches && e.target.matches('[data-supl-ostxt]')){ e.preventDefault(); suplOsDigitadas(); } });
 document.addEventListener('change', e=>{
   const o = e.target.closest && e.target.closest('[data-supl-sort]');
   if (o){ SUPL_SORT = o.value; try { localStorage.setItem('suplSort', SUPL_SORT); } catch(err){} suplRerender(); return; }
