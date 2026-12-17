@@ -903,6 +903,12 @@ table.pend-tbl tr.pkr-hl td{background:#fff3a0!important;color:#1b2a3a!important
 .pe-resp{display:flex;gap:4px;align-items:center;margin:0 0 8px;font-size:11.5px;color:var(--text-muted);}
 .pe-resp button{border:1px solid var(--border);background:#fff;border-radius:6px;padding:2px 9px;font-size:11.5px;font-weight:700;color:var(--navy);cursor:pointer;}
 .pe-resp button.on{background:#ffe600;border-color:#e0c800;color:#1b2a3a;}
+.fa-modal td.pkr-an{color:var(--text-muted);}
+.fa-modal td.pkr-d{font-weight:800;}
+.fa-modal td.pkr-up{color:#1e8e3e;}
+.fa-modal td.pkr-dn{color:#c0392b;}
+.fa-modal td.pkr-d0{color:var(--text-muted);}
+.fa-modal th.pkr-ch{background:#fff2cc !important;color:#042341 !important;}
 .pkr-et{white-space:nowrap;font-size:11.5px;color:#12305a;}
 .pkr-et b{display:inline-block;min-width:14px;text-align:center;background:#12305a;color:#fff;border-radius:50%;font-size:10.5px;}
 .pkr-bar{flex-wrap:wrap;justify-content:flex-end;max-width:100%;float:right;margin-right:14px;display:inline-flex;gap:4px;align-items:center;font-size:11.5px;color:var(--text-muted);}
@@ -5456,7 +5462,7 @@ document.getElementById('kpi-strip').addEventListener('click', e=>{
     const okR = it => key==='tot' || (key==='tct' ? it.resp==='Techint' : it.resp==='Usiminas');
     const secs = []; let totRS = 0, totHH = 0;
     B.secs.forEach(s=>{
-      const its = []; s.groups.forEach(g=>g.items.forEach(it=>{ if (!okR(it)) return; const v = B.mkv(it,T); if (Math.abs(v.tot)>0.5 || v.hTot>0) its.push({ label:it.label, sec:s.idx, resp:it.resp==='Techint'?'TCT':'USM', rs:v.tot, hh:v.hTot, hna:v.hna }); }));
+      const its = []; s.groups.forEach((g,gi)=>g.items.forEach((it,ii)=>{ if (!okR(it)) return; const v = B.mkv(it,T); if (Math.abs(v.tot)>0.5 || v.hTot>0) its.push({ key:'s'+s.idx+'g'+gi+'i'+ii, label:it.label, sec:s.idx, resp:it.resp==='Techint'?'TCT':'USM', rs:v.tot, hh:v.hTot, hna:v.hna }); }));
       if (!its.length) return;
       const rs = its.reduce((x,i)=>x+i.rs,0), hh = its.reduce((x,i)=>x+i.hh,0); totRS += rs; totHH += hh;
       secs.push({ title:s.title, its, rs, hh, hna:its.every(i=>i.hna) });
@@ -5499,8 +5505,16 @@ function pkrOpenExtrato(k){
   try { openPendExtratoModal(id, PKR.projs && PKR.projs.length===1 ? PKR.projs[0].toLowerCase() : 'tot', PKR.hhFirst ? 'hh' : 'rs'); }
   finally { PEND_PROJS.length = 0; sp.forEach(p=>PEND_PROJS.push(p)); PEND_MODS.length = 0; sm.forEach(m=>PEND_MODS.push(m)); }
 }
+// "Total anterior" (foto da atualizacao anterior) por status, igual ao Resumo de Pendencias
+function pkrAnt(){
+  const a = pendAntInfo(), useM = PEND_PROJS.includes('MOA'), useP = PEND_PROJS.includes('PCI'), off = MAIN_OS_OFF.map(osNorm);
+  const has = !!a.k && !(MAIN_OS_OFF.length && !a.x);
+  const get = key => { if (!has) return null; const v = (a.k[key] || [0,0,0,0]).slice(); if (a.x) off.forEach(os=>{ const u = a.x[os] && a.x[os][key]; if (u) for (let i=0;i<4;i++) v[i] -= u[i]; }); return { hh:(useM?v[0]:0)+(useP?v[2]:0), rs:(useM?v[1]:0)+(useP?v[3]:0) }; };
+  return { d:a.d, has, get };
+}
 function pkrMake(secs, totRS, totHH, hhFirst, pctRS){
-  PKR.secs = secs; PKR.f = 'all'; PKR.hhFirst = hhFirst;
+  PKR.secs = secs; PKR.f = 'all'; PKR.hhFirst = hhFirst; PKR.cmp = false;   // a comparacao com o dia anterior abre sempre desligada
+  const ANT = pkrAnt(); secs.forEach(s=>s.its.forEach(i=>{ i.ant = ANT.get(i.key); }));
   secs.forEach((s,a)=>s.its.forEach((i,b)=>{ i.k = a+'.'+b; }));
   const two = o => hhFirst ? '<td class="num">'+(o.hna?'n/a':fmtInt(o.hh))+'</td><td class="num">'+pkrM(o.rs)+'</td>' : '<td class="num">'+pkrM(o.rs)+'</td><td class="num">'+(o.hna?'n/a':fmtInt(o.hh))+'</td>';
     PKR.render = f => {
@@ -5520,12 +5534,22 @@ function pkrMake(secs, totRS, totHH, hhFirst, pctRS){
       const et = i => pkrEtapa(i.label);
       const xc = i => '<td class="pkr-et" title="'+esc(et(i)[1])+'">'+(et(i)[0]<9 ? '<b>'+et(i)[0]+'</b> · '+esc(et(i)[1]) : '—')+'</td>'+(PKR.rk ? '<td class="num" title="Posição por valor entre os status de '+i.resp+'">'+(rk.get(i)||'—')+'º</td>' : '');
       const srt = its => PKR.ord==='etapa' ? its.slice().sort((a,b)=>et(a)[0]-et(b)[0] || b.rs-a.rs) : PKR.ord==='valor' ? its.slice().sort((a,b)=>b.rs-a.rs) : its;
-      let h = '<table class="pe-tbl"><thead><tr><th>Modalidade / Status</th><th>Resp.</th><th title="Ordem das etapas a concluir até a emissão da FR (1 = primeiro a resolver)">Etapa até a FR</th>'+(PKR.rk ? '<th class="num" title="Posição por valor (R$) entre os status do mesmo responsável">Rank R$ (no resp.)</th>' : '')+(hhFirst?'<th class="num">HH</th><th class="num">R$</th>':'<th class="num">R$</th><th class="num">HH</th>')+'<th class="num">%</th></tr></thead><tbody>';
+      const aSum = its => its.reduce((a,i)=>{ const x = i.ant || { hh:0, rs:0 }; return { hh:a.hh+x.hh, rs:a.rs+x.rs }; }, { hh:0, rs:0 });
+      const dcell = (v, rs) => Math.round(v)===0 ? '<td class="num pkr-d0">—</td>' : '<td class="num pkr-d '+(v>0?'pkr-up':'pkr-dn')+'" title="'+(v>0?'Pendência aumentou':'Pendência diminuiu')+' desde '+esc(ANT.d)+'">'+(v>0?'+':'−')+(rs ? pkrM(Math.abs(v)).replace(/^R\$ /,'R$ ') : fmtInt(Math.abs(v)))+'</td>';
+      const cmpC = (o, a) => {
+        if (!PKR.cmp) return '';
+        if (!ANT.has) return '<td class="num pkr-an">—</td><td class="num pkr-an">—</td><td class="num pkr-d0">—</td><td class="num pkr-d0">—</td>';
+        const aR = '<td class="num pkr-an">'+(Math.round(a.rs)===0 ? '—' : pkrM(a.rs))+'</td>', aH = '<td class="num pkr-an">'+(o.hna ? 'n/a' : (Math.round(a.hh)===0 ? '—' : fmtInt(a.hh)))+'</td>';
+        const dR = dcell(o.rs-a.rs, true), dH = o.hna ? '<td class="num pkr-d0">n/a</td>' : dcell(o.hh-a.hh, false);
+        return hhFirst ? aH+aR+dH+dR : aR+aH+dR+dH;
+      };
+      const cmpH = PKR.cmp ? (hhFirst ? '<th class="num pkr-ch">Anterior HH · '+esc(ANT.d)+'</th><th class="num pkr-ch">Anterior R$</th><th class="num pkr-ch">Δ HH</th><th class="num pkr-ch">Δ R$</th>' : '<th class="num pkr-ch">Anterior R$ · '+esc(ANT.d)+'</th><th class="num pkr-ch">Anterior HH</th><th class="num pkr-ch">Δ R$</th><th class="num pkr-ch">Δ HH</th>') : '';
+      let h = '<table class="pe-tbl"><thead><tr><th>Modalidade / Status</th><th>Resp.</th><th title="Ordem das etapas a concluir até a emissão da FR (1 = primeiro a resolver)">Etapa até a FR</th>'+(PKR.rk ? '<th class="num" title="Posição por valor (R$) entre os status do mesmo responsável">Rank R$ (no resp.)</th>' : '')+(hhFirst?'<th class="num">HH</th><th class="num">R$</th>':'<th class="num">R$</th><th class="num">HH</th>')+'<th class="num">%</th>'+cmpH+'</tr></thead><tbody>';
       S2.forEach(s=>{
-        h += '<tr class="pe-fis"><td>'+esc(s.title)+'</td><td></td><td></td>'+(PKR.rk ? '<td></td>' : '')+two(s)+cP2(s)+'</tr>';
-        srt(s.its).forEach(i=>{ h += '<tr class="pe-os pkr-click'+(f!=='all'?' pkr-hl':'')+'" data-pkr-k="'+i.k+'" title="Clique para ver os fiscais / aprovadores pendentes, OS e RDC deste status"><td class="pe-osn">'+esc(i.label)+'</td><td>'+i.resp+'</td>'+xc(i)+two(i)+cP2(i)+'</tr>'; });
+        h += '<tr class="pe-fis"><td>'+esc(s.title)+'</td><td></td><td></td>'+(PKR.rk ? '<td></td>' : '')+two(s)+cP2(s)+cmpC(s, aSum(s.its))+'</tr>';
+        srt(s.its).forEach(i=>{ h += '<tr class="pe-os pkr-click'+(f!=='all'?' pkr-hl':'')+'" data-pkr-k="'+i.k+'" title="Clique para ver os fiscais / aprovadores pendentes, OS e RDC deste status"><td class="pe-osn">'+esc(i.label)+'</td><td>'+i.resp+'</td>'+xc(i)+two(i)+cP2(i)+cmpC(i, i.ant || { hh:0, rs:0 })+'</tr>'; });
       });
-      h += '<tr class="fa-total"><td>'+(f==='all' ? 'Total' : 'Total ('+f+')')+'</td><td></td><td></td>'+(PKR.rk ? '<td></td>' : '')+(hhFirst ? '<td class="num">'+fmtInt(fHH)+'</td><td class="num">'+pkrM(fRS)+'</td>' : '<td class="num">'+pkrM(fRS)+'</td><td class="num">'+fmtInt(fHH)+'</td>')+'<td class="num">'+fmtPct(b2 ? (pbH?fHH:fRS)/b2 : 0)+'</td></tr></tbody></table>';
+      h += '<tr class="fa-total"><td>'+(f==='all' ? 'Total' : 'Total ('+f+')')+'</td><td></td><td></td>'+(PKR.rk ? '<td></td>' : '')+(hhFirst ? '<td class="num">'+fmtInt(fHH)+'</td><td class="num">'+pkrM(fRS)+'</td>' : '<td class="num">'+pkrM(fRS)+'</td><td class="num">'+fmtInt(fHH)+'</td>')+'<td class="num">'+fmtPct(b2 ? (pbH?fHH:fRS)/b2 : 0)+'</td>'+cmpC({ rs:fRS, hh:fHH, hna:S2.length>0 && S2.every(s=>s.hna) }, aSum([].concat.apply([], S2.map(s=>s.its))))+'</tr></tbody></table>';
       return ban + (S2.length ? h : '<div class="fiscal-empty">Nada neste recorte.</div>');
     };
   PKR.on = secs.length>0;
@@ -5542,7 +5566,7 @@ document.getElementById('kpi-strip').addEventListener('click', e=>{
   try {
     const B = pendBuild(), T = '__TOTAL__', secs = []; let totRS = 0, totHH = 0;
     B.secs.forEach(s=>{
-      const its = []; s.groups.forEach(g=>g.items.forEach(it=>{ const v = B.mkv(it,T); if (Math.abs(v.tot)>0.5 || v.hTot>0) its.push({ label:it.label, sec:s.idx, resp:it.resp==='Techint'?'TCT':'USM', rs:v.tot, hh:v.hTot, hna:v.hna }); }));
+      const its = []; s.groups.forEach((g,gi)=>g.items.forEach((it,ii)=>{ const v = B.mkv(it,T); if (Math.abs(v.tot)>0.5 || v.hTot>0) its.push({ key:'s'+s.idx+'g'+gi+'i'+ii, label:it.label, sec:s.idx, resp:it.resp==='Techint'?'TCT':'USM', rs:v.tot, hh:v.hTot, hna:v.hna }); }));
       if (!its.length) return;
       const rs = its.reduce((x,i)=>x+i.rs,0), hh = its.reduce((x,i)=>x+i.hh,0); totRS += rs; totHH += hh;
       secs.push({ title:s.title, its, rs, hh, hna:its.every(i=>i.hna) });
@@ -5563,10 +5587,11 @@ function pkrBar(show){
   let b = document.getElementById('pkr-bar'); if (b) b.remove();
   if (!show) return;
   b = document.createElement('span'); b.id = 'pkr-bar'; b.className = 'pkr-bar';
-  b.innerHTML = '<span>Mostrar só:</span>'+[['all','Todos'],['TCT','TCT'],['USM','USM']].map(x=>'<button type="button" data-pkr-f="'+x[0]+'" class="'+(PKR.f===x[0]?'on':'')+'">'+x[1]+'</button>').join('')+'<span style="margin-left:8px">Ordem:</span>'+[['rep','Relatório'],['etapa','Etapas até a FR'],['valor','Maior R$']].map(x=>'<button type="button" data-pkr-ord="'+x[0]+'" class="'+(PKR.ord===x[0]?'on':'')+'" title="Como ordenar os status dentro de cada modalidade">'+x[1]+'</button>').join('')+'<span style="margin-left:8px">Colunas:</span><button type="button" data-pkr-rk="1" class="'+(PKR.rk?'on':'')+'" title="Mostrar / ocultar a posição por valor dentro de cada responsável">Rank R$</button><span style="margin-left:8px">Valores:</span>'+[[0,'R$'],[1,'Milhões']].map(x=>'<button type="button" data-pkr-mi="'+x[0]+'" class="'+((PKR_MI?1:0)===x[0]?'on':'')+'" title="Mostrar os valores em reais ou em milhões de reais">'+x[1]+'</button>').join('');
+  b.innerHTML = '<span>Mostrar só:</span>'+[['all','Todos'],['TCT','TCT'],['USM','USM']].map(x=>'<button type="button" data-pkr-f="'+x[0]+'" class="'+(PKR.f===x[0]?'on':'')+'">'+x[1]+'</button>').join('')+'<span style="margin-left:8px">Ordem:</span>'+[['rep','Relatório'],['etapa','Etapas até a FR'],['valor','Maior R$']].map(x=>'<button type="button" data-pkr-ord="'+x[0]+'" class="'+(PKR.ord===x[0]?'on':'')+'" title="Como ordenar os status dentro de cada modalidade">'+x[1]+'</button>').join('')+'<span style="margin-left:8px">Colunas:</span><button type="button" data-pkr-cmp="1" class="'+(PKR.cmp?'on':'')+'" title="Mostrar o que tinha na atualização anterior e o avanço (Δ) de cada status">Anterior / Δ</button><button type="button" data-pkr-rk="1" class="'+(PKR.rk?'on':'')+'" title="Mostrar / ocultar a posição por valor dentro de cada responsável">Rank R$</button><span style="margin-left:8px">Valores:</span>'+[[0,'R$'],[1,'Milhões']].map(x=>'<button type="button" data-pkr-mi="'+x[0]+'" class="'+((PKR_MI?1:0)===x[0]?'on':'')+'" title="Mostrar os valores em reais ou em milhões de reais">'+x[1]+'</button>').join('');
   const ref = document.getElementById('fa-modal-xlcopy'); ref.parentNode.insertBefore(b, ref.nextSibling);
 }
-document.getElementById('fa-modal-box').addEventListener('click', e=>{ const rkb = e.target.closest('[data-pkr-rk]'); if (rkb && PKR.on && document.getElementById('pkr-bar')){ PKR.rk = !PKR.rk; document.getElementById('fa-modal-body').innerHTML = PKR.render(PKR.f); pkrBar(true); return; }
+document.getElementById('fa-modal-box').addEventListener('click', e=>{ const cmb = e.target.closest('[data-pkr-cmp]'); if (cmb && PKR.on && document.getElementById('pkr-bar')){ PKR.cmp = !PKR.cmp; document.getElementById('fa-modal-body').innerHTML = PKR.render(PKR.f); pkrBar(true); return; }
+  const rkb = e.target.closest('[data-pkr-rk]'); if (rkb && PKR.on && document.getElementById('pkr-bar')){ PKR.rk = !PKR.rk; document.getElementById('fa-modal-body').innerHTML = PKR.render(PKR.f); pkrBar(true); return; }
   const rw = e.target.closest('tr[data-pkr-k]'); if (rw && PKR.on && document.getElementById('pkr-bar')){ pkrOpenExtrato(rw.dataset.pkrK); return; }
   const od = e.target.closest('[data-pkr-ord]'); if (od && PKR.on && document.getElementById('pkr-bar')){ PKR.ord = od.dataset.pkrOrd; document.getElementById('fa-modal-body').innerHTML = PKR.render(PKR.f); pkrBar(true); return; } const mi = e.target.closest('[data-pkr-mi]'); if (mi && PKR.on && document.getElementById('pkr-bar')){ PKR_MI = mi.dataset.pkrMi==='1'; try { localStorage.setItem('pkrMi', PKR_MI?'1':'0'); } catch(err){} document.getElementById('fa-modal-body').innerHTML = PKR.render(PKR.f); pkrBar(true); return; } const t = e.target.closest('[data-pkr-f]'); if (!t || !PKR.on || !document.getElementById('pkr-bar')) return; PKR.f = t.dataset.pkrF; document.getElementById('fa-modal-body').innerHTML = PKR.render(PKR.f); pkrBar(true); });
 // some o filtro quando a janela passa a mostrar outro conteudo
