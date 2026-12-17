@@ -1274,6 +1274,7 @@ try { if (localStorage.getItem('darkTheme') === '1') document.documentElement.cl
     <button type="button" class="if-toggle" id="btn-toggle-print-charts">📊 Gráficos na impressão: <span id="print-charts-label">não</span></button>
     <button type="button" class="if-toggle" id="btn-export-pdf">🖨 Exportar PDF (todas as abas)</button>
     <label class="if-toggle pdf-rev" title="Revisão que vai no nome do PDF (Status_SGE_DD_MM_AA_revNN). Volta para 00 quando a data muda">Rev. do PDF: <input type="number" id="pdf-rev" min="0" max="99" step="1" value="00"></label>
+    <label class="if-toggle" title="Mostra os valores em R$ de todas as tabelas e cartoes em milhoes de reais (R$ 7,67 mi)"><input type="checkbox" id="gmi"> Valores em milhões</label>
     <label class="if-toggle" title="Esconde as colunas dos meses da tabela principal e deixa só o Total Geral (com todos os itens)"><input type="checkbox" id="mes-hide"> Ocultar meses</label>
     <label class="if-toggle" title="Esconde as colunas Total anterior e Δ evolução (tabela principal, Resumo de Pendências, SGE Mobile, RDC não aprovada e Pendente de Aprovação)"><input type="checkbox" id="cmp-hide"> Ocultar anterior / Δ</label>
     <label class="if-toggle" title="Mostra, na coluna Observações da tabela principal, os fiscais com OS, HH e RDC de cada item (desligado por padrão)"><input type="checkbox" id="main-obs-show"> Fiscais/OS na tabela</label>
@@ -1537,7 +1538,14 @@ const RATEIO_ITEMS = [
 const MES_ORD = {Jan:1,Fev:2,Mar:3,Abr:4,Mai:5,Jun:6,Jul:7,Ago:8,Set:9,Out:10,Nov:11,Dez:12};
 function mesKey(m){ const [mm,yy] = m.split('/'); return (2000+parseInt(yy,10))*100 + MES_ORD[mm]; }
 function fmtInt(v){ return Math.round(v).toLocaleString('pt-BR'); }
-function fmtBRL(v){ return v.toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:0}); }
+// "Valores em milhoes" (botao no topo): vale para todas as tabelas e cartoes que mostram R$ sem centavos; a escolha fica salva no navegador
+let GMI = (function(){ try { return localStorage.getItem('gMi')==='1'; } catch(e){ return false; } })();
+function fmtBRL(v){ return GMI ? (v/1e6).toLocaleString('pt-BR',(v && Math.abs(v)<5000) ? {minimumFractionDigits:3,maximumFractionDigits:3} : {minimumFractionDigits:2,maximumFractionDigits:2})+' mi' : v.toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:0}); }
+function setGMI(on){
+  GMI = !!on; PKR_MI = GMI; KPI_MI = GMI;
+  try { localStorage.setItem('gMi', GMI ? '1' : '0'); } catch(e){}
+  const cb = document.getElementById('gmi'); if (cb) cb.checked = GMI;
+}
 function fmtBRL2(v){ return v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}); }
 function fmtPct(v){ return isFinite(v) ? (v*100).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%' : '-'; }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
@@ -3165,11 +3173,11 @@ document.getElementById('kpi-strip').addEventListener('click', e=>{
 });
 
 // valores dos cartoes do painel (Geral / MOA / PCI) em R$ ou em milhoes; a escolha fica salva neste navegador (padrao: R$)
-let KPI_MI = (function(){ try { return localStorage.getItem('kpiMi')==='1'; } catch(e){ return false; } })();
+let KPI_MI = GMI;
 function kpiRS(v){ return KPI_MI ? 'R$ '+((v||0)/1e6).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' mi' : 'R$ '+fmtBRL(v); }
 document.addEventListener('click', e=>{
   const b = e.target.closest && e.target.closest('[data-kpi-mi]'); if (!b) return;
-  KPI_MI = b.dataset.kpiMi==='1'; try { localStorage.setItem('kpiMi', KPI_MI ? '1' : '0'); } catch(err){}
+  setGMI(b.dataset.kpiMi==='1');
   render();
 });
 function renderKpiStrip(proj, data){
@@ -4412,7 +4420,7 @@ document.addEventListener('click', e=>{
 });
 document.getElementById('content').addEventListener('click', e=>{
   const mi = e.target.closest('[data-pn-mi]');
-  if (mi){ PKR_MI = mi.dataset.pnMi==='1'; try { localStorage.setItem('pkrMi', PKR_MI?'1':'0'); } catch(err){} pendRefresh(); return; }
+  if (mi){ setGMI(mi.dataset.pnMi==='1'); pendRefresh(); return; }
   const rb = e.target.closest('[data-pn-resp]');
   if (rb){ PEND_RESP = (rb.classList.contains('pkr-card') && rb.dataset.pnResp===PEND_RESP) ? 'all' : rb.dataset.pnResp; document.querySelectorAll('button[data-pn-resp]').forEach(b=>b.classList.toggle('pkr-on', b.dataset.pnResp===PEND_RESP)); pendRefresh(); return; }
   if (e.target.closest('[data-pn-stopen]')){ PEND_ST_OPEN = !PEND_ST_OPEN; const w = document.getElementById('pend-st-wrap'); if (w) w.innerHTML = pendStDropHTML(); return; }
@@ -5539,7 +5547,7 @@ document.getElementById('kpi-strip').addEventListener('click', e=>{
 const PKR = { f:'all', secs:null, on:false, render:null, ord:'rep', rk:false, src:'', projs:null, hhFirst:false };
 let PEND_EXT_BACK = null, PKR_BACKNEXT = null;
 // valores em R$ ou em milhoes (R$ 7,96 mi); a escolha fica salva neste navegador
-let PKR_MI = (function(){ try { return localStorage.getItem('pkrMi')==='1'; } catch(e){ return false; } })();
+let PKR_MI = GMI;
 function pkrM(v){ return PKR_MI ? 'R$ '+((v||0)/1e6).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' mi' : 'R$ '+fmtBRL(v); }
 // monta o resumo "modalidade / status" com os quadros por responsabilidade e o filtro (usado nas janelas Total geral e Pendente TCT/USM)
 // etapa do fluxo ate a emissao da FR (mesma sequencia da aba "Fluxo ate a FR"): 1 cadastro/suplementacao · 2 RDC · 3 carregamento/criacao no SGE · 4 criacao do RATEIO e aprovacao · 5 aprovado/medicao · 6 emitir FR
@@ -5654,7 +5662,7 @@ function pkrBar(show){
 document.getElementById('fa-modal-box').addEventListener('click', e=>{ const cmb = e.target.closest('[data-pkr-cmp]'); if (cmb && PKR.on && document.getElementById('pkr-bar')){ PKR.cmp = !PKR.cmp; document.getElementById('fa-modal-body').innerHTML = PKR.render(PKR.f); pkrBar(true); return; }
   const rkb = e.target.closest('[data-pkr-rk]'); if (rkb && PKR.on && document.getElementById('pkr-bar')){ PKR.rk = !PKR.rk; document.getElementById('fa-modal-body').innerHTML = PKR.render(PKR.f); pkrBar(true); return; }
   const rw = e.target.closest('tr[data-pkr-k]'); if (rw && PKR.on && document.getElementById('pkr-bar')){ pkrOpenExtrato(rw.dataset.pkrK); return; }
-  const od = e.target.closest('[data-pkr-ord]'); if (od && PKR.on && document.getElementById('pkr-bar')){ PKR.ord = od.dataset.pkrOrd; document.getElementById('fa-modal-body').innerHTML = PKR.render(PKR.f); pkrBar(true); return; } const mi = e.target.closest('[data-pkr-mi]'); if (mi && PKR.on && document.getElementById('pkr-bar')){ PKR_MI = mi.dataset.pkrMi==='1'; try { localStorage.setItem('pkrMi', PKR_MI?'1':'0'); } catch(err){} document.getElementById('fa-modal-body').innerHTML = PKR.render(PKR.f); pkrBar(true); return; } const t = e.target.closest('[data-pkr-f]'); if (!t || !PKR.on || !document.getElementById('pkr-bar')) return; PKR.f = t.dataset.pkrF; document.getElementById('fa-modal-body').innerHTML = PKR.render(PKR.f); pkrBar(true); });
+  const od = e.target.closest('[data-pkr-ord]'); if (od && PKR.on && document.getElementById('pkr-bar')){ PKR.ord = od.dataset.pkrOrd; document.getElementById('fa-modal-body').innerHTML = PKR.render(PKR.f); pkrBar(true); return; } const mi = e.target.closest('[data-pkr-mi]'); if (mi && PKR.on && document.getElementById('pkr-bar')){ setGMI(mi.dataset.pkrMi==='1'); document.getElementById('fa-modal-body').innerHTML = PKR.render(PKR.f); pkrBar(true); return; } const t = e.target.closest('[data-pkr-f]'); if (!t || !PKR.on || !document.getElementById('pkr-bar')) return; PKR.f = t.dataset.pkrF; document.getElementById('fa-modal-body').innerHTML = PKR.render(PKR.f); pkrBar(true); });
 // some o filtro quando a janela passa a mostrar outro conteudo
 new MutationObserver(()=>{ if (PKR.on && !document.querySelector('#fa-modal-body .pkr-main')){ PKR.on = false; pkrBar(false); } }).observe(document.getElementById('fa-modal-body'), { childList:true });
 // clique nos cartões das abas "RDC não aprovada" (resumo por fiscal) e "Pendente Aprovação Fiscalização" (resumo por aprovador)
@@ -7789,7 +7797,7 @@ async function xlCopyExtrato(ctx){
   h += '<tr><td colspan="'+ncol+'" style="font-family:Calibri,Arial,sans-serif;font-size:10pt;color:#5b6b7c;">'+esc(sub)+'</td></tr><tr><td colspan="'+ncol+'"></td></tr>';
   let cards = Array.prototype.slice.call(root.querySelectorAll('.pe-card'));
   let tsv = title+'\n'+sub+'\n\n';
-  const parseN = s => { s = String(s).trim(); if (!s || s==='—' || s==='n/a') return null; const v = parseFloat(s.replace(/^R\$\s*/,'').replace('%','').replace(/\./g,'').replace(',','.')); return isNaN(v) ? null : v; };
+  const parseN = s => { s = String(s).trim(); if (!s || s==='—' || s==='n/a') return null; const mi = / mi$/.test(s); const v = parseFloat(s.replace(/^R\$\s*/,'').replace(/ mi$/,'').replace('%','').replace(/\./g,'').replace(',','.')); return isNaN(v) ? null : (mi ? v*1e6 : v); };
   // estrutura de somas (declarada aqui porque os cards tambem viram formulas ligadas a tabela)
   const isPe = table.classList.contains('pe-tbl') && table.tHead && table.tHead.rows.length===1 && table.tBodies.length;
   const plan = isPe ? peSumPlan(table) : null;
@@ -7889,6 +7897,10 @@ async function xlCopyExtrato(ctx){
 document.getElementById('fa-modal-xlcopy').addEventListener('click', function(){ xlCopyExtrato(); });
 // botao ao lado de "Copiar imagem (aba atual)": exporta as tabelas da aba atual (uma planilha por tabela)
 document.getElementById('btn-export-excel').addEventListener('click', function(){
+  if (GMI && !document.getElementById('fa-modal-backdrop').classList.contains('open')){ GMI = false; try { render(); exportExcelAbaAtual(); } finally { GMI = true; render(); } return; }   // exporta em R$ (numeros), depois volta para milhoes
+  exportExcelAbaAtual();
+});
+function exportExcelAbaAtual(){
   const tab = document.querySelector('.tab-btn.active');
   const tabName = (tab && tab.dataset.proj.indexOf('SUPL_')===0 ? 'Suplem ' : '') + (tab ? tab.textContent.trim() : 'Resumo');
   const tables = Array.prototype.slice.call(document.querySelectorAll('#content table')).filter(t=>t.rows.length>1);
@@ -7905,7 +7917,7 @@ document.getElementById('btn-export-excel').addEventListener('click', function()
     return sheet;
   });
   xlsxDownload(sheets, xlsxSafeName('Resumo_'+tabName)+'.xlsx');
-});
+}
 document.getElementById('fa-modal-backdrop').addEventListener('click', e=>{
   if (e.target.id === 'fa-modal-backdrop') closeFaModal();
 });
@@ -8031,6 +8043,7 @@ function pdfBuild(images){
 }
 // nome do anexo do e-mail: Status_SGE_DD_MM_AA_revNN, com a data "Atualizado em" do dashboard e a revisao do campo
 let CMP_HIDE = false;
+{ const cb = document.getElementById('gmi'); if (cb){ cb.checked = GMI; cb.addEventListener('change', ()=>{ setGMI(cb.checked); render(); }); } }
 { const cb = document.getElementById('mes-hide'); if (cb){ cb.checked = MES_HIDE; cb.addEventListener('change', ()=>{ MES_HIDE = cb.checked; try { localStorage.setItem('mesHide', MES_HIDE ? '1' : '0'); } catch(e){} render(); }); } }
 try { CMP_HIDE = localStorage.getItem('cmpHide')==='1'; } catch(e){}
 { const cb = document.getElementById('cmp-hide'); if (cb){ cb.checked = CMP_HIDE; cb.addEventListener('change', ()=>{ CMP_HIDE = cb.checked; try { localStorage.setItem('cmpHide', CMP_HIDE ? '1' : '0'); } catch(e){} render(); }); } }
