@@ -2618,8 +2618,8 @@ function suplAvancoHTML(){
   const at = k => 'data-supl-macro="'+k+'" title="Clique para ver o detalhe por líder"';
   const val = (v,p) => suplVal(v)+' <em class="supl-pc">'+Math.round(p)+'%</em>';
   const tiles = [
-    pkTile('pk-main','TOTAL GERAL · '+suplRot(), suplVal(tG), 100, todas.length+' OS com pendência', at('total')),
-    pkTile('pk-tct','A SUPLEMENTAR · '+suplRot(), suplVal(tFS), tG ? tFS/tG*100 : 0, 'Função + Saldo · '+linhas.length+' OS', at('sup'))
+    pkTile('pk-main','TOTAL GERAL · '+suplRot(), val(tG,100), 100, todas.length+' OS com pendência', at('total')),
+    pkTile('pk-tct','A SUPLEMENTAR · '+suplRot(), val(tFS, tG ? tFS/tG*100 : 0), tG ? tFS/tG*100 : 0, 'Função + Saldo · '+linhas.length+' OS', at('sup'))
   ];
   const av = [
     pkTile('pk-usm','1 · ENVIADO PELA TCT', val(env,pEnv), pEnv, (enviadas.length+b.zeradas)+' de '+(linhas.length+b.zeradas)+' OS · falta enviar '+suplVal(b.todo-env), at('envio')),
