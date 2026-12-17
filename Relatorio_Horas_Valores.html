@@ -119,6 +119,8 @@ button.confronto-banner-switch{background:transparent;cursor:pointer;font-family
 .supl-tbl td.num{font-variant-numeric:tabular-nums;}
 .supl-tbl td.supl-lider{text-transform:uppercase;}
 .supl-tbl tr.supl-nao td{color:#d00000;}
+.supl-arq{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;color:#1f3864;background:#fff200;border:1px solid #d9a900;border-radius:14px;padding:5px 14px;box-shadow:0 0 0 2px rgba(255,214,0,.35);}
+.supl-arq b{font-size:14px;color:#8a0000;}
 .supl-tbl td.supl-ed{cursor:text;}
 .supl-tbl td.supl-obs{text-align:left;}
 .supl-tbl tr.supl-total td,.supl-tbl tr.supl-resp td{font-size:15px;font-weight:800;color:#1f3864;}
@@ -2558,6 +2560,17 @@ const SUPL_SEED = (()=>{
 })();
 /* coluna Observação: pode ser ocultada (o texto continua salvo) */
 let SUPL_OBS_OCULTA = false; try { SUPL_OBS_OCULTA = localStorage.getItem('suplObsOculta')==='1'; } catch(e){}
+/* "arquivo nao enviado": OS com "não" em Data Envio Planej. (TCT) — a coluna Data execução_USM mostra o texto e o valor (em milhoes) fica em destaque amarelo na barra */
+const SUPL_ARQ_TXT = 'arquivo não enviado';
+function suplArqInfo(){
+  const campos = suplLoad(); let rs = 0, n = 0, tot = 0;
+  SUPL_ROWS.forEach(g=>{ const c = Object.assign({}, SUPL_SEED[g.projeto+'|'+g.os], campos[g.projeto+'|'+g.os]); tot += g.rs; if (suplNao(c.envio)){ rs += g.rs; n++; } });
+  return { rs, n, tot };
+}
+function suplArqBadgeHTML(){
+  const a = suplArqInfo(); if (!a.n) return '';
+  return '<span class="supl-arq" id="supl-arq" title="OS com &quot;não&quot; em Data Envio Planej. (TCT): arquivo não enviado. Total geral destas OS, em milhões de reais">⚠ Arquivo não enviado: <b>R$ '+(a.rs/1e6).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})+' mi</b> · '+a.n+' OS'+(a.tot ? ' · '+Math.round(a.rs/a.tot*100)+'%' : '')+'</span>';
+}
 function suplManual(){ return SUPL_MANUAL.filter(m=>!(SUPL_OBS_OCULTA && m[0]==='obs')); }
 function suplRoles(){ return SUPL_ROLES.filter(r=>!(SUPL_OBS_OCULTA && r==='obs') && !((SUPL_EVO_OCULTA || !RAW_SUPL_BASE.length) && (r==='ini' || r==='evo'))); }
 /* evolução desde o ponto de partida */
@@ -2911,7 +2924,7 @@ function renderSuplHTML(tab){
   const nCols = fix+SUPL_COLS.length+1+manual.length+(evo?2:0);
   let h = semLider && !SUPL_EXPORT ? '<div class="supl-aviso">O nome do <b>Líder</b> vem da planilha: carregue-a de novo (Selecionar Base / Atualizar dados) para preenchê-lo.</div>' : '';
   h += '<div id="supl-avanco">'+suplAvancoHTML()+'</div>';
-  if (!SUPL_EXPORT) h += suplFiltrosHTML(opcoes)+'<div class="charts-tog supl-tog supl-barra"><button type="button" data-supl-obs>'+(SUPL_OBS_OCULTA?'▼ Mostrar observações':'▲ Ocultar observações')+'</button>'+suplBotoesHTML()+suplUnidadeHTML()+(temBase?'<button type="button" data-supl-evo>'+(SUPL_EVO_OCULTA?'▼ Mostrar evolução':'▲ Ocultar evolução')+'</button>':'')+'</div>';
+  if (!SUPL_EXPORT) h += suplFiltrosHTML(opcoes)+'<div class="charts-tog supl-tog supl-barra"><button type="button" data-supl-obs>'+(SUPL_OBS_OCULTA?'▼ Mostrar observações':'▲ Ocultar observações')+'</button>'+suplBotoesHTML()+suplUnidadeHTML()+(temBase?'<button type="button" data-supl-evo>'+(SUPL_EVO_OCULTA?'▼ Mostrar evolução':'▲ Ocultar evolução')+'</button>':'')+suplArqBadgeHTML()+'</div>';
   if (evo) h += suplEvolHTML(rows, base, zeradas);
   h += '<div class="supl-wrap"><table class="supl-tbl"><colgroup>'+suplRoles().map(r=>'<col style="width:'+(getSavedColWidth('supl',r)||SUPL_W[r])+'px">').join('')+'</colgroup><thead><tr><th class="supl-title" colspan="'+nCols+'">'+titulo+'</th></tr><tr>'+
     '<th>LÍDER</th><th>COD OS</th>'+SUPL_COLS.map((c,i)=>'<th'+(i===1?' class="tct-e tct-topo"':i===2?' class="tct-d tct-topo"':'')+'>'+esc(c[1])+'</th>').join('')+'<th>Total Geral</th>'+
@@ -2921,7 +2934,7 @@ function renderSuplHTML(tab){
     h += '<tr class="supl-row'+(suplNao(c.envio)?' supl-nao':'')+(suplCriada(c)?' supl-criada':'')+'">'+
       '<td class="supl-lider">'+esc(g.lider||'—')+'</td><td>'+esc(g.os||'—')+'</td>'+
       g.v.map((v,i)=>'<td class="num'+(i===1?' tct-e':i===2?' tct-d':'')+'"'+det(g,i,v)+'>'+n(v)+'</td>').join('')+'<td class="num"'+det(g,'t',g.t)+'>'+n(g.t)+'</td>'+
-      manual.map(m=>m[2] ? '<td class="supl-ed'+(m[0]==='obs'?' supl-obs':'')+'" contenteditable="true" spellcheck="false" data-supl-k="'+esc(k)+'" data-supl-f="'+m[0]+'">'+esc(suplDataCurta(c[m[0]]))+'</td>' : '<td>'+esc((fixos.get(String(g.os))||{})[m[0]]||'')+'</td>').join('')+(evo ? celEvo(inicial(g), g.t) : '')+'</tr>';
+      manual.map(m=>m[2] ? '<td class="supl-ed'+(m[0]==='obs'?' supl-obs':'')+'" contenteditable="true" spellcheck="false" data-supl-k="'+esc(k)+'" data-supl-f="'+m[0]+'"'+(m[0]==='exec' && suplNao(c.envio) ? ' data-arq="1" title="Arquivo não enviado (Data Envio Planej. = não)'+(suplDataCurta(c.exec) ? ' · data de execução informada: '+esc(suplDataCurta(c.exec)) : '')+'">'+SUPL_ARQ_TXT : '>'+esc(suplDataCurta(c[m[0]])))+'</td>' : '<td>'+esc((fixos.get(String(g.os))||{})[m[0]]||'')+'</td>').join('')+(evo ? celEvo(inicial(g), g.t) : '')+'</tr>';
   });
   if (!rows.length) h += '<tr><td colspan="'+nCols+'">Sem pendências para os meses e filtros selecionados.</td></tr>';
   // OS que tinham pendência na partida e hoje não têm mais (só aparecem com a evolução visível)
@@ -2944,12 +2957,19 @@ function renderSuplHTML(tab){
 }
 document.addEventListener('input', e=>{
   const td = e.target.closest && e.target.closest('[data-supl-k]'); if (!td) return;
+  if (td.dataset.arq){ td.dataset.arq = ''; td.removeAttribute('title'); }   // o texto "arquivo nao enviado" e so de exibicao: o que for digitado vale
   const all = suplLoad(), k = td.dataset.suplK, f = td.dataset.suplF, v = td.textContent.trim();
   const ini = (SUPL_SEED[k]||{})[f]||'';
   all[k] = all[k]||{}; if (v !== ini) all[k][f] = v; else delete all[k][f];
   if (!Object.keys(all[k]).length) delete all[k];
   try { localStorage.setItem('suplCampos', JSON.stringify(all)); } catch(_){}
-  if (f==='envio') td.parentNode.classList.toggle('supl-nao', suplNao(v));
+  if (f==='envio'){
+    td.parentNode.classList.toggle('supl-nao', suplNao(v));
+    const ex = td.parentNode.querySelector('[data-supl-f="exec"]');   // coluna ao lado: "arquivo nao enviado" quando o envio e "não"
+    if (ex && document.activeElement!==ex){ const cc = Object.assign({}, SUPL_SEED[k], suplLoad()[k]); if (suplNao(v)){ ex.dataset.arq = '1'; ex.textContent = SUPL_ARQ_TXT; } else { ex.dataset.arq = ''; ex.textContent = suplDataCurta(cc.exec); } }
+    const bd = document.getElementById('supl-arq'), nv = suplArqBadgeHTML();
+    if (bd) bd.outerHTML = nv || ''; else if (nv){ const bar = document.querySelector('.supl-barra'); if (bar) bar.insertAdjacentHTML('beforeend', nv); }
+  }
   const av = document.getElementById('supl-avanco'); if (av) av.innerHTML = suplAvancoHTML();
   if (f==='exec'){ td.parentNode.classList.toggle('supl-criada', suplCriada({exec:v})); const r = document.getElementById('supl-resumo'); if (r){ r.innerHTML = suplResumoHTML(); suplResizeResumo(); } }
 });
