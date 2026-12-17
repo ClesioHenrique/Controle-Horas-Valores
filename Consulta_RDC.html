@@ -154,6 +154,7 @@ body.printing #print-content .supl-pk .supl-pc{font-size:12px !important;}
 .supl-f.os-f>button{display:inline-flex;align-items:center;gap:6px;font-weight:800;background:#fff4c2;border:1px solid #d9a900;padding:3px 4px 3px 12px;box-shadow:0 0 0 2px rgba(255,214,0,.35);}
 .supl-f.os-f>button b{background:#1f3864;color:#fff;border-radius:11px;padding:3px 10px;font-weight:700;}
 .supl-fp{position:absolute;top:calc(100% + 4px);left:0;z-index:40;background:#fff;border:1px solid #b8c4d6;border-radius:8px;box-shadow:0 8px 22px rgba(0,0,0,.18);padding:8px;min-width:240px;max-height:320px;overflow:auto;text-align:left;}
+.pk-val .pk-pc{font-style:normal;font-size:17px;margin-left:10px;opacity:.85;}
 .supl-fp.os{width:min(560px,92vw);}
 .supl-fos{display:flex;gap:6px;margin:0 0 6px;}
 .supl-fos input{flex:1;min-width:0;font-size:12.5px;padding:5px 8px;border:1px solid #b8c4d6;border-radius:6px;}
@@ -5068,7 +5069,7 @@ function renderPendKpiStrip(){
   const pT = tot ? tct.tot/tot*100 : 0, pU = tot ? usm.tot/tot*100 : 0;
   const hh = v => v.hna ? '' : fmtInt(v.hTot)+' HH';
   const projTxt = PEND_PROJS.length===2 ? 'MOA + PCI' : PEND_PROJS[0];
-  const tile = (cls, key, lbl, v, pc) => '<div class="pk-tile pk-click '+cls+'" data-pk="'+key+'" title="Clique para ver o que está pendente (resumo)"><span class="pk-lbl">'+lbl+'</span><b class="pk-val">R$ '+fmtBRL(v.tot)+'</b>'+
+  const tile = (cls, key, lbl, v, pc) => '<div class="pk-tile pk-click '+cls+'" data-pk="'+key+'" title="Clique para ver o que está pendente (resumo)"><span class="pk-lbl">'+lbl+'</span><b class="pk-val">R$ '+fmtBRL(v.tot)+' <em class="pk-pc">'+Math.round(pc)+'%</em></b>'+
     '<div class="pk-bar"><i style="width:'+Math.min(100,pc).toFixed(1)+'%"></i></div>'+
     '<small>'+(key==='tot' ? projTxt : fmtPct(pc/100)+' do total')+(hh(v) ? ' · '+hh(v) : '')+'</small></div>';
   const gauge = '<div class="pk-tile pk-gauge"><span class="pk-lbl">RESPONSABILIDADE</span>'+
