@@ -163,6 +163,9 @@ body.printing #print-content .supl-pk .supl-pc{font-size:12px !important;}
 .supl-f.os-f>button{display:inline-flex;align-items:center;gap:6px;font-weight:800;background:#fff4c2;border:1px solid #d9a900;padding:3px 4px 3px 12px;box-shadow:0 0 0 2px rgba(255,214,0,.35);}
 .supl-f.os-f>button b{background:#1f3864;color:#fff;border-radius:11px;padding:3px 10px;font-weight:700;}
 .supl-fp{position:absolute;top:calc(100% + 4px);left:0;z-index:40;background:#fff;border:1px solid #b8c4d6;border-radius:8px;box-shadow:0 8px 22px rgba(0,0,0,.18);padding:8px;min-width:240px;max-height:320px;overflow:auto;text-align:left;}
+.kpi-mi{margin-left:auto;display:inline-flex;gap:4px;align-items:center;font-size:11px;font-weight:700;letter-spacing:0;text-transform:none;}
+.kpi-mi button{font-family:inherit;font-size:11px;font-weight:700;padding:2px 9px;border:1px solid #b8c4d6;border-radius:10px;background:#fff;color:#1f3864;cursor:pointer;}
+.kpi-mi button.on{background:#fff200;border-color:#d9a900;}
 .pk-val .pk-pc{font-style:normal;font-size:17px;margin-left:10px;opacity:.85;}
 .supl-fp.os{width:min(560px,92vw);}
 .supl-fos{display:flex;gap:6px;margin:0 0 6px;}
@@ -3161,6 +3164,14 @@ document.getElementById('kpi-strip').addEventListener('click', e=>{
   if (card) openAprovModal(card.dataset.proj);
 });
 
+// valores dos cartoes do painel (Geral / MOA / PCI) em R$ ou em milhoes; a escolha fica salva neste navegador (padrao: R$)
+let KPI_MI = (function(){ try { return localStorage.getItem('kpiMi')==='1'; } catch(e){ return false; } })();
+function kpiRS(v){ return KPI_MI ? 'R$ '+((v||0)/1e6).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' mi' : 'R$ '+fmtBRL(v); }
+document.addEventListener('click', e=>{
+  const b = e.target.closest && e.target.closest('[data-kpi-mi]'); if (!b) return;
+  KPI_MI = b.dataset.kpiMi==='1'; try { localStorage.setItem('kpiMi', KPI_MI ? '1' : '0'); } catch(err){}
+  render();
+});
 function renderKpiStrip(proj, data){
   const totalGlobalRS = data.totalGlobal['__TOTAL__'].rs;
   const totalHH = data.totalGeral['__TOTAL__'].hh;
@@ -3168,27 +3179,27 @@ function renderKpiStrip(proj, data){
   const pctPronto = pctOf(medidoFR, data.totalGlobal['__TOTAL__']);
   const frsEmitido = frsTotalGeralFor(proj);
   const cards = [
-    { icon:'💰', cls:'kpi-navy', label:'Total Geral', value:'R$ '+fmtBRL(totalGlobalRS) },
+    { icon:'💰', cls:'kpi-navy', label:'Total Geral', value:kpiRS(totalGlobalRS) },
     { icon:'⏱️', cls:'kpi-blue', label:'Total HH', value:fmtInt(totalHH) },
-    { icon:'✅', cls:'kpi-green kpi-frs-clickable', label:'FR em aprovação SAP_USM', value:'R$ '+fmtBRL(medidoFR.rs), sub:fmtPct(pctPronto)+' do total', aprovProj:proj }
+    { icon:'✅', cls:'kpi-green kpi-frs-clickable', label:'FR em aprovação SAP_USM', value:kpiRS(medidoFR.rs), sub:fmtPct(pctPronto)+' do total', aprovProj:proj }
   ];
   if (!HIDE_FRS_EMITIDAS && Math.round(frsEmitido)!==0){
     // data da liberacao: a mais recente entre as FR's emitidas que entram no total (respeita os filtros de datas / fornecedor)
     const frsDatas = Array.from(new Set(filterFrsRows(proj).map(r=>r.dataSolic).filter(Boolean))).sort((a,b)=>dataKeyBR(a)-dataKeyBR(b));
     const frsUlt = frsDatas.length ? frsDatas[frsDatas.length-1] : '';
-    cards.push({ icon:'📄', cls:'kpi-warn kpi-frs-clickable', label:'FR\'S Emitidas', value:'R$ '+fmtBRL(frsEmitido), clickProj:proj,
+    cards.push({ icon:'📄', cls:'kpi-warn kpi-frs-clickable', label:'FR\'S Emitidas', value:kpiRS(frsEmitido), clickProj:proj,
       sub: frsUlt ? (frsDatas.length===1 ? 'FR liberada em <b>'+esc(frsUlt)+'</b>' : 'última FR liberada em <b>'+esc(frsUlt)+'</b>') : '' });
   }
   const aribaTot = aribaTotalFor(proj);
   if (Math.round(aribaTot*100)!==0){
-    cards.splice(3, 0, { icon:'💰', cls:'kpi-ariba kpi-frs-clickable', label:'FR LIBERADA SAP_USM', value:'R$ '+fmtBRL(aribaTot), sub:(medidoFR.rs ? (aribaTot/medidoFR.rs*100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'% da FR em aprov.' : aribaRowsFor(proj).length+" FR's"), aribaProj:proj });
+    cards.splice(3, 0, { icon:'💰', cls:'kpi-ariba kpi-frs-clickable', label:'FR LIBERADA SAP_USM', value:kpiRS(aribaTot), sub:(medidoFR.rs ? (aribaTot/medidoFR.rs*100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'% da FR em aprov.' : aribaRowsFor(proj).length+" FR's"), aribaProj:proj });
   }
   // painel executivo (mesmo visual do Resumo de Pendências); os cartões clicáveis mantêm os atributos data-* usados pelos handlers
   const attrsOf = c => (c.clickProj?'data-frs-kpi data-proj="'+esc(c.clickProj)+'" title="Clique para ver a composição FAD / FIA / RATEIO"':'')+(c.aprovProj?'data-aprov-kpi data-proj="'+esc(c.aprovProj)+'" title="Clique para ver as FRs em aprovação SAP_USM"':'')+(c.difProj?'data-dif-kpi data-proj="'+esc(c.difProj)+'" title="Clique para ver o detalhe da diferença entre FR em aprovação e FR liberada"':'')+(c.aribaProj?'data-ariba-kpi data-proj="'+esc(c.aribaProj)+'" title="Clique para ver o resumo da FR liberada SAP_USM"':'');
-  if (Math.round(aribaTot*100)!==0) cards.splice(4, 0, { icon:'Δ', cls:'kpi-dif kpi-frs-clickable', label:'DIFERENÇA APROV. × LIBERADA', value:'R$ '+fmtBRL(medidoFR.rs-aribaTot), sub:(medidoFR.rs ? ((medidoFR.rs-aribaTot)/medidoFR.rs*100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'% da FR em aprov.' : ''), difProj:proj });
+  if (Math.round(aribaTot*100)!==0) cards.splice(4, 0, { icon:'Δ', cls:'kpi-dif kpi-frs-clickable', label:'DIFERENÇA APROV. × LIBERADA', value:kpiRS(medidoFR.rs-aribaTot), sub:(medidoFR.rs ? ((medidoFR.rs-aribaTot)/medidoFR.rs*100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'% da FR em aprov.' : ''), difProj:proj });
   const pcPronto = totalGlobalRS ? Math.max(0, Math.min(100, pctPronto*100)) : 0;
   const tiles = [
-    pkTile('pk-main','TOTAL GERAL · R$', 'R$ '+fmtBRL(totalGlobalRS), 100, projLabelPk(proj), 'data-pksum="rs" data-proj="'+esc(proj)+'" title="Clique para ver o resumo do detalhamento"'),
+    pkTile('pk-main','TOTAL GERAL · R$', kpiRS(totalGlobalRS), 100, projLabelPk(proj), 'data-pksum="rs" data-proj="'+esc(proj)+'" title="Clique para ver o resumo do detalhamento"'),
     pkTile('pk-tct','TOTAL GERAL · HH', fmtInt(totalHH)+' HH', 0, 'horas apontadas', 'data-pksum="hh" data-proj="'+esc(proj)+'" title="Clique para ver o resumo do detalhamento em horas"')
   ];
   const tilesS = [], tilesE = [];
@@ -3199,7 +3210,7 @@ function renderKpiStrip(proj, data){
   });
   // tres blocos separados: totais | saldos envolvidos (aprovacao x liberacao) | FR's emitidas
   const grp = (cap, arr) => arr.length ? '<div class="pk-grp"><div class="pk-grp-cap">'+cap+'</div><div class="pk-row pk-auto" style="--pkn:'+arr.length+'">'+arr.join('')+'</div></div>' : '';
-  return '<div class="pk-panel"><div class="pk-head"><span class="pk-live"></span>PAINEL · '+projLabelPk(proj).toUpperCase()+'</div><div class="pk-groups">'+
+  return '<div class="pk-panel"><div class="pk-head"><span class="pk-live"></span>PAINEL · '+projLabelPk(proj).toUpperCase()+'<span class="kpi-mi" title="Mostrar os valores dos cartões em reais ou em milhões de reais">Valores: '+[[0,'R$'],[1,'Milhões']].map(x=>'<button type="button" data-kpi-mi="'+x[0]+'" class="'+((KPI_MI?1:0)===x[0]?'on':'')+'">'+x[1]+'</button>').join('')+'</span></div><div class="pk-groups">'+
     grp('TOTAIS', tiles)+grp('SALDOS ENVOLVIDOS · APROVAÇÃO × LIBERAÇÃO', tilesS)+grp('EMITIDAS', tilesE)+'</div></div>';
 }
 // Cartao "DIFERENÇA APROV. x LIBERADA": FR em aprovacao SAP_USM menos FR liberada SAP_USM; clique abre o detalhe da diferenca
