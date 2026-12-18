@@ -855,6 +855,8 @@ body.rank-side.printing .mobile-pend-layout .table-wrap, body.rank-side.printing
 /* nao estica (flex:1 esticava a tabela pra preencher a tela toda, jogando o ranking la longe
    na ponta direita, com um vao enorme no meio — pedido do usuario em 30/09/2026 pra ficar colado) */
 .mobile-pend-layout .table-wrap, .ranked-layout .table-wrap{flex:0 0 auto;}
+/* na tela a tabela larga rola dentro do proprio quadro (sem empurrar a pagina e cortar o cabecalho) */
+body:not(.printing) .mobile-pend-layout .table-wrap, body:not(.printing) .ranked-layout .table-wrap{min-width:0;max-width:100%;}
 .mobile-pend-ranking{flex:0 0 310px;min-width:260px;background:var(--surface);border:1px solid var(--border);border-radius:8px;box-shadow:var(--shadow);padding:14px 16px;overflow:hidden;}
 /* titulo no mesmo estilo da faixa verde "Total Geral" das tabelas (pedido do usuario em
    01/10/2026) — margem negativa "escapa" do padding do card pra faixa ficar colada nas bordas;
