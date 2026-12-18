@@ -1284,7 +1284,7 @@ try { if (localStorage.getItem('darkTheme') === '1') document.documentElement.cl
     <label class="if-toggle" title="Mostra os valores em R$ de todas as tabelas e cartoes em milhoes de reais (R$ 7,67 mi)"><input type="checkbox" id="gmi"> Valores em milhões</label>
     <label class="if-toggle" title="Esconde as colunas dos meses da tabela principal e deixa só o Total Geral (com todos os itens)"><input type="checkbox" id="mes-hide"> Ocultar meses</label>
     <label class="if-toggle" title="Coluna com a FR emitida numa data de solicitação (a última, ou a que você escolher ao lado), nas linhas Medido e nos totais. Clique no valor para ver os números das FRs. Começa desligada."><input type="checkbox" id="fr-col"> Coluna FR</label>
-    <span class="if-toggle" id="fr-data-box" style="display:none;">FR emitida em: <select id="fr-data"></select></span>
+    <div class="month-filter" id="fr-data-box" style="display:none;"><button type="button" class="mf-toggle" id="frcol-toggle">FR emitida em: <span id="frcol-summary">última</span> ▾</button><div class="mf-panel" id="frcol-panel"></div></div>
     <label class="if-toggle" title="Mostra as colunas Total anterior e Δ evolução (tabela principal, Resumo de Pendências, SGE Mobile, RDC não aprovada e Pendente de Aprovação). Começa desligado."><input type="checkbox" id="cmp-show"> Evolução (anterior / Δ)</label>
     <label class="if-toggle" title="Mostra, na coluna Observações da tabela principal, os fiscais com OS, HH e RDC de cada item (desligado por padrão)"><input type="checkbox" id="main-obs-show"> Fiscais/OS na tabela</label>
     <label class="if-toggle" title="Esconde a OS que aparece junto do fiscal / aprovador (Observações da tabela principal e do Resumo de Pendências, e SGE Mobile)"><input type="checkbox" id="obs-os-hide"> Ocultar OS</label>
@@ -1832,28 +1832,63 @@ document.addEventListener('dblclick', e=>{
 let MES_HIDE = false; try { MES_HIDE = localStorage.getItem('mesHide')==='1'; } catch(e){}
 // FR_COL: coluna opcional "FR emitida / Fecha", depois do Δ evolução (so aparece quando o usuario pede)
 let FR_COL = false;   // sempre comeca desligada (ao abrir e a cada atualizacao)
-// FR emitida numa data de solicitacao (segue o filtro "Fornecedor FR"); FR_DATA null = a ultima emitida
-let FR_DATA = null;
+// FR emitida nas datas de solicitacao escolhidas (segue o filtro "Fornecedor FR"); FR_SEL null = so a ultima emitida
+let FR_SEL = null;
 function frColRows(proj){ return RAW_FRS_EMITIDAS.filter(r=>(proj==='GERAL' || r.proj===proj) && FRS_SELECTED_FORN.includes(r.forn) && r.dataSolic); }
 function frColDatas(proj){ return Array.from(new Set(frColRows(proj).map(r=>r.dataSolic))).sort((a,b)=>dataKeyBR(b)-dataKeyBR(a)); }
-function frColData(proj){ const d = frColDatas(proj); return d.includes(FR_DATA) ? FR_DATA : (d[0]||''); }
+function frColSel(proj){ const d = frColDatas(proj); return FR_SEL ? d.filter(x=>FR_SEL.has(x)) : d.slice(0,1); }
+function frMesLbl(d){ const p = d.split('/'); return ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][+p[1]-1]+'/'+p[2].slice(-2); }
+// texto curto da selecao: "18/12/2026", "dez/26, nov/26" (meses inteiros) ou "3 datas"
+function frColLbl(proj){
+  const sel = frColSel(proj), datas = frColDatas(proj);
+  if (!sel.length) return 'nenhuma';
+  if (sel.length===1) return sel[0];
+  const meses = Array.from(new Set(sel.map(frMesLbl)));
+  const inteiros = meses.every(m=>datas.filter(d=>frMesLbl(d)===m).every(d=>sel.includes(d)));
+  if (inteiros) return meses.length<=3 ? meses.join(', ') : meses.length+' meses';
+  return sel.length<=2 ? sel.join(', ') : sel.length+' datas';
+}
 function frColTipo(r){ return /^FIA/i.test(r.tipo) ? 'FIA' : (/^RAT/i.test(r.tipo) ? 'RAT' : (/^FAD/i.test(r.tipo) ? 'FAD' : '')); }
 const FR_COL_LINHAS = { s3:['FAD'], s3_3:['FAD'], tgf:['FAD'], f1:['FIA'], f1_5:['FIA'], r2:['RAT'], r2_5:['RAT'], tfr:['FIA','RAT'], tgl:['FAD','FIA','RAT',''], tmed:['FAD','FIA','RAT',''] };
-function frColLinhas(proj, sk){ const t = FR_COL_LINHAS[sk], d = frColData(proj); return t ? frColRows(proj).filter(r=>r.dataSolic===d && t.includes(frColTipo(r))) : []; }
+function frColLinhas(proj, sk){ const t = FR_COL_LINHAS[sk], d = new Set(frColSel(proj)); return t ? frColRows(proj).filter(r=>d.has(r.dataSolic) && t.includes(frColTipo(r))) : []; }
 function syncFrData(proj){
-  const box = document.getElementById('fr-data-box'), sel = document.getElementById('fr-data'); if (!box || !sel) return;
+  const box = document.getElementById('fr-data-box'), panel = document.getElementById('frcol-panel'); if (!box || !panel) return;
   box.style.display = FR_COL ? '' : 'none'; if (!FR_COL) return;
-  const datas = frColDatas(proj);
-  sel.innerHTML = datas.map((d,i)=>'<option value="'+(i?esc(d):'')+'">'+esc(d)+(i?'':' (última)')+'</option>').join('');
-  sel.value = (FR_DATA && datas.includes(FR_DATA) && FR_DATA!==datas[0]) ? FR_DATA : '';
+  const datas = frColDatas(proj), sel = new Set(frColSel(proj)), meses = Array.from(new Set(datas.map(frMesLbl)));
+  document.getElementById('frcol-summary').textContent = FR_SEL ? frColLbl(proj) : (datas[0] ? datas[0]+' (última)' : 'nenhuma');
+  const top = panel.scrollTop;
+  panel.innerHTML = '<div class="mf-actions mf-actions-top"><button type="button" data-fr="ult">Última</button><button type="button" data-fr="todas">Todas</button><button type="button" data-fr="nada">Nenhuma</button></div>'+
+    meses.map(m=>{ const ds = datas.filter(d=>frMesLbl(d)===m), n = ds.filter(d=>sel.has(d)).length;
+      return '<label style="font-weight:800;"><input type="checkbox" data-mes="'+m+'"'+(n===ds.length?' checked':'')+(n && n<ds.length?' data-meio="1"':'')+'> Mês '+m+'</label>'+
+        ds.map(d=>'<label style="padding-left:24px;"><input type="checkbox" data-dia="'+esc(d)+'"'+(sel.has(d)?' checked':'')+'> '+esc(d)+'</label>').join(''); }).join('');
+  panel.querySelectorAll('input[data-meio]').forEach(c=>c.indeterminate = true);
+  panel.scrollTop = top;
+}
+function initFrColPanel(){
+  const panel = document.getElementById('frcol-panel'), tog = document.getElementById('frcol-toggle'); if (!panel || !tog) return;
+  const projAtual = ()=> document.querySelector('td.fr-det')?.dataset.proj || (document.querySelector('.tab-btn.active')?.dataset.proj) || 'GERAL';
+  tog.addEventListener('click', e=>{ e.stopPropagation(); panel.classList.toggle('open'); });
+  panel.addEventListener('click', e=>{
+    e.stopPropagation();
+    const b = e.target.closest('button[data-fr]'); if (!b) return;
+    FR_SEL = b.dataset.fr==='ult' ? null : new Set(b.dataset.fr==='todas' ? frColDatas(projAtual()) : []);
+    render();
+  });
+  panel.addEventListener('change', e=>{
+    const c = e.target, p = projAtual(), novo = new Set(frColSel(p));
+    const ds = c.dataset.mes ? frColDatas(p).filter(d=>frMesLbl(d)===c.dataset.mes) : [c.dataset.dia];
+    ds.forEach(d=> c.checked ? novo.add(d) : novo.delete(d));
+    FR_SEL = novo; render();
+  });
+  document.addEventListener('click', ()=>panel.classList.remove('open'));
 }
 function openFrColModal(proj, sk){
-  const rows = frColLinhas(proj, sk).slice().sort((a,b)=>frColTipo(a).localeCompare(frColTipo(b)) || String(a.bm).localeCompare(String(b.bm),'pt-BR',{numeric:true}));
-  document.getElementById('fa-modal-title').textContent = 'FR emitida em '+frColData(proj)+' — '+(proj==='GERAL'?'MOA & PCI':proj);
+  const rows = frColLinhas(proj, sk).slice().sort((a,b)=>dataKeyBR(b.dataSolic)-dataKeyBR(a.dataSolic) || frColTipo(a).localeCompare(frColTipo(b)) || String(a.bm).localeCompare(String(b.bm),'pt-BR',{numeric:true}));
+  document.getElementById('fa-modal-title').textContent = 'FR emitida em '+frColLbl(proj)+' — '+(proj==='GERAL'?'MOA & PCI':proj);
   document.getElementById('fa-modal-sub').textContent = 'Detalhe por modalidade / BM (aba FRs emitidas) · fornecedor: '+FRS_SELECTED_FORN.join(', ');
-  let tot = 0, body = '<table><tr><th>Projeto</th><th>Tipo</th><th>Fornecedor</th><th>BM</th><th>Mês comp.</th><th>Nº FR</th><th>NF</th><th class="num">R4096/th></tr>';
-  rows.forEach(r=>{ tot += r.valor||0; body += '<tr><td>'+esc(r.proj)+'</td><td>'+esc(FRS_TIPO_LABEL[r.tipo]||r.tipo||'Não classificado')+'</td><td>'+esc(r.forn)+'</td><td>'+esc(r.bm||'—')+'</td><td>'+esc(r.mesComp||'—')+'</td><td style="white-space:normal;max-width:360px">'+esc((r.frs||[]).join(', ')||'—')+'</td><td style="white-space:normal">'+esc((r.nfs||[]).join(', ')||'—')+'</td><td class="num">'+fmtBRL(r.valor||0)+'</td></tr>'; });
-  body += '<tr class="fa-total"><td>Total</td><td></td><td></td><td></td><td></td><td></td><td></td><td class="num">'+fmtBRL(tot)+'</td></tr></table>';
+  let tot = 0, body = '<table><tr><th>Emitida em</th><th>Projeto</th><th>Tipo</th><th>Fornecedor</th><th>BM</th><th>Mês comp.</th><th>Nº FR</th><th>NF</th><th class="num">R4096/th></tr>';
+  rows.forEach(r=>{ tot += r.valor||0; body += '<tr><td>'+esc(r.dataSolic)+'</td><td>'+esc(r.proj)+'</td><td>'+esc(FRS_TIPO_LABEL[r.tipo]||r.tipo||'Não classificado')+'</td><td>'+esc(r.forn)+'</td><td>'+esc(r.bm||'—')+'</td><td>'+esc(r.mesComp||'—')+'</td><td style="white-space:normal;max-width:360px">'+esc((r.frs||[]).join(', ')||'—')+'</td><td style="white-space:normal">'+esc((r.nfs||[]).join(', ')||'—')+'</td><td class="num">'+fmtBRL(r.valor||0)+'</td></tr>'; });
+  body += '<tr class="fa-total"><td>Total</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td class="num">'+fmtBRL(tot)+'</td></tr></table>';
   document.getElementById('fa-modal-body').innerHTML = body;
   document.getElementById('fa-modal-backdrop').classList.add('open');
 }
@@ -1902,7 +1937,7 @@ function renderTableHTML(data, printMode){
     else html += '<th class="grp-head" colspan="3">'+(printMode ? esc(c.toUpperCase()) : 'Status HH - SGE Diária Medição ('+esc(c.toUpperCase())+')')+'</th>';
   });
   if (cmpOn) html += '<th class="grp-head cmp-head" colspan="2" title="Valores da atualização anterior (mesmos meses selecionados)">TOTAL ANTERIOR · '+esc(cmpAnt.d)+'</th><th class="grp-head cmp-head" colspan="2" title="Atual − anterior: verde = subiu (+), vermelho = caiu (−)">Δ EVOLUÇÃO</th>';
-  if (frOn) html += '<th class="grp-head cmp-head" rowspan="2" title="FR emitida na data de solicitação escolhida">FR - EMITIDA EM<br>'+esc(frColData(proj)||'—')+'</th>';
+  if (frOn) html += '<th class="grp-head cmp-head" rowspan="2" title="FR emitida nas datas de solicitação escolhidas">FR - EMITIDA EM<br>'+esc(frColLbl(proj))+'</th>';
   html += '<th class="col-head total-col-head" rowspan="2">Observações</th>';
   html += '</tr><tr>';
   cols.forEach(c=>{
@@ -8166,7 +8201,7 @@ function pdfBuild(images){
 let CMP_HIDE = true;   // Evolucao (anterior / delta) comeca escondida ao abrir e a cada atualizacao
 // volta ao padrao (colunas Evolucao e FR desligadas) depois de carregar uma planilha
 function colunasExtrasPadrao(){
-  CMP_HIDE = true; FR_COL = false; FR_DATA = null;
+  CMP_HIDE = true; FR_COL = false; FR_SEL = null;
   const a = document.getElementById('cmp-show'), b = document.getElementById('fr-col'); if (a) a.checked = false; if (b) b.checked = false;
 }
 { const bt = document.getElementById('btn-igualar-fia'); if (bt) bt.addEventListener('click', ()=>{
@@ -8176,7 +8211,7 @@ function colunasExtrasPadrao(){
 }); }
 { const cb = document.getElementById('gmi'); if (cb){ cb.checked = GMI; cb.addEventListener('change', ()=>{ setGMI(cb.checked); render(); }); } }
 { const cb = document.getElementById('fr-col'); if (cb){ cb.checked = FR_COL; cb.addEventListener('change', ()=>{ FR_COL = cb.checked; render(); }); } }
-{ const sel = document.getElementById('fr-data'); if (sel) sel.addEventListener('change', ()=>{ FR_DATA = sel.value || null; render(); }); }
+initFrColPanel();
 document.getElementById('content').addEventListener('click', e=>{ const td = e.target.closest('td.fr-det'); if (td) openFrColModal(td.dataset.proj, td.dataset.sk); });
 { const cb = document.getElementById('mes-hide'); if (cb){ cb.checked = MES_HIDE; cb.addEventListener('change', ()=>{ MES_HIDE = cb.checked; try { localStorage.setItem('mesHide', MES_HIDE ? '1' : '0'); } catch(e){} render(); }); } }
 { const cb = document.getElementById('cmp-show'); if (cb){ cb.checked = !CMP_HIDE; cb.addEventListener('change', ()=>{ CMP_HIDE = !cb.checked; render(); }); } }
