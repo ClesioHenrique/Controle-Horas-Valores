@@ -730,6 +730,8 @@ table.rep td.desc{white-space:normal;}
 /* tabela principal: a coluna Descricao se ajusta ao maior texto e cada item fica sempre em uma linha
    (as linhas de FR'S Emitidas continuam podendo quebrar) */
 table.rep.main-rep{table-layout:auto;}
+.table-wrap.mes-only-wrap{width:fit-content;max-width:100%;margin-left:auto;margin-right:auto;}
+table.rep.main-rep.mes-only{min-width:0;max-width:none;font-size:13.5px;}
 body.printing .os-bar{display:none !important;}
 .os-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#fff59d;border:1px solid #e6c800;border-radius:10px;padding:7px 12px;margin:8px 0;position:relative;z-index:30;}
 .os-bar .os-ttl{font-weight:800;color:#5d4a00;font-size:13px;}
@@ -1833,7 +1835,11 @@ function renderTableHTML(data, printMode){
   // caber com folga na largura util da pagina paisagem (evita o navegador "encolher" a
   // pagina inteira pra caber, o que deixa as letras borradas).
   const W = printMode ? printColWidths(cols.length) : {item:40, desc:195, hh:56, rs:84, pct:50, obs:((EXPORT_CONTEXT || !MAIN_OBS_SHOW) ? 66 : 330)};
-  let html = '<div class="table-wrap"><table class="rep main-rep">';
+  // meses ocultos (so o Total Geral): tabela compacta, com largura propria, em vez de esticar as poucas colunas pela tela toda
+  const compacta = MES_HIDE && !printMode;
+  if (compacta) Object.assign(W, { item:50, desc:340, hh:90, rs:125, pct:70, obs:(MAIN_OBS_SHOW && !EXPORT_CONTEXT ? 330 : 100) });
+  const wTot = compacta ? W.item + W.desc + cols.length*(W.hh+W.rs+W.pct) + (cmpOn ? 2*(W.hh+W.rs) : 0) + W.obs : 0;
+  let html = '<div class="table-wrap'+(compacta?' mes-only-wrap':'')+'"><table class="rep main-rep'+(compacta?' mes-only" style="width:'+wTot+'px':'')+'">';
 
   // colgroup fixo: garante que as colunas fiquem com a mesma largura em todas as abas,
   // independente do tamanho do conteudo (nomes, numeros, observacoes) de cada uma.
