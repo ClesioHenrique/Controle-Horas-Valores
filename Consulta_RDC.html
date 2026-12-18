@@ -91,6 +91,14 @@ button.confronto-banner-switch{background:transparent;cursor:pointer;font-family
 .confronto-banner-filters .if-toggle.frs-hidden-active{background:#fff;color:var(--navy);border-color:#fff;}
 .confronto-banner-filters .mf-panel, .confronto-banner-filters .if-panel{color:var(--text);}
 /* telas largas: todos os botoes do banner numa linha so (pedido do usuario em 06/10/2026) */
+/* barra principal: os botoes de uso frequente ficam destacados em amarelo; os demais vao para a lista "Mais opcoes" */
+.confronto-banner-filters .fav{border-color:#ffd83d !important;box-shadow:0 0 0 1px #ffd83d;}
+#mais-filter{position:relative;}
+#mais-panel{min-width:300px;max-height:calc(100vh - 220px);overflow:auto;}
+#mais-panel.open{display:flex;flex-direction:column;gap:6px;}
+.confronto-banner-filters #mais-panel .if-toggle, .confronto-banner-filters #mais-panel .mf-toggle{background:var(--surface);color:var(--navy);border:1px solid var(--border);width:100%;justify-content:flex-start;text-align:left;}
+.confronto-banner-filters #mais-panel .if-toggle:hover, .confronto-banner-filters #mais-panel .mf-toggle:hover{background:var(--navy-100);}
+#mais-panel .mf-panel, #mais-panel .if-panel{position:static;margin-top:4px;box-shadow:none;max-height:220px;overflow:auto;}
 @media (min-width: 1700px){
   .confronto-banner-filters{flex-wrap:wrap;gap:4px;}   /* quebra em 2 linhas se nao couber: nunca sai do cabecalho */
   .confronto-banner-filters .mf-toggle, .confronto-banner-filters .if-toggle{padding:6px 7px;font-size:11px;white-space:nowrap;}
@@ -8212,6 +8220,22 @@ function colunasExtrasPadrao(){
 { const cb = document.getElementById('gmi'); if (cb){ cb.checked = GMI; cb.addEventListener('change', ()=>{ setGMI(cb.checked); render(); }); } }
 { const cb = document.getElementById('fr-col'); if (cb){ cb.checked = FR_COL; cb.addEventListener('change', ()=>{ FR_COL = cb.checked; render(); }); } }
 initFrColPanel();
+// junta numa lista so os botoes pouco usados (os elementos sao os mesmos: ids e eventos continuam valendo)
+{
+  const barra = document.querySelector('.confronto-banner-filters');
+  const pai = id => { const e = document.getElementById(id); return e && (e.closest('label') || e); };
+  if (barra){
+    const box = document.createElement('div'); box.id = 'mais-filter';
+    box.innerHTML = '<button type="button" class="mf-toggle" id="mais-toggle">⋯ Mais opções ▾</button><div class="mf-panel" id="mais-panel"></div>';
+    barra.insertBefore(box, document.getElementById('btn-close-filters'));
+    const painel = box.querySelector('#mais-panel');
+    ['item-filter','frs-date-filter','frs-forn-filter','btn-toggle-print-charts','btn-export-pdf','btn-igualar-fia','main-obs-show','obs-os-hide'].forEach(id=>{ const e = id.indexOf('-filter')>0 ? document.getElementById(id) : pai(id); if (e) painel.appendChild(e); });
+    ['mf-toggle','btn-toggle-frs','gmi','mes-hide','fr-col','frcol-toggle','cmp-show','cmp-export','btn-copy-image','btn-export-excel'].forEach(id=>{ const e = pai(id); if (e) e.classList.add('fav'); });
+    const rev = barra.querySelector('.pdf-rev'); if (rev) rev.classList.add('fav');
+    box.querySelector('#mais-toggle').addEventListener('click', e=>{ e.stopPropagation(); painel.classList.toggle('open'); });
+    document.addEventListener('click', e=>{ if (!e.composedPath().includes(box)) painel.classList.remove('open'); });
+  }
+}
 document.getElementById('content').addEventListener('click', e=>{ const td = e.target.closest('td.fr-det'); if (td) openFrColModal(td.dataset.proj, td.dataset.sk); });
 { const cb = document.getElementById('mes-hide'); if (cb){ cb.checked = MES_HIDE; cb.addEventListener('change', ()=>{ MES_HIDE = cb.checked; try { localStorage.setItem('mesHide', MES_HIDE ? '1' : '0'); } catch(e){} render(); }); } }
 { const cb = document.getElementById('cmp-show'); if (cb){ cb.checked = !CMP_HIDE; cb.addEventListener('change', ()=>{ CMP_HIDE = !cb.checked; render(); }); } }
