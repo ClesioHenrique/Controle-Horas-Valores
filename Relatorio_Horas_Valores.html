@@ -95,6 +95,9 @@ button.confronto-banner-switch{background:transparent;cursor:pointer;font-family
 .confronto-banner-filters .fav{border-color:#ffd83d !important;box-shadow:0 0 0 1px #ffd83d;}
 #mais-filter{position:relative;}
 #frs-grupo{display:flex;align-items:stretch;}
+#frcol-grupo{display:flex;align-items:stretch;}
+#frcol-grupo:has(> #fr-data-box:not([style*="none"])) > label{border-top-right-radius:0;border-bottom-right-radius:0;}
+#frcol-grupo #frcol-toggle{height:100%;border-top-left-radius:0;border-bottom-left-radius:0;margin-left:1px;}
 #frs-grupo > #btn-toggle-frs{border-top-right-radius:0;border-bottom-right-radius:0;}
 #frs-grupo #frsdate-toggle{height:100%;border-top-left-radius:0;border-bottom-left-radius:0;margin-left:1px;}
 #mais-panel{min-width:300px;max-height:calc(100vh - 220px);overflow:auto;}
@@ -8232,6 +8235,9 @@ initFrColPanel();
     box.innerHTML = '<button type="button" class="mf-toggle" id="mais-toggle">⋯ Mais opções ▾</button><div class="mf-panel" id="mais-panel"></div>';
     barra.insertBefore(box, document.getElementById('btn-close-filters'));
     const painel = box.querySelector('#mais-panel');
+    // "FR emitida em" fica grudado a "Coluna FR"
+    { const cb = pai('fr-col'), dt = document.getElementById('fr-data-box');
+      if (cb && dt){ const g = document.createElement('div'); g.id = 'frcol-grupo'; cb.before(g); g.append(cb, dt); } }
     // "Datas FR" fica grudado ao botao "FR'S Emitidas"
     { const bt = document.getElementById('btn-toggle-frs'), dt = document.getElementById('frs-date-filter');
       if (bt && dt){ const g = document.createElement('div'); g.id = 'frs-grupo'; bt.before(g); g.append(bt, dt); } }
