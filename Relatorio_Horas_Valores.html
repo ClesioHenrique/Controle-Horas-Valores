@@ -94,6 +94,9 @@ button.confronto-banner-switch{background:transparent;cursor:pointer;font-family
 /* barra principal: os botoes de uso frequente ficam destacados em amarelo; os demais vao para a lista "Mais opcoes" */
 .confronto-banner-filters .fav{border-color:#ffd83d !important;box-shadow:0 0 0 1px #ffd83d;}
 #mais-filter{position:relative;}
+#frs-grupo{display:flex;align-items:stretch;}
+#frs-grupo > #btn-toggle-frs{border-top-right-radius:0;border-bottom-right-radius:0;}
+#frs-grupo #frsdate-toggle{height:100%;border-top-left-radius:0;border-bottom-left-radius:0;margin-left:1px;}
 #mais-panel{min-width:300px;max-height:calc(100vh - 220px);overflow:auto;}
 #mais-panel.open{display:flex;flex-direction:column;gap:6px;}
 .confronto-banner-filters #mais-panel .if-toggle, .confronto-banner-filters #mais-panel .mf-toggle{background:var(--surface);color:var(--navy);border:1px solid var(--border);width:100%;justify-content:flex-start;text-align:left;}
@@ -8229,8 +8232,11 @@ initFrColPanel();
     box.innerHTML = '<button type="button" class="mf-toggle" id="mais-toggle">⋯ Mais opções ▾</button><div class="mf-panel" id="mais-panel"></div>';
     barra.insertBefore(box, document.getElementById('btn-close-filters'));
     const painel = box.querySelector('#mais-panel');
-    ['item-filter','frs-date-filter','frs-forn-filter','btn-toggle-print-charts','btn-export-pdf','btn-igualar-fia','main-obs-show','obs-os-hide'].forEach(id=>{ const e = id.indexOf('-filter')>0 ? document.getElementById(id) : pai(id); if (e) painel.appendChild(e); });
-    ['mf-toggle','btn-toggle-frs','gmi','mes-hide','fr-col','frcol-toggle','cmp-show','cmp-export','btn-copy-image','btn-export-excel'].forEach(id=>{ const e = pai(id); if (e) e.classList.add('fav'); });
+    // "Datas FR" fica grudado ao botao "FR'S Emitidas"
+    { const bt = document.getElementById('btn-toggle-frs'), dt = document.getElementById('frs-date-filter');
+      if (bt && dt){ const g = document.createElement('div'); g.id = 'frs-grupo'; bt.before(g); g.append(bt, dt); } }
+    ['item-filter','frs-forn-filter','btn-toggle-print-charts','btn-export-pdf','btn-igualar-fia','main-obs-show','obs-os-hide'].forEach(id=>{ const e = id.indexOf('-filter')>0 ? document.getElementById(id) : pai(id); if (e) painel.appendChild(e); });
+    ['mf-toggle','btn-toggle-frs','frsdate-toggle','gmi','mes-hide','fr-col','frcol-toggle','cmp-show','cmp-export','btn-copy-image','btn-export-excel'].forEach(id=>{ const e = pai(id); if (e) e.classList.add('fav'); });
     const rev = barra.querySelector('.pdf-rev'); if (rev) rev.classList.add('fav');
     box.querySelector('#mais-toggle').addEventListener('click', e=>{ e.stopPropagation(); painel.classList.toggle('open'); });
     document.addEventListener('click', e=>{ if (!e.composedPath().includes(box)) painel.classList.remove('open'); });
