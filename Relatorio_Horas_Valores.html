@@ -1281,6 +1281,7 @@ try { if (localStorage.getItem('darkTheme') === '1') document.documentElement.cl
     <button type="button" class="if-toggle" id="btn-igualar-fia" title="Depois de ajustar a FIA na planilha e carregá-la: copia a FIA atual para o &quot;Total anterior&quot; (dia anterior), para o ajuste não aparecer como avanço">🔁 Igualar FIA do anterior ao atual</button>
     <label class="if-toggle" title="Mostra os valores em R$ de todas as tabelas e cartoes em milhoes de reais (R$ 7,67 mi)"><input type="checkbox" id="gmi"> Valores em milhões</label>
     <label class="if-toggle" title="Esconde as colunas dos meses da tabela principal e deixa só o Total Geral (com todos os itens)"><input type="checkbox" id="mes-hide"> Ocultar meses</label>
+    <label class="if-toggle" title="Coluna comparativa de FR depois do Δ evolução: FR emitida (Techint) desde a data anterior e se o total fecha (atual + FR − anterior). Aparece junto com as colunas Anterior / Δ."><input type="checkbox" id="fr-col"> Coluna FR</label>
     <label class="if-toggle" title="Esconde as colunas Total anterior e Δ evolução (tabela principal, Resumo de Pendências, SGE Mobile, RDC não aprovada e Pendente de Aprovação)"><input type="checkbox" id="cmp-hide"> Ocultar anterior / Δ</label>
     <label class="if-toggle" title="Mostra, na coluna Observações da tabela principal, os fiscais com OS, HH e RDC de cada item (desligado por padrão)"><input type="checkbox" id="main-obs-show"> Fiscais/OS na tabela</label>
     <label class="if-toggle" title="Esconde a OS que aparece junto do fiscal / aprovador (Observações da tabela principal e do Resumo de Pendências, e SGE Mobile)"><input type="checkbox" id="obs-os-hide"> Ocultar OS</label>
@@ -1826,11 +1827,35 @@ document.addEventListener('dblclick', e=>{
 });
 // MES_HIDE: esconde as colunas dos meses da tabela principal (fica so o Total Geral, com todos os itens)
 let MES_HIDE = false; try { MES_HIDE = localStorage.getItem('mesHide')==='1'; } catch(e){}
+// FR_COL: coluna opcional "FR emitida / Fecha", depois do Δ evolução (so aparece quando o usuario pede)
+let FR_COL = false; try { FR_COL = localStorage.getItem('frCol')==='1'; } catch(e){}
+// FR emitida (Techint) somada por modalidade, sem os filtros da secao FR'S Emitidas
+function frEmitidaPor(proj, depoisDe){
+  const o = { FAD:0, FIA:0, RAT:0 };
+  RAW_FRS_EMITIDAS.forEach(r=>{
+    if (proj!=='GERAL' && r.proj!==proj) return;
+    if (String(r.forn||'').toUpperCase().indexOf('TECHINT')!==0) return;
+    if (depoisDe){ const k = dataKeyBR(r.dataSolic); if (!(k > depoisDe)) return; }
+    const t = /^FIA/i.test(r.tipo) ? 'FIA' : (/^RAT/i.test(r.tipo) ? 'RAT' : 'FAD');
+    o[t] += r.valor||0;
+  });
+  return o;
+}
 function renderTableHTML(data, printMode){
   const { proj } = data, cols = MES_HIDE ? ['__TOTAL__'] : data.cols;
   const cmpOn = !CMP_HIDE && (!printMode || CMP_EXPORT);   // colunas "Total anterior" e "Δ evolução" (na imagem / PDF so se o usuario ligar)
   const cmpAnt = mainAntInfo();
-  const nCols = 2 + cols.length*3 + 1 + (cmpOn ? 4 : 0);
+  const frOn = cmpOn && FR_COL;
+  const nCmp = cmpOn ? (frOn ? 6 : 4) : 0;
+  const nCols = 2 + cols.length*3 + 1 + nCmp;
+  // FR emitida desde a data anterior: pela foto (atual − foto); foto antiga sem esse dado: FR com data de solicitacao posterior
+  const frDesde = (()=>{
+    if (!frOn) return null;
+    const snap = cmpAnt.p && cmpAnt.p[proj] && cmpAnt.p[proj].fr;
+    if (snap){ const a = frEmitidaPor(proj); return { FAD:a.FAD-(snap.FAD||0), FIA:a.FIA-(snap.FIA||0), RAT:a.RAT-(snap.RAT||0) }; }
+    const p = String(cmpAnt.d||'').split('/');
+    return frEmitidaPor(proj, p.length===3 ? (2000+(+p[2]%100))*10000 + (+p[1])*100 + (+p[0]) : 99999999);
+  })();
   // no modo impressao as colunas ficam um pouco mais estreitas para o total da tabela
   // caber com folga na largura util da pagina paisagem (evita o navegador "encolher" a
   // pagina inteira pra caber, o que deixa as letras borradas).
@@ -1838,7 +1863,7 @@ function renderTableHTML(data, printMode){
   // meses ocultos (so o Total Geral): tabela compacta, com largura propria, em vez de esticar as poucas colunas pela tela toda
   const compacta = MES_HIDE && !printMode;
   if (compacta) Object.assign(W, { item:50, desc:340, hh:90, rs:125, pct:70, obs:(MAIN_OBS_SHOW && !EXPORT_CONTEXT ? 330 : 100) });
-  const wTot = compacta ? W.item + W.desc + cols.length*(W.hh+W.rs+W.pct) + (cmpOn ? 2*(W.hh+W.rs) : 0) + W.obs : 0;
+  const wTot = compacta ? W.item + W.desc + cols.length*(W.hh+W.rs+W.pct) + (cmpOn ? 2*(W.hh+W.rs) : 0) + (frOn ? 2*W.rs : 0) + W.obs : 0;
   let html = '<div class="table-wrap'+(compacta?' mes-only-wrap':'')+'"><table class="rep main-rep'+(compacta?' mes-only" style="width:'+wTot+'px':'')+'">';
 
   // colgroup fixo: garante que as colunas fiquem com a mesma largura em todas as abas,
@@ -1846,6 +1871,7 @@ function renderTableHTML(data, printMode){
   html += '<colgroup><col style="width:'+W.item+'px"><col style="width:'+W.desc+'px">';
   cols.forEach(()=>{ html += '<col style="width:'+W.hh+'px"><col style="width:'+W.rs+'px"><col style="width:'+W.pct+'px">'; });
   if (cmpOn) html += '<col style="width:'+W.hh+'px"><col style="width:'+W.rs+'px"><col style="width:'+W.hh+'px"><col style="width:'+W.rs+'px">';
+  if (frOn) html += '<col style="width:'+W.rs+'px"><col style="width:'+W.rs+'px">';
   html += '<col style="width:'+W.obs+'px"></colgroup>';
 
   // cabecalho (banda titulo + linhas de mes/HH-R$-%) num <thead> para repetir em cada
@@ -1867,6 +1893,7 @@ function renderTableHTML(data, printMode){
     else html += '<th class="grp-head" colspan="3">'+(printMode ? esc(c.toUpperCase()) : 'Status HH - SGE Diária Medição ('+esc(c.toUpperCase())+')')+'</th>';
   });
   if (cmpOn) html += '<th class="grp-head cmp-head" colspan="2" title="Valores da atualização anterior (mesmos meses selecionados)">TOTAL ANTERIOR · '+esc(cmpAnt.d)+'</th><th class="grp-head cmp-head" colspan="2" title="Atual − anterior: verde = subiu (+), vermelho = caiu (−)">Δ EVOLUÇÃO</th>';
+  if (frOn) html += '<th class="grp-head cmp-head" colspan="2" title="FR emitida (Techint) desde a data anterior e conferência: atual + FR emitida − anterior">FR · DESDE '+esc(cmpAnt.d)+'</th>';
   html += '<th class="col-head total-col-head" rowspan="2">Observações</th>';
   html += '</tr><tr>';
   cols.forEach(c=>{
@@ -1874,6 +1901,7 @@ function renderTableHTML(data, printMode){
     html += '<th class="'+cls+' cell-hh">HH</th><th class="'+cls+' cell-mid">R$</th><th class="'+cls+' cell-pct">(%)</th>';
   });
   if (cmpOn) html += '<th class="col-head cmp-head cell-hh">HH</th><th class="col-head cmp-head cell-mid">R$</th><th class="col-head cmp-head cell-hh">HH</th><th class="col-head cmp-head cell-mid">R$</th>';
+  if (frOn) html += '<th class="col-head cmp-head cell-mid">FR emitida</th><th class="col-head cmp-head cell-mid">Fecha?</th>';
   html += '</tr>';
   html += '</thead><tbody>';
 
@@ -1887,12 +1915,26 @@ function renderTableHTML(data, printMode){
   // linha "FADS - Homem Hora" (toda cinza, sem destaque verde no Total Geral)
   html += '<tr class="fads-row"><td></td><td>FADS - Homem Hora</td>';
   cols.forEach(c=>{ html += '<td colspan="3"></td>'; });
-  if (cmpOn) html += '<td colspan="4"></td>';
+  if (cmpOn) html += '<td colspan="'+nCmp+'"></td>';
   html += '<td></td></tr>';
 
   // "Total anterior" e delta (atual − anterior) da coluna Total Geral; sem foto, anterior = atual (delta zero)
+  const FR_DE = { s3:['FAD'], s3_3:['FAD'], tgf:['FAD'], f1:['FIA'], f1_5:['FIA'], r2:['RAT'], r2_5:['RAT'], tfr:['FIA','RAT'], tgl:['FAD','FIA','RAT'], tmed:['FAD','FIA','RAT'] };
+  function frCells(cur, pvRs, sk){
+    if (!frOn) return '';
+    const vazio = '<td class="num cmp-dlt cmp-zero">—</td>', de = FR_DE[sk];
+    if (!de || pvRs===null) return vazio+vazio;
+    if ((data.osOff||[]).length && de.indexOf('FAD')!==-1) return '<td class="num cmp-dlt cmp-zero" title="A FR não tem OS: desmarque o filtro de OS para conferir">n/a</td>'+vazio;
+    const fr = de.reduce((s,t)=>s+frDesde[t],0);
+    const origem = de.map(t=>(t==='RAT'?'RATEIO':t)+' R$ '+fmtBRL(frDesde[t])).join(' · ');
+    const c1 = '<td class="num cmp-dlt'+(Math.round(fr)===0?' cmp-zero':'')+'" title="Saiu de: '+esc(origem)+'">'+(Math.round(fr)===0?'—':fmtBRL(fr))+'</td>';
+    if (['tgf','f1','r2','tfr','tgl'].indexOf(sk)===-1) return c1+vazio;
+    const dif = cur.rs + fr - pvRs;
+    if (Math.abs(dif)<1) return c1+'<td class="num cmp-dlt conc-zero" title="Atual + FR emitida = anterior">✔</td>';
+    return c1+'<td class="num cmp-dlt '+(dif>0?'cmp-up':'cmp-dn')+'" title="'+(dif>0?'Entrou valor novo na base':'Saiu valor sem FR emitida')+' (atual + FR emitida − anterior)">'+(dif>0?'+':'−')+fmtBRL(Math.abs(dif))+'</td>';
+  }
   function cmpCells(values, opts, sk){
-    const sem = '<td class="num cmp-ant cmp-zero">—</td><td class="num cmp-ant cmp-zero">—</td><td class="num cmp-dlt cmp-zero">—</td><td class="num cmp-dlt cmp-zero">—</td>';
+    const sem = '<td class="num cmp-ant cmp-zero">—</td><td class="num cmp-ant cmp-zero">—</td><td class="num cmp-dlt cmp-zero">—</td><td class="num cmp-dlt cmp-zero">—</td>' + frCells(null, null, null);
     const cur = values['__TOTAL__']; if (!cur || !sk) return sem;
     const osX = (data.osOff||[]).map(osNorm); if (osX.length && cmpAnt.p && !cmpAnt.x) return sem;   // foto antiga, sem o detalhe por OS
     if (['tgf','tfr','tgl','tmed'].indexOf(sk)!==-1 && SELECTED_SECTIONS.size!==5) return sem;   // totais gerais seguem o filtro de Itens; a foto e do conjunto completo
@@ -1905,7 +1947,7 @@ function renderTableHTML(data, printMode){
     const dl = (x, money, na) => { if (na) return '<td class="num cmp-dlt cmp-zero">n/a</td>'; if (Math.round(x)===0) return '<td class="num cmp-dlt cmp-zero">—</td>'; return '<td class="num cmp-dlt '+(x>0?'cmp-up':'cmp-dn')+'" title="'+(x>0?'Pendência aumentou':'Pendência diminuiu')+' desde '+esc(cmpAnt.d)+'">'+(x>0?'+':'−')+(money?fmtBRL(Math.abs(x)):fmtInt(Math.abs(x)))+'</td>'; };
     const semDlt = (sk==='tgf' || sk==='tgl');   // Total Geral "FADS" e Total Global: sem o total de evolução
     const dash = '<td class="num cmp-dlt cmp-zero">—</td>';
-    return '<td class="num cmp-ant'+(opts.noHH?' cmp-zero':'')+'">'+(opts.noHH?'n/a':(Math.round(pv.hh)===0?'—':fmtInt(pv.hh)))+'</td><td class="num cmp-ant">'+(Math.round(pv.rs)===0?'—':fmtBRL(pv.rs))+'</td>'+(semDlt?dash+dash:dl(cur.hh-pv.hh, false, opts.noHH)+dl(cur.rs-pv.rs, true, false));
+    return '<td class="num cmp-ant'+(opts.noHH?' cmp-zero':'')+'">'+(opts.noHH?'n/a':(Math.round(pv.hh)===0?'—':fmtInt(pv.hh)))+'</td><td class="num cmp-ant">'+(Math.round(pv.rs)===0?'—':fmtBRL(pv.rs))+'</td>'+(semDlt?dash+dash:dl(cur.hh-pv.hh, false, opts.noHH)+dl(cur.rs-pv.rs, true, false)) + frCells(cur, pv.rs, sk);
   }
   // Fechamento do Δ das FADS: o que entrou (itens que subiram) x o que saiu (itens que cairam). A sobra entre os dois e
   // o que mudou de lugar fora dos itens ("Medida" no SGE) e o que e novo na base; com essas parcelas o saldo da zero.
@@ -1936,7 +1978,7 @@ function renderTableHTML(data, printMode){
     };
     const H = calc(0), R = calc(1);
     const cel = (x, money) => { if (!Math.round(x)) return '<td class="num cmp-dlt cmp-zero">—</td>'; return '<td class="num cmp-dlt">'+(x>0?'+':'−')+(money?fmtBRL(Math.abs(x)):fmtInt(Math.abs(x)))+'</td>'; };
-    const linha = (cls, txt, h, r) => '<tr class="conc '+cls+'"><td class="item-idx"></td><td class="desc" colspan="'+(1+cols.length*3)+'">'+txt+'</td><td class="cmp-ant" colspan="2"></td>'+h+r+'<td class="obs"></td></tr>';
+    const linha = (cls, txt, h, r) => '<tr class="conc '+cls+'"><td class="item-idx"></td><td class="desc" colspan="'+(1+cols.length*3)+'">'+txt+'</td><td class="cmp-ant" colspan="2"></td>'+h+r+(frOn ? '<td class="cmp-ant" colspan="2"></td>' : '')+'<td class="obs"></td></tr>';
     const zero = v => '<td class="num cmp-dlt '+(v.saldo ? 'cmp-dn' : 'conc-zero')+'">';
     // botao -/+ no titulo recolhe o resumo (fica so o titulo com o saldo); a escolha fica salva neste navegador
     const botao = (printMode || EXPORT_CONTEXT) ? '' : '<button type="button" class="conc-tog" data-conc-tog="1" title="'+(CONC_FECHADO?'Abrir':'Fechar')+' o fechamento">'+(CONC_FECHADO?'+':'−')+'</button>';
@@ -2082,7 +2124,7 @@ function renderTableHTML(data, printMode){
     }
   }
 
-  html += aribaTableRowsHTML(data, nCols, cmpOn ? 4 : 0);
+  html += aribaTableRowsHTML(data, nCols, nCmp);
 
   html += '</tbody></table></div>';
   if (html.indexOf(' hh-sem"')!==-1) html += '<div class="hh-sem-nota">⚠ HH: há valor em R$ sem horas correspondentes na base</div>';
@@ -4604,6 +4646,7 @@ function mainSnapNow(useOs){
       d.s1items.forEach((l,i)=>{ const x = {}; d.cols.forEach(c=>x[c] = d.s1values[c].perItem[i]); put('s1_'+i, x); });
       put('s2', (()=>{ const x = {}; d.cols.forEach(c=>x[c] = d.s2values[c].total); return x; })());
       SGE_SEC2.forEach((s,i)=>{ const x = {}; d.cols.forEach(c=>x[c] = d.s2values[c].perItem[i]); put('s2_'+i, x); });
+      { const fr = frEmitidaPor(pj); o.fr = { FAD:Math.round(fr.FAD*100)/100, FIA:Math.round(fr.FIA*100)/100, RAT:Math.round(fr.RAT*100)/100 }; }
       put('s3', d.s3values); put('s3_1', d.s3sub1values); put('s3_2', d.s3sub2values); put('s3_3', d.s3sub3values);
       put('tgf', d.totalGeral);
       put('f1', d.fiaTotal); FIA_ITEMS.forEach((it,i)=>put('f1_'+i, d.fiaSubvalues[i])); put('f1_5', d.fiaSub5values);
@@ -8127,6 +8170,7 @@ let CMP_HIDE = false;
   catch(e){ console.error(e); if (typeof showUpdateToast === 'function') showUpdateToast('Não consegui igualar a FIA: '+e.message, true); }
 }); }
 { const cb = document.getElementById('gmi'); if (cb){ cb.checked = GMI; cb.addEventListener('change', ()=>{ setGMI(cb.checked); render(); }); } }
+{ const cb = document.getElementById('fr-col'); if (cb){ cb.checked = FR_COL; cb.addEventListener('change', ()=>{ FR_COL = cb.checked; try { localStorage.setItem('frCol', FR_COL ? '1' : '0'); } catch(e){} render(); }); } }
 { const cb = document.getElementById('mes-hide'); if (cb){ cb.checked = MES_HIDE; cb.addEventListener('change', ()=>{ MES_HIDE = cb.checked; try { localStorage.setItem('mesHide', MES_HIDE ? '1' : '0'); } catch(e){} render(); }); } }
 try { CMP_HIDE = localStorage.getItem('cmpHide')==='1'; } catch(e){}
 { const cb = document.getElementById('cmp-hide'); if (cb){ cb.checked = CMP_HIDE; cb.addEventListener('change', ()=>{ CMP_HIDE = cb.checked; try { localStorage.setItem('cmpHide', CMP_HIDE ? '1' : '0'); } catch(e){} render(); }); } }
