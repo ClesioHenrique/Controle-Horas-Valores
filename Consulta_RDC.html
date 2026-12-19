@@ -6963,7 +6963,7 @@ function render(){
     return;
   }
   const data = buildTable(active, true);
-  document.getElementById('content').innerHTML = chartsPanelHTML() + '<div class="os-bar" id="os-bar"></div>' + renderTableHTML(data) + renderFreeNoteHTML(active) + renderRdcHTML(active) + renderFiscalDetailHTML(active) + renderFrsEmitidasHTML(active);
+  document.getElementById('content').innerHTML = chartsPanelHTML() + '<div class="os-bar" id="os-bar"></div>' + renderTableHTML(data) + renderFreeNoteHTML(active) + renderFrsEmitidasHTML(active) + renderRdcHTML(active) + renderFiscalDetailHTML(active);
   chartHost.innerHTML = statusChartHTML();
   osBarRefresh(active);
   document.getElementById('kpi-strip').innerHTML = renderKpiStrip(active, data);
