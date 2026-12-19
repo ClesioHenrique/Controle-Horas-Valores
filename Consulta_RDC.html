@@ -2523,7 +2523,7 @@ function renderFrsEmitidasHTML(proj){
       '<div class="bm-per-list"><div class="bm-per-btns">'+btn('data-frsv-all="1"', false, 'Marcar todos', 'Marcar todos os períodos')+btn('data-frsv-all="0"', false, 'Limpar', 'Desmarcar todos os períodos')+'</div>'+
       bms.map(b=>'<label><input type="checkbox" data-frsv-bm="'+esc(b)+'"'+(FRSV.off.indexOf(b)===-1?' checked':'')+'> '+(b ? frsBmMonth(b)+' · '+esc(b) : 'Sem BM')+'</label>').join('')+'</div></details></div>';
   return '<div class="fiscal-block frs-resumo" data-frsv-proj="'+esc(proj)+'">'+
-    '<h3>FR\'S Emitidas'+(frsEmissaoTxt(proj)?' em '+esc(frsEmissaoTxt(proj)):'')+'</h3>'+filtros+
+    '<h3>FR\'S Emitidas'+(frsEmissaoTxt(proj)?' em '+esc(frsEmissaoTxt(proj)):'')+'</h3>'+(EXPORT_CONTEXT ? '' : filtros)+   // imagem / PDF: sem os botoes
     '<div class="bm-wrap">'+units.map(frsvBox).join('')+'</div></div>';
 }
 function frsvRerender(){ const el = document.querySelector('#content .frs-resumo'); if (!el) return; const l = el.querySelector('.bm-per-list'), y = l ? l.scrollTop : 0; el.outerHTML = renderFrsEmitidasHTML(el.dataset.frsvProj); const n = document.querySelector('#content .frs-resumo .bm-per-list'); if (n) n.scrollTop = y; }
@@ -8112,7 +8112,7 @@ function exportPDF(){
     // sem titulo amarelo (print-proj-title) em nenhuma pagina: a propria tabela ja identifica o resumo
     return '<div class="print-page"><div class="print-page-fit">' +
       charts +
-      renderTableHTML(pageData[p], true) + renderFreeNoteHTML(p) +
+      renderTableHTML(pageData[p], true) + renderFreeNoteHTML(p) + renderFrsEmitidasHTML(p) +
       '</div></div>' + (resumosPendTem(p) ? '<div class="print-page"><div class="print-page-fit">' + resumosPendHTML(p) + '</div></div>' : '');
   }).join('') + mobilePage;
   EXPORT_CONTEXT = false;
@@ -8301,7 +8301,7 @@ async function exportPDFHiRes(){
       else if (k==='MOBILE_PENDENTE') inner = renderMobilePendenteHTML() + renderFreeNoteHTML('MOBILE_PENDENTE');
       else {
         data = buildTable(k, true);
-        inner = (INCLUDE_CHARTS_IN_PRINT ? chartsPanelHTML('print-'+k+'-') : '') + renderTableHTML(data, true) + renderFreeNoteHTML(k);   // FR'S Emitidas e Resumo de Pendencias ficam fora do PDF
+        inner = (INCLUDE_CHARTS_IN_PRINT ? chartsPanelHTML('print-'+k+'-') : '') + renderTableHTML(data, true) + renderFreeNoteHTML(k) + renderFrsEmitidasHTML(k);   // FR'S Emitidas sai se estiver visivel na tela; Resumo de Pendencias fica fora do PDF
       }
       container.innerHTML = '<div class="print-page'+(data ? ' pg-main' : '')+'"><div class="print-page-fit">'+inner+'</div></div>';
       EXPORT_CONTEXT = false;
@@ -8358,7 +8358,7 @@ async function copyCurrentTabAsImage(opt){
         proj==='EVOL' ? renderEvolHTML(true) + renderFreeNoteHTML(proj) :
         proj==='PEND' ? renderPendHTML(true) + renderFreeNoteHTML(proj) :
         resumo ? (resumo==='rdc' ? renderRdcHTML(proj) : renderFiscalDetailHTML(proj)) :
-        renderTableHTML(buildTable(proj, true), true)) +   // so o resumo geral (a tabela)
+        renderTableHTML(buildTable(proj, true), true) + renderFrsEmitidasHTML(proj)) +   // resumo geral (a tabela) e o quadro FR'S Emitidas, se visivel
       '</div></div>';
     EXPORT_CONTEXT = false;
     if (resumo && !container.querySelector('.fiscal-block')) throw new Error('nenhum mes marcado no resumo');
