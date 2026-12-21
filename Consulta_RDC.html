@@ -777,6 +777,10 @@ table.pend-tbl td.pn-dlt:not(:has(+ td.pn-dlt)), table.pend-tbl th.pn-cmph:not(:
 table.rep td.cmp-dlt:not(:has(+ td.cmp-dlt)), table.rep th.cmp-head:not(:has(+ th.cmp-head)){border-right:3px solid #d00000 !important;}
 table.pend-tbl th.pn-cmph[colspan], table.rep th.cmp-head[colspan]{border-top:3px solid #d00000 !important;}
 table.pend-tbl tbody tr:last-child td.pn-ant, table.pend-tbl tbody tr:last-child td.pn-dlt, table.rep tbody tr:last-child td.cmp-ant, table.rep tbody tr:last-child td.cmp-dlt{border-bottom:3px solid #d00000 !important;}
+/* coluna FR (sozinha, sem Evolucao): moldura vermelha completa em todas as linhas */
+table.rep td.fr-c, table.rep th.fr-c{border-left:3px solid #d00000 !important;border-right:3px solid #d00000 !important;}
+table.rep th.fr-c{border-top:3px solid #d00000 !important;}
+table.rep tbody tr:last-child td.fr-c{border-bottom:3px solid #d00000 !important;}
 table.rep tr.total-geral td.cmp-ant, table.rep tr.total-global td.cmp-ant, table.rep tr.total-medido td.cmp-ant, table.rep tr.total-geral td.cmp-zero, table.rep tr.total-global td.cmp-zero, table.rep tr.total-medido td.cmp-zero{color:#fff !important;}
 table.rep tr.total-geral td.cmp-up, table.rep tr.total-global td.cmp-up, table.rep tr.total-medido td.cmp-up{color:#86e594 !important;}
 table.rep tr.total-geral td.cmp-dn, table.rep tr.total-global td.cmp-dn, table.rep tr.total-medido td.cmp-dn{color:#ff9d93 !important;}
@@ -1957,7 +1961,7 @@ function renderTableHTML(data, printMode){
     else html += '<th class="grp-head" colspan="3">'+(printMode ? esc(c.toUpperCase()) : 'Status HH - SGE Diária Medição ('+esc(c.toUpperCase())+')')+'</th>';
   });
   if (cmpOn) html += '<th class="grp-head cmp-head" colspan="2" title="Valores da atualização anterior (mesmos meses selecionados)">TOTAL ANTERIOR · '+esc(cmpAnt.d)+'</th><th class="grp-head cmp-head" colspan="2" title="Atual − anterior: verde = subiu (+), vermelho = caiu (−)">Δ EVOLUÇÃO</th>';
-  if (frOn) html += '<th class="grp-head cmp-head" rowspan="2" title="FR emitida nas datas de solicitação escolhidas">FR - EMITIDA EM<br>'+esc(frColLbl(proj))+'</th>';
+  if (frOn) html += '<th class="grp-head cmp-head fr-c" rowspan="2" title="FR emitida nas datas de solicitação escolhidas">FR - EMITIDA EM<br>'+esc(frColLbl(proj))+'</th>';
   html += '<th class="col-head total-col-head" rowspan="2">Observações</th>';
   html += '</tr><tr>';
   cols.forEach(c=>{
@@ -1985,9 +1989,9 @@ function renderTableHTML(data, printMode){
   function frCells(sk){
     if (!frOn) return '';
     const fr = frColLinhas(proj, sk).reduce((s,r)=>s+(r.valor||0),0);
-    if (Math.round(fr)===0) return '<td class="num cmp-dlt cmp-zero">—</td>';
-    if ((data.osOff||[]).length && FR_COL_LINHAS[sk].indexOf('FAD')!==-1) return '<td class="num cmp-dlt cmp-zero" title="A FR não tem OS: desmarque o filtro de OS para ver">n/a</td>';
-    return '<td class="num cmp-dlt fr-det" data-sk="'+sk+'" data-proj="'+esc(proj)+'" style="cursor:pointer;text-decoration:underline dotted" title="Clique para ver os números das FRs">'+fmtBRL(fr)+'</td>';
+    if (Math.round(fr)===0) return '<td class="num cmp-dlt cmp-zero fr-c">—</td>';
+    if ((data.osOff||[]).length && FR_COL_LINHAS[sk].indexOf('FAD')!==-1) return '<td class="num cmp-dlt cmp-zero fr-c" title="A FR não tem OS: desmarque o filtro de OS para ver">n/a</td>';
+    return '<td class="num cmp-dlt fr-det fr-c" data-sk="'+sk+'" data-proj="'+esc(proj)+'" style="cursor:pointer;text-decoration:underline dotted" title="Clique para ver os números das FRs">'+fmtBRL(fr)+'</td>';
   }
   function cmpCells(values, opts, sk){
     const sem = '<td class="num cmp-ant cmp-zero">—</td><td class="num cmp-ant cmp-zero">—</td><td class="num cmp-dlt cmp-zero">—</td><td class="num cmp-dlt cmp-zero">—</td>';
@@ -5737,6 +5741,28 @@ function pkrEtapa(l){
   if (/^Medido - Para emitir FR - SAP$/i.test(l)) return [6,'Emitir FR'];
   return [9,''];
 }
+// pagina do PDF: "Total geral (R$) - resumo do detalhamento" (mesma tabela da janela, com a coluna Periodo), sem alterar o estado da janela
+function pkrDetPrintHTML(){
+  const sv = { secs:PKR.secs, f:PKR.f, hhFirst:PKR.hhFirst, cmp:PKR.cmp, render:PKR.render, on:PKR.on };
+  const sp = PEND_PROJS.slice(), sm = PEND_MODS.slice();
+  PEND_PROJS.length = 0; ['MOA','PCI'].forEach(p=>PEND_PROJS.push(p));
+  PEND_MODS.length = 0; [0,1,2].forEach(m=>PEND_MODS.push(m));
+  try {
+    const B = pendBuild(), T = '__TOTAL__', secs = []; let totRS = 0, totHH = 0;
+    B.secs.forEach(s=>{
+      const its = []; s.groups.forEach((g,gi)=>g.items.forEach((it,ii)=>{ const v = B.mkv(it,T); if (Math.abs(v.tot)>0.5 || v.hTot>0) its.push({ key:'s'+s.idx+'g'+gi+'i'+ii, label:it.label, sec:s.idx, resp:it.resp==='Techint'?'TCT':'USM', rs:v.tot, hh:v.hTot, hna:v.hna, per:pkrPer(DISPLAY_MONTHS, m=>{ const x = B.mkv(it,m); return Math.abs(x.tot)>0.5 || x.hTot>0; }) }); }));
+      if (!its.length) return;
+      const rs = its.reduce((x,i)=>x+i.rs,0), hh = its.reduce((x,i)=>x+i.hh,0); totRS += rs; totHH += hh;
+      secs.push({ title:s.title, its, rs, hh, hna:its.every(i=>i.hna) });
+    });
+    if (!secs.length) return '';
+    const h = pkrMake(secs, totRS, totHH, false);
+    return '<div class="print-proj-title">Total geral (R$) \u2014 resumo do detalhamento</div><div class="fa-sub" style="margin-bottom:8px">MOA e PCI \u00b7 '+DISPLAY_MONTHS.join(', ')+' \u00b7 na mesma ordem do relat\u00f3rio</div>'+h;
+  } finally {
+    PEND_PROJS.length = 0; sp.forEach(p=>PEND_PROJS.push(p)); PEND_MODS.length = 0; sm.forEach(m=>PEND_MODS.push(m));
+    PKR.secs = sv.secs; PKR.f = sv.f; PKR.hhFirst = sv.hhFirst; PKR.cmp = sv.cmp; PKR.render = sv.render; PKR.on = sv.on;
+  }
+}
 // periodo (meses com saldo) de um status: "Jun/26 a Dez/26" se seguidos; senao lista os meses
 function pkrPer(months, has){
   const idx = []; months.forEach((m,i)=>{ if (has(m)) idx.push(i); });
@@ -8301,7 +8327,7 @@ async function exportPDFHiRes(){
   const origLabel = btn.innerHTML;
   btn.disabled = true;
   const container = document.getElementById('print-content');
-  const keys = ['GERAL','GERAL#2','MOA','PCI','MOBILE_PENDENTE'].filter(k=>k.slice(-2)!=='#2' || resumosPendTem(k.slice(0,-2)));   // '#2' = pagina dos resumos RDC / Pendente de Aprovacao, so depois do resumo GERAL (ja traz o projeto em cada linha)
+  const keys = ['GERAL','GERAL#2','RESUMO_DET','MOA','PCI','MOBILE_PENDENTE'].filter(k=>k.slice(-2)!=='#2' || resumosPendTem(k.slice(0,-2)));   // '#2' = pagina dos resumos RDC / Pendente de Aprovacao, so depois do resumo GERAL (ja traz o projeto em cada linha)
   const images = [];
   const prevTheme = document.body.style.zoom;
   try {
@@ -8312,6 +8338,7 @@ async function exportPDFHiRes(){
       EXPORT_CONTEXT = true;
       let inner, data = null;
       if (k.slice(-2)==='#2') inner = resumosPendHTML(k.slice(0,-2));
+      else if (k==='RESUMO_DET') inner = pkrDetPrintHTML();
       else if (k==='MOBILE_PENDENTE') inner = renderMobilePendenteHTML() + renderFreeNoteHTML('MOBILE_PENDENTE');
       else {
         data = buildTable(k, true);
