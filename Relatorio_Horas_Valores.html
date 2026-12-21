@@ -956,6 +956,7 @@ table.pend-tbl tr.pkr-hl td{background:#fff3a0!important;color:#1b2a3a!important
 .fa-modal td.pkr-d0{color:var(--text-muted);}
 .fa-modal th.pkr-ch{background:#fff2cc !important;color:#042341 !important;}
 .pkr-et{white-space:nowrap;font-size:11.5px;color:#12305a;}
+.pkr-per{white-space:nowrap;font-size:11.5px;color:#12305a;}
 .pkr-et b{display:inline-block;min-width:14px;text-align:center;background:#12305a;color:#fff;border-radius:50%;font-size:10.5px;}
 .pkr-bar{flex-wrap:wrap;justify-content:flex-end;max-width:100%;float:right;margin-right:14px;display:inline-flex;gap:4px;align-items:center;font-size:11.5px;color:var(--text-muted);}
 .pkr-bar button{border:1px solid var(--border);background:#fff;border-radius:6px;padding:2px 9px;font-size:11.5px;font-weight:700;color:var(--navy);cursor:pointer;}
@@ -5705,7 +5706,7 @@ document.getElementById('kpi-strip').addEventListener('click', e=>{
     const okR = it => key==='tot' || (key==='tct' ? it.resp==='Techint' : it.resp==='Usiminas');
     const secs = []; let totRS = 0, totHH = 0;
     B.secs.forEach(s=>{
-      const its = []; s.groups.forEach((g,gi)=>g.items.forEach((it,ii)=>{ if (!okR(it)) return; const v = B.mkv(it,T); if (Math.abs(v.tot)>0.5 || v.hTot>0) its.push({ key:'s'+s.idx+'g'+gi+'i'+ii, label:it.label, sec:s.idx, resp:it.resp==='Techint'?'TCT':'USM', rs:v.tot, hh:v.hTot, hna:v.hna }); }));
+      const its = []; s.groups.forEach((g,gi)=>g.items.forEach((it,ii)=>{ if (!okR(it)) return; const v = B.mkv(it,T); if (Math.abs(v.tot)>0.5 || v.hTot>0) its.push({ key:'s'+s.idx+'g'+gi+'i'+ii, label:it.label, sec:s.idx, resp:it.resp==='Techint'?'TCT':'USM', rs:v.tot, hh:v.hTot, hna:v.hna, per:pkrPer(pendMonthsEff(), m=>{ const x = B.mkv(it,m); return Math.abs(x.tot)>0.5 || x.hTot>0; }) }); }));
       if (!its.length) return;
       const rs = its.reduce((x,i)=>x+i.rs,0), hh = its.reduce((x,i)=>x+i.hh,0); totRS += rs; totHH += hh;
       secs.push({ title:s.title, its, rs, hh, hna:its.every(i=>i.hna) });
@@ -5735,6 +5736,14 @@ function pkrEtapa(l){
   if (/^(Aprovado - SGE|Medição em Andamento - SGE)$/i.test(l)) return [5,'Aprovado / em medição'];
   if (/^Medido - Para emitir FR - SAP$/i.test(l)) return [6,'Emitir FR'];
   return [9,''];
+}
+// periodo (meses com saldo) de um status: "Jun/26 a Dez/26" se seguidos; senao lista os meses
+function pkrPer(months, has){
+  const idx = []; months.forEach((m,i)=>{ if (has(m)) idx.push(i); });
+  if (!idx.length) return '—';
+  if (idx.length===1) return months[idx[0]];
+  if (idx[idx.length-1]-idx[0]===idx.length-1) return months[idx[0]]+' a '+months[idx[idx.length-1]];
+  return idx.map(i=>months[i]).join(', ');
 }
 // clicar num status: abre o extrato por Fiscal / aprovador (OS, RDC, situacao no SGE) so desse status, com botao de voltar
 function pkrOpenExtrato(k){
@@ -5788,12 +5797,12 @@ function pkrMake(secs, totRS, totHH, hhFirst, pctRS){
         return hhFirst ? aH+aR+dH+dR : aR+aH+dR+dH;
       };
       const cmpH = PKR.cmp ? (hhFirst ? '<th class="num pkr-ch">Anterior HH · '+esc(ANT.d)+'</th><th class="num pkr-ch">Anterior R$</th><th class="num pkr-ch">Δ HH</th><th class="num pkr-ch">Δ R$</th>' : '<th class="num pkr-ch">Anterior R$ · '+esc(ANT.d)+'</th><th class="num pkr-ch">Anterior HH</th><th class="num pkr-ch">Δ R$</th><th class="num pkr-ch">Δ HH</th>') : '';
-      let h = '<table class="pe-tbl"><thead><tr><th>Modalidade / Status</th><th>Resp.</th><th title="Ordem das etapas a concluir até a emissão da FR (1 = primeiro a resolver)">Etapa até a FR</th>'+(PKR.rk ? '<th class="num" title="Posição por valor (R$) entre os status do mesmo responsável">Rank R$ (no resp.)</th>' : '')+(hhFirst?'<th class="num">HH</th><th class="num">R$</th>':'<th class="num">R$</th><th class="num">HH</th>')+'<th class="num">%</th>'+cmpH+'</tr></thead><tbody>';
+      let h = '<table class="pe-tbl"><thead><tr><th>Modalidade / Status</th><th>Resp.</th><th title="Meses em que o status tem valor">Período</th><th title="Ordem das etapas a concluir até a emissão da FR (1 = primeiro a resolver)">Etapa até a FR</th>'+(PKR.rk ? '<th class="num" title="Posição por valor (R$) entre os status do mesmo responsável">Rank R$ (no resp.)</th>' : '')+(hhFirst?'<th class="num">HH</th><th class="num">R$</th>':'<th class="num">R$</th><th class="num">HH</th>')+'<th class="num">%</th>'+cmpH+'</tr></thead><tbody>';
       S2.forEach(s=>{
-        h += '<tr class="pe-fis"><td>'+esc(s.title)+'</td><td></td><td></td>'+(PKR.rk ? '<td></td>' : '')+two(s)+cP2(s)+cmpC(s, aSum(s.its))+'</tr>';
-        srt(s.its).forEach(i=>{ h += '<tr class="pe-os pkr-click'+(f!=='all'?' pkr-hl':'')+'" data-pkr-k="'+i.k+'" title="Clique para ver os fiscais / aprovadores pendentes, OS e RDC deste status"><td class="pe-osn">'+esc(i.label)+'</td><td>'+i.resp+'</td>'+xc(i)+two(i)+cP2(i)+cmpC(i, i.ant || { hh:0, rs:0 })+'</tr>'; });
+        h += '<tr class="pe-fis"><td>'+esc(s.title)+'</td><td></td><td></td><td></td>'+(PKR.rk ? '<td></td>' : '')+two(s)+cP2(s)+cmpC(s, aSum(s.its))+'</tr>';
+        srt(s.its).forEach(i=>{ h += '<tr class="pe-os pkr-click'+(f!=='all'?' pkr-hl':'')+'" data-pkr-k="'+i.k+'" title="Clique para ver os fiscais / aprovadores pendentes, OS e RDC deste status"><td class="pe-osn">'+esc(i.label)+'</td><td>'+i.resp+'</td><td class="pkr-per">'+esc(i.per||'—')+'</td>'+xc(i)+two(i)+cP2(i)+cmpC(i, i.ant || { hh:0, rs:0 })+'</tr>'; });
       });
-      h += '<tr class="fa-total"><td>'+(f==='all' ? 'Total' : 'Total ('+f+')')+'</td><td></td><td></td>'+(PKR.rk ? '<td></td>' : '')+(hhFirst ? '<td class="num">'+fmtInt(fHH)+'</td>'+rsTd(fRS) : rsTd(fRS)+'<td class="num">'+fmtInt(fHH)+'</td>')+'<td class="num">'+fmtPct(b2 ? (pbH?fHH:fRS)/b2 : 0)+'</td>'+cmpC({ rs:fRS, hh:fHH, hna:S2.length>0 && S2.every(s=>s.hna) }, aSum([].concat.apply([], S2.map(s=>s.its))))+'</tr></tbody></table>';
+      h += '<tr class="fa-total"><td>'+(f==='all' ? 'Total' : 'Total ('+f+')')+'</td><td></td><td></td><td></td>'+(PKR.rk ? '<td></td>' : '')+(hhFirst ? '<td class="num">'+fmtInt(fHH)+'</td>'+rsTd(fRS) : rsTd(fRS)+'<td class="num">'+fmtInt(fHH)+'</td>')+'<td class="num">'+fmtPct(b2 ? (pbH?fHH:fRS)/b2 : 0)+'</td>'+cmpC({ rs:fRS, hh:fHH, hna:S2.length>0 && S2.every(s=>s.hna) }, aSum([].concat.apply([], S2.map(s=>s.its))))+'</tr></tbody></table>';
       return ban + (S2.length ? h : '<div class="fiscal-empty">Nada neste recorte.</div>');
     };
   PKR.on = secs.length>0;
@@ -5810,7 +5819,7 @@ document.getElementById('kpi-strip').addEventListener('click', e=>{
   try {
     const B = pendBuild(), T = '__TOTAL__', secs = []; let totRS = 0, totHH = 0;
     B.secs.forEach(s=>{
-      const its = []; s.groups.forEach((g,gi)=>g.items.forEach((it,ii)=>{ const v = B.mkv(it,T); if (Math.abs(v.tot)>0.5 || v.hTot>0) its.push({ key:'s'+s.idx+'g'+gi+'i'+ii, label:it.label, sec:s.idx, resp:it.resp==='Techint'?'TCT':'USM', rs:v.tot, hh:v.hTot, hna:v.hna }); }));
+      const its = []; s.groups.forEach((g,gi)=>g.items.forEach((it,ii)=>{ const v = B.mkv(it,T); if (Math.abs(v.tot)>0.5 || v.hTot>0) its.push({ key:'s'+s.idx+'g'+gi+'i'+ii, label:it.label, sec:s.idx, resp:it.resp==='Techint'?'TCT':'USM', rs:v.tot, hh:v.hTot, hna:v.hna, per:pkrPer(DISPLAY_MONTHS, m=>{ const x = B.mkv(it,m); return Math.abs(x.tot)>0.5 || x.hTot>0; }) }); }));
       if (!its.length) return;
       const rs = its.reduce((x,i)=>x+i.rs,0), hh = its.reduce((x,i)=>x+i.hh,0); totRS += rs; totHH += hh;
       secs.push({ title:s.title, its, rs, hh, hna:its.every(i=>i.hna) });
