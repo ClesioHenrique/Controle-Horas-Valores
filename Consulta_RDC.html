@@ -2912,6 +2912,7 @@ function suplFiltrosHTML(opcoes){
 function suplBotoesHTML(){
   return '<span class="supl-acoes"><button type="button" data-supl-acao="print" title="Imprimir este resumo">🖨 Imprimir</button>'+
     '<button type="button" data-supl-acao="copy" title="Copiar formatado para colar no Excel">📋 Copiar</button>'+
+    '<button type="button" data-supl-acao="email" title="Copiar a tabela com as mesmas cores e formato, editável, para colar no corpo do e-mail (Outlook)">✉ E-mail (editável)</button>'+
     '<button type="button" data-supl-acao="excel" title="Exportar as tabelas para Excel (.xlsx)">📊 Excel</button>'+
     '<button type="button" data-supl-acao="img" title="Copiar como imagem (e-mail / WhatsApp)">📷 Imagem</button></span>';
 }
@@ -2927,8 +2928,41 @@ function suplImprimir(){
   window.addEventListener('afterprint', fim);
   setTimeout(()=>window.print(), 50);
 }
+// copia a tabela (mesmas cores, bordas e larguras da tela) como HTML editavel: cole no corpo do e-mail (Outlook/Gmail) e edite normalmente
+async function suplCopiarEmail(){
+  const src = document.querySelector('#content .supl-wrap table'); if (!src) return;
+  const clone = src.cloneNode(true);
+  const so = [src].concat([...src.querySelectorAll('*')]), co = [clone].concat([...clone.querySelectorAll('*')]);
+  const rgb = c => (!c || c==='transparent' || /rgba\(.*,\s*0\)$/.test(c)) ? '' : c;
+  const lados = ['top','right','bottom','left'];
+  so.forEach((el,i)=>{
+    const n = co[i], cs = getComputedStyle(el), tag = el.tagName;
+    if (tag==='COL' || tag==='COLGROUP') return;
+    let st = '';
+    if (tag==='TABLE'){ st = 'border-collapse:collapse;table-layout:fixed;width:'+Math.round(el.getBoundingClientRect().width)+'px;font-family:'+cs.fontFamily+';'; }
+    else if (tag==='TD' || tag==='TH'){
+      const bg = rgb(cs.backgroundColor);
+      st = 'width:'+Math.round(el.getBoundingClientRect().width)+'px;font-family:'+cs.fontFamily+';font-size:'+cs.fontSize+';font-weight:'+cs.fontWeight+';font-style:'+cs.fontStyle+';color:'+cs.color+';'+(bg?'background-color:'+bg+';':'')+'text-align:'+(cs.textAlign==='start'?'left':cs.textAlign)+';vertical-align:'+(cs.verticalAlign==='baseline'?'middle':cs.verticalAlign)+';padding:'+cs.paddingTop+' '+cs.paddingRight+' '+cs.paddingBottom+' '+cs.paddingLeft+';'+lados.map(s=>{ const w = parseFloat(cs['border'+s[0].toUpperCase()+s.slice(1)+'Width'])||0, c = cs['border'+s[0].toUpperCase()+s.slice(1)+'Color'], t = cs['border'+s[0].toUpperCase()+s.slice(1)+'Style']; return 'border-'+s+':'+(w>0 && t!=='none' ? Math.max(1,Math.round(w))+'px solid '+c : 'none')+';'; }).join('');
+      if (cs.whiteSpace==='nowrap') st += 'white-space:nowrap;';
+    } else if (tag==='TR'){ st = 'height:'+Math.round(el.getBoundingClientRect().height)+'px;'; }
+    else { const bg = rgb(cs.backgroundColor); st = 'font-family:'+cs.fontFamily+';font-size:'+cs.fontSize+';font-weight:'+cs.fontWeight+';color:'+cs.color+';'+(bg?'background-color:'+bg+';':''); }
+    ['class','data-supl-k','data-supl-f','data-supl-det','data-arq','contenteditable','spellcheck','title','style'].forEach(a=>n.removeAttribute(a));
+    n.setAttribute('style', st);
+    if (tag==='TD' || tag==='TH'){ n.setAttribute('width', Math.round(el.getBoundingClientRect().width)); }
+  });
+  const cg = clone.querySelector('colgroup'); if (cg) cg.remove();
+  const tsv = [...src.rows].map(r=>[...r.cells].map(c=>c.innerText.trim().replace(/\s+/g,' ')).join('\t')).join('\n');
+  const html = '<html><head><meta charset="utf-8"></head><body>'+clone.outerHTML+'</body></html>';
+  let ok = false;
+  try { await navigator.clipboard.write([ new ClipboardItem({ 'text/html':new Blob([html],{type:'text/html'}), 'text/plain':new Blob([tsv],{type:'text/plain'}) }) ]); ok = true; }
+  catch(e){
+    try { const d = document.createElement('div'); d.contentEditable = 'true'; d.style.cssText = 'position:fixed;left:-9999px;top:0;'; d.innerHTML = clone.outerHTML; document.body.appendChild(d); const r = document.createRange(); r.selectNodeContents(d); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); ok = document.execCommand('copy'); sel.removeAllRanges(); document.body.removeChild(d); } catch(e2){ ok = false; }
+  }
+  if (typeof showUpdateToast === 'function') showUpdateToast(ok ? 'Tabela copiada! Abra o e-mail e cole (Ctrl+V): ela vem com as mesmas cores e pode ser editada.' : 'Não foi possível copiar a tabela.', !ok);
+}
 function suplAcao(a, btn){
   if (a==='print') suplImprimir();
+  else if (a==='email') suplCopiarEmail();
   else if (a==='copy') xlCopyExtrato({ root:document.querySelector('#content .supl-wrap'), title:'Controle das Suplementações', sub:'' });
   else if (a==='excel') document.getElementById('btn-export-excel').click();
   else copyCurrentTabAsImage({ btn });
