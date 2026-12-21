@@ -691,7 +691,12 @@ body:not(.printing) .donut-ring svg circle.dseg{filter:drop-shadow(0 0 5px var(-
 .donut-legend-item.has-note:hover .legend-note, .donut-legend-item.has-note:focus-within .legend-note{display:block;}
 .legend-note-ta{width:230px;min-height:70px;resize:both;border:1px solid #e8c96b;border-radius:6px;padding:6px 8px;font-family:inherit;font-size:12px;line-height:1.35;color:#222;background:#fff59d;box-shadow:0 4px 14px rgba(0,0,0,.25);}
 body.printing .legend-note{display:none !important;}
-tr.medido-row td{background:#fffbe3 !important;}
+/* linhas "Medido - Para emitir FR - SAP" (3.3 / 1.6 / 2.5): mesmo azul do "Total Medido" */
+tr.medido-row td{background:var(--info-blue) !important;color:#fff !important;}
+tr.medido-row td *{color:#fff;}
+table.rep tr.medido-row td.cmp-ant, table.rep tr.medido-row td.cmp-zero{color:#fff !important;}
+table.rep tr.medido-row td.cmp-up{color:#86e594 !important;}
+table.rep tr.medido-row td.cmp-dn{color:#ff9d93 !important;}
 /* data de atualizacao + engrenagem agora ficam no banner azul, no topo (pedido do usuario em 06/10/2026) */
 .confronto-banner .update-date-box{margin-bottom:0;padding:4px 10px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.5);border-radius:999px;box-shadow:none;color:#fff;}
 .confronto-banner .update-date-box input[type=date]{background:var(--surface);}
