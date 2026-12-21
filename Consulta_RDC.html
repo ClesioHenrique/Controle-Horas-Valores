@@ -2935,20 +2935,32 @@ async function suplCopiarEmail(){
   const so = [src].concat([...src.querySelectorAll('*')]), co = [clone].concat([...clone.querySelectorAll('*')]);
   const rgb = c => (!c || c==='transparent' || /rgba\(.*,\s*0\)$/.test(c)) ? '' : c;
   const lados = ['top','right','bottom','left'];
+  const pt = px => (parseFloat(px)*0.75).toFixed(1)+'pt';
   so.forEach((el,i)=>{
     const n = co[i], cs = getComputedStyle(el), tag = el.tagName;
     if (tag==='COL' || tag==='COLGROUP') return;
     let st = '';
-    if (tag==='TABLE'){ st = 'border-collapse:collapse;table-layout:fixed;width:'+Math.round(el.getBoundingClientRect().width)+'px;font-family:'+cs.fontFamily+';'; }
+    if (tag==='TABLE'){ st = 'border-collapse:collapse;table-layout:fixed;width:'+Math.round(el.getBoundingClientRect().width)+'px;font-family:Calibri,Arial,sans-serif;'; }
     else if (tag==='TD' || tag==='TH'){
       const bg = rgb(cs.backgroundColor);
-      st = 'width:'+Math.round(el.getBoundingClientRect().width)+'px;font-family:'+cs.fontFamily+';font-size:'+cs.fontSize+';font-weight:'+cs.fontWeight+';font-style:'+cs.fontStyle+';color:'+cs.color+';'+(bg?'background-color:'+bg+';':'')+'text-align:'+(cs.textAlign==='start'?'left':cs.textAlign)+';vertical-align:'+(cs.verticalAlign==='baseline'?'middle':cs.verticalAlign)+';padding:'+cs.paddingTop+' '+cs.paddingRight+' '+cs.paddingBottom+' '+cs.paddingLeft+';'+lados.map(s=>{ const w = parseFloat(cs['border'+s[0].toUpperCase()+s.slice(1)+'Width'])||0, c = cs['border'+s[0].toUpperCase()+s.slice(1)+'Color'], t = cs['border'+s[0].toUpperCase()+s.slice(1)+'Style']; return 'border-'+s+':'+(w>0 && t!=='none' ? Math.max(1,Math.round(w))+'px solid '+c : 'none')+';'; }).join('');
+      st = 'width:'+Math.round(el.getBoundingClientRect().width)+'px;font-family:Calibri,Arial,sans-serif;font-size:'+pt(cs.fontSize)+';font-weight:'+cs.fontWeight+';font-style:'+cs.fontStyle+';color:'+cs.color+';'+(bg?'background-color:'+bg+';':'')+'text-align:'+(cs.textAlign==='start'?'left':cs.textAlign)+';vertical-align:'+(cs.verticalAlign==='baseline'?'middle':cs.verticalAlign)+';padding:'+cs.paddingTop+' '+cs.paddingRight+' '+cs.paddingBottom+' '+cs.paddingLeft+';'+lados.map(s=>{ const w = parseFloat(cs['border'+s[0].toUpperCase()+s.slice(1)+'Width'])||0, c = cs['border'+s[0].toUpperCase()+s.slice(1)+'Color'], t = cs['border'+s[0].toUpperCase()+s.slice(1)+'Style']; return 'border-'+s+':'+(w>0 && t!=='none' ? Math.max(1,Math.round(w))+'px solid '+c : 'none')+';'; }).join('');
       if (cs.whiteSpace==='nowrap') st += 'white-space:nowrap;';
-    } else if (tag==='TR'){ st = 'height:'+Math.round(el.getBoundingClientRect().height)+'px;'; }
-    else { const bg = rgb(cs.backgroundColor); st = 'font-family:'+cs.fontFamily+';font-size:'+cs.fontSize+';font-weight:'+cs.fontWeight+';color:'+cs.color+';'+(bg?'background-color:'+bg+';':''); }
+    } else if (tag==='TR'){ st = ''; }
+    else { const bg = rgb(cs.backgroundColor); st = 'font-family:Calibri,Arial,sans-serif;font-size:'+pt(cs.fontSize)+';font-weight:'+cs.fontWeight+';color:'+cs.color+';'+(bg?'background-color:'+bg+';':''); }
     ['class','data-supl-k','data-supl-f','data-supl-det','data-arq','contenteditable','spellcheck','title','style'].forEach(a=>n.removeAttribute(a));
     n.setAttribute('style', st);
     if (tag==='TD' || tag==='TH'){ n.setAttribute('width', Math.round(el.getBoundingClientRect().width)); }
+  });
+  // Outlook (motor do Word) ignora cor/alinhamento em <th>: vira <td> e repete cor/fonte num <span> interno
+  [...clone.querySelectorAll('th, td')].forEach(c=>{
+    const stl = c.getAttribute('style')||'', g = p => { const m = stl.match(new RegExp('(?:^|;)\\s*'+p+':([^;]+)')); return m ? m[1].trim() : ''; };
+    const td = document.createElement('td');
+    [...c.attributes].forEach(a=>td.setAttribute(a.name, a.value));
+    const bg = g('background-color'); if (bg){ const m = bg.match(/\d+/g); if (m) td.setAttribute('bgcolor', '#'+m.slice(0,3).map(x=>(+x).toString(16).padStart(2,'0')).join('')); }
+    td.setAttribute('valign', 'middle'); const ta = g('text-align'); if (ta) td.setAttribute('align', ta);
+    const sp = document.createElement('span'); sp.setAttribute('style', 'font-family:Calibri,Arial,sans-serif;font-size:'+g('font-size')+';font-weight:'+(parseInt(g('font-weight'))>=600?'bold':'normal')+';color:'+g('color')+';');
+    sp.innerHTML = c.innerHTML; td.innerHTML = ''; td.appendChild(sp);
+    c.replaceWith(td);
   });
   const cg = clone.querySelector('colgroup'); if (cg) cg.remove();
   const tsv = [...src.rows].map(r=>[...r.cells].map(c=>c.innerText.trim().replace(/\s+/g,' ')).join('\t')).join('\n');
