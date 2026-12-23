@@ -6948,6 +6948,7 @@ function osBarRefresh(active){
     (MAIN_OS_OPEN ? '<div class="os-panel pn-mpanel"><input type="text" class="pn-msq" data-os-q="1" placeholder="buscar OS…" value="'+esc(MAIN_OS_Q)+'"><div class="pn-mq"><button type="button" class="evol-quick" data-os-all="1">Marcar todas</button><button type="button" class="evol-quick" data-os-none="1">Desmarcar listadas</button></div>'+
       '<div class="pn-stlist os-list">'+all.map(l=>'<label'+(q && !l.toLowerCase().includes(q)?' style="display:none"':'')+'><input type="checkbox" data-os-cb value="'+esc(l)+'"'+(MAIN_OS_OFF.includes(l)?'':' checked')+'> '+esc(l)+'</label>').join('')+'</div></div>' : '')+'</span>'+
     (n ? '<button type="button" class="evol-quick" data-os-all="1">↺ Marcar todas</button><span class="os-hint">'+n+' OS fora da soma (só FADS; FIA, RATEIO, 3.3 Medido e Horas a subir não têm OS) · vale para esta tabela e para o Resumo de Pendências · sem comparativo anterior</span>' : '<span class="os-hint">todas as OS marcadas · desmarque as que não quer na soma (vale para a tabela, o painel e o Resumo de Pendências)</span>');
+  el.insertAdjacentHTML('beforeend', '<span class="fos-quick" style="display:inline-flex;gap:6px;align-items:center;margin-left:14px"><input type="text" id="fos-os-in" placeholder="Digite a OS (ex.: 44283)" value="'+esc(FOS.typed)+'" style="border:1px solid #d9b500;border-radius:6px;padding:4px 10px;font-size:12.5px;min-width:190px"><button type="button" class="evol-quick" data-fos-os-go="1">🔍 Ver pendências da OS</button></span>');
 }
 document.addEventListener('click', e=>{
   const act = () => document.querySelector('.tab-btn.active').dataset.proj;
@@ -8156,7 +8157,7 @@ async function xlCopyExtrato(ctx){
 }
 document.getElementById('fa-modal-xlcopy').addEventListener('click', function(){ xlCopyExtrato(); });
 /* ---------------- FADS por item e OS: extrato para verificar e tomar acao (pedido de 23/12/2026) ---------------- */
-const FOS = { rows:[], proj:'GERAL', mes:new Set(), it:new Set(), resp:'all', q:'', itens:[] };
+const FOS = { rows:[], osSel:null, typed:'', proj:'GERAL', mes:new Set(), it:new Set(), resp:'all', q:'', itens:[] };
 const FOS_CSS = '.fa-modal:has(#fos-root){width:96vw;}.fa-modal:has(#fos-root) .fa-modal-camera{display:none;}'+
   '#fos-root .fos-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px;font-size:12px;color:#12305a;}'+
   '#fos-root .fos-bar button{border:1px solid #c9d5e3;background:#fff;color:#12305a;border-radius:6px;padding:3px 10px;font-weight:700;cursor:pointer;font-size:12px;}'+
@@ -8166,7 +8167,7 @@ const FOS_CSS = '.fa-modal:has(#fos-root){width:96vw;}.fa-modal:has(#fos-root) .
 { const st = document.createElement('style'); st.textContent = FOS_CSS; document.head.appendChild(st); }
 const fosStep = i => { const e = pkrEtapa(i); return e[0]<9 ? e[0]+' · '+e[1] : '—'; };
 async function fosBuild(){
-  const tab = document.querySelector('.tab-btn.active'); FOS.proj = tab && /^(MOA|PCI)$/.test(tab.dataset.proj) ? tab.dataset.proj : 'GERAL';
+  const tab = document.querySelector('.tab-btn.active'); FOS.proj = !FOS.osSel && tab && /^(MOA|PCI)$/.test(tab.dataset.proj) ? tab.dataset.proj : 'GERAL';
   const sp = PEND_PROJS.slice(), sm = PEND_MODS.slice(), so = PEND_OS_SEL.slice(), sf = PEND_FISC_SEL.slice(), pr = PEND_EXT_PR;
   PEND_PROJS.length = 0; (FOS.proj==='GERAL' ? ['MOA','PCI'] : [FOS.proj]).forEach(p=>PEND_PROJS.push(p));
   PEND_MODS.length = 0; PEND_MODS.push(0); PEND_OS_SEL.length = 0; PEND_FISC_SEL.length = 0; PEND_EXT_PR = 'tot';
@@ -8209,7 +8210,7 @@ function fosGroups(){
   return itens.map(i=>{
     const m = new Map();
     FOS.rows.forEach(r=>{
-      if (r.item!==i.label || (FOS.mes.size && !FOS.mes.has(r.mes))) return;
+      if (r.item!==i.label || (FOS.mes.size && !FOS.mes.has(r.mes)) || (FOS.osSel && !FOS.osSel.has(r.os))) return;
       if (qs.length && !qs.some(x=>[r.os,r.fiscal,r.lider,r.rdc,r.fads.join(' '),r.fr].join(' ').toLowerCase().includes(x))) return;
       const k = r.projeto+'|'+r.os+'|'+r.fiscal; let g = m.get(k);
       if (!g) m.set(k, g = { projeto:r.projeto, os:r.os, fiscal:r.fiscal, lider:r.lider, stsge:r.stsge, stsup:r.stsup, aprov:r.aprov, meses:new Set(), rdcs:new Set(), fads:new Set(), frs:new Set(), hh:0, rs:0, rows:[] });
@@ -8230,16 +8231,17 @@ function fosList(set, link){
   const n = link ? 6 : 8; return a.length<=n ? f(a) : f(a.slice(0,n))+' <details style="display:inline"><summary style="display:inline;cursor:pointer;color:#2E7BC4;font-weight:700">+'+(a.length-n)+' mais</summary>'+f(a.slice(n))+'</details>';
 }
 function fosRender(){
-  const G = fosGroups(), T = fosTot(G), meses = [...new Set(FOS.rows.map(r=>r.mes))].sort((a,b)=>mesKey(a)-mesKey(b));
+  const G = fosGroups(), T = fosTot(G), meses = [...new Set(FOS.rows.filter(r=>!FOS.osSel || FOS.osSel.has(r.os)).map(r=>r.mes))].sort((a,b)=>mesKey(a)-mesKey(b));
   const btn = (attr, v, on, txt) => '<button type="button" data-fos-'+attr+'="'+esc(v)+'" class="'+(on?'on':'')+'">'+esc(txt)+'</button>';
   let h = '<div id="fos-root"><div class="fos-bar"><b>Mês:</b>'+btn('mes','*',!FOS.mes.size,'Todos')+meses.map(m=>btn('mes',m,FOS.mes.has(m),m)).join('')+'</div>'+
-    '<div class="fos-bar"><b>Item:</b>'+btn('it','*',!FOS.it.size,'Todos')+FOS.itens.filter(i=>FOS.rows.some(r=>r.item===i.label)).map(i=>btn('it',i.label,FOS.it.has(i.label),i.n+' '+i.label)).join('')+'</div>'+
+    '<div class="fos-bar"><b>Item:</b>'+btn('it','*',!FOS.it.size,'Todos')+FOS.itens.filter(i=>FOS.rows.some(r=>r.item===i.label && (!FOS.osSel || FOS.osSel.has(r.os)))).map(i=>btn('it',i.label,FOS.it.has(i.label),i.n+' '+i.label)).join('')+'</div>'+
     '<div class="fos-bar"><b>Responsável:</b>'+[['all','Todos'],['TCT','TCT'],['USM','USM']].map(x=>btn('resp',x[0],FOS.resp===x[0],x[1])).join('')+
     '<input type="text" data-fos-q placeholder="Buscar OS, RDC, FAD, fiscal…" value="'+esc(FOS.q)+'" style="min-width:230px;margin-left:8px">'+
-    '<button type="button" data-fos-xls>📊 Excel</button><button type="button" data-fos-mail>✉ Copiar p/ e-mail</button></div><div id="fos-body">';
+    '<button type="button" data-fos-xls>📊 Excel</button><button type="button" data-fos-pdf>📄 PDF</button><button type="button" data-fos-mail>✉ Copiar p/ e-mail</button></div><div id="fos-body">';
   return h+fosBodyHTML(G,T)+'</div><div class="pe-note" style="font-size:11px;color:#5b6b7c;margin-top:8px">Nº FAD: vem do Extrato SGE, pelo Nº do RDC (sem RDC, pela OS e mês). Nas pendências 1.x, é a FAD que já existe para aquele RDC; a parte pendente pode ainda não ter FAD.</div></div>';
 }
 function fosBodyHTML(G, T){
+  if (FOS.osSel) return '<div class="fos-os">'+fosReportHTML(G,T,true)+'</div>';
   if (!G.length) return '<div class="fiscal-empty">Nada neste recorte.</div>';
   let h = '<table><thead><tr><th>Item</th><th>Status</th><th>Resp.</th><th>Etapa / ação</th><th>OS</th><th>FAD</th><th>RDC</th><th>HH</th><th>R$</th><th>%</th></tr></thead><tbody>'+
     G.map(x=>'<tr><td>'+x.n+'</td><td>'+esc(x.label)+'</td><td>'+x.resp+'</td><td>'+esc(fosStep(x.label))+'</td><td class="num">'+x.nOs+'</td><td class="num">'+(x.nFad||'—')+'</td><td class="num">'+(x.nRdc||'—')+'</td><td class="num">'+fmtInt(x.hh)+'</td><td class="num">'+fmtBRL(x.rs)+'</td><td class="num">'+fmtPct(T.rs ? x.rs/T.rs : 0)+'</td></tr>').join('')+
@@ -8252,10 +8254,11 @@ function fosBodyHTML(G, T){
   });
   return h;
 }
-const fosSub = () => (FOS.proj==='GERAL'?'MOA e PCI':FOS.proj)+' · '+(FOS.mes.size ? [...FOS.mes].sort((a,b)=>mesKey(a)-mesKey(b)).join(', ') : 'todos os meses selecionados')+' · OS, FAD, RDC e status de cada item das FADS';
-async function fosOpen(){
+const fosSub = () => (FOS.osSel ? [...FOS.osSel].join(', ')+' · ' : '')+(FOS.proj==='GERAL'?'MOA e PCI':FOS.proj)+' · '+(FOS.mes.size ? [...FOS.mes].sort((a,b)=>mesKey(a)-mesKey(b)).join(', ') : 'todos os meses selecionados')+' · OS, FAD, RDC e status de cada item das FADS';
+async function fosOpen(os){
+  FOS.osSel = (os instanceof Set) ? os : null;
   await fosBuild();
-  document.getElementById('fa-modal-title').textContent = 'FADS por item e OS — o que verificar e agir';
+  document.getElementById('fa-modal-title').textContent = FOS.osSel ? 'Pendências da OS '+[...FOS.osSel].map(o=>o.replace(/^OS_/,'')).join(', ') : 'FADS por item e OS — o que verificar e agir';
   document.getElementById('fa-modal-sub').textContent = fosSub();
   pkrBar(false);
   document.getElementById('fa-modal-body').innerHTML = fosRender();
@@ -8272,20 +8275,59 @@ function fosExcel(){
     det.push([S(x.n),S(x.label),S(x.resp),S(fosStep(x.label)),S(g.projeto),S(g.os),S(g.lider),S(g.fiscal),S(g.stsge),S(g.stsup),S(g.aprov),S(g.ms),S([...g.fads].join(', ').slice(0,32000)),S([...g.frs].join(', ')),S([...g.rdcs].join(', ').slice(0,32000)),N(g.hh,32),N(g.rs,15)]);
     g.rows.forEach(r=>lst.push([S(x.n),S(x.label),S(x.resp),S(r.projeto),S(r.os),S(r.fiscal),S(r.mes),S(r.fads.join(', ')),S(r.rdc),N(r.hh,29),N(r.rs,15)]));
   }));
-  xlsxDownload([{ name:'Resumo', rows:res, widths:[6,34,6,34,8,8,8,10,14] }, { name:'Detalhe por OS', rows:det, widths:[6,30,6,30,8,14,28,30,20,20,28,24,30,16,60,9,13] }, { name:'Lista RDC', rows:lst, widths:[6,30,6,8,14,30,9,22,12,9,13] }], 'FADS_por_OS_'+FOS.proj+'.xlsx');
+  xlsxDownload([{ name:'Resumo', rows:res, widths:[6,34,6,34,8,8,8,10,14] }, { name:'Detalhe por OS', rows:det, widths:[6,30,6,30,8,14,28,30,20,20,28,24,30,16,60,9,13] }, { name:'Lista RDC', rows:lst, widths:[6,30,6,8,14,30,9,22,12,9,13] }], fosNome()+'.xlsx');
 }
-async function fosMail(){
-  const G = fosGroups(), T = fosTot(G), F = 'font-family:Calibri,Arial,sans-serif;';
+function fosReportHTML(G, T, semTitulo){
+  const F = 'font-family:Calibri,Arial,sans-serif;';
   const td = (v, o) => '<td style="'+F+'font-size:9pt;border:1px solid #9fb2c6;padding:2px 6px;vertical-align:middle;'+(o&&o.r?'text-align:right;':'')+(o&&o.bg?'background:'+o.bg+';':'')+(o&&o.c?'color:'+o.c+';':'')+(o&&o.b?'font-weight:bold;':'')+'"'+(o&&o.bg?' bgcolor="'+o.bg+'"':'')+(o&&o.span?' colspan="'+o.span+'"':'')+'>'+esc(v)+'</td>';
   const hd = a => '<tr>'+a.map(x=>td(x,{bg:'#4472c4',c:'#ffffff',b:1})).join('')+'</tr>';
-  const tb = body => '<table style="border-collapse:collapse;'+F+'">'+body+'</table><br>';
+  const tb = body => '<table style="border-collapse:collapse;width:100%;'+F+'">'+body+'</table><br>';
   const tit = t => '<p style="'+F+'font-size:11pt;font-weight:bold;color:#12305a;margin:6px 0 3px">'+esc(t)+'</p>';
-  let h = tit('FADS por item e OS — '+fosSub())+tb(hd(['Item','Status','Resp.','Etapa / ação','OS','FAD','RDC','HH','R$'])+G.map(x=>'<tr>'+[x.n,x.label,x.resp,fosStep(x.label)].map(v=>td(v)).join('')+td(x.nOs,{r:1})+td(x.nFad||'—',{r:1})+td(x.nRdc||'—',{r:1})+td(fmtInt(x.hh),{r:1})+td(fmtBRL(x.rs),{r:1})+'</tr>').join('')+'<tr>'+td('Total',{span:7,bg:'#d9e2f3',b:1})+td(fmtInt(T.hh),{r:1,bg:'#d9e2f3',b:1})+td(fmtBRL(T.rs),{r:1,bg:'#d9e2f3',b:1})+'</tr>');
+  let h = semTitulo ? '' : tit((FOS.osSel ? 'Pendências da OS — ' : 'FADS por item e OS — ')+fosSub());
+  if (FOS.osSel){
+    const inf = new Map(); FOS.rows.forEach(r=>{ if (FOS.osSel.has(r.os) && !inf.has(r.projeto+'|'+r.os)) inf.set(r.projeto+'|'+r.os, r); });
+    h += tit('Dados da OS')+tb(hd(['Projeto','OS','Líder','Status SGE','Status suplementação','Aprovador'])+[...inf.values()].map(r=>'<tr>'+[r.projeto,r.os,r.lider||'—',r.stsge||'—',r.stsup||'—',r.aprov||'—'].map(v=>td(v)).join('')+'</tr>').join(''));
+  }
+  h += tit('Resumo por tipo de pendência')+tb(hd(['Item','Status','Resp.','Etapa / ação','OS','FAD','RDC','HH','R$'])+G.map(x=>'<tr>'+[x.n,x.label,x.resp,fosStep(x.label)].map(v=>td(v)).join('')+td(x.nOs,{r:1})+td(x.nFad||'—',{r:1})+td(x.nRdc||'—',{r:1})+td(fmtInt(x.hh),{r:1})+td(fmtBRL(x.rs),{r:1})+'</tr>').join('')+'<tr>'+td('Total',{span:7,bg:'#d9e2f3',b:1})+td(fmtInt(T.hh),{r:1,bg:'#d9e2f3',b:1})+td(fmtBRL(T.rs),{r:1,bg:'#d9e2f3',b:1})+'</tr>');
   G.forEach(x=>{
     const med = evolNorm(x.label).indexOf('medido')===0;
+    if (FOS.osSel){
+      const linhas = x.list.flatMap(g=>g.rows).sort((a,b)=>mesKey(a.mes)-mesKey(b.mes) || String(a.rdc).localeCompare(String(b.rdc)));
+      h += tit(x.n+' · '+x.label+' — '+x.resp+' · R$ '+fmtBRL(x.rs)+' · '+fmtInt(x.hh)+' HH')+tb(hd(['Projeto',med?'Nº Medição':'OS','Fiscal / aprovador','Mês',med?'Nº FR (SAP)':'Nº FAD',med?'—':'Nº RDC','HH','R$'])+
+        linhas.map(r=>'<tr>'+[r.projeto,r.os,r.fiscal||'—',r.mes,(med?r.fr:r.fads.join(', '))||'—',med?'':r.rdc||'—'].map(v=>td(v)).join('')+td(fmtInt(r.hh),{r:1})+td(fmtBRL(r.rs),{r:1})+'</tr>').join(''));
+      return;
+    }
     h += tit(x.n+' · '+x.label+' — '+x.resp+' · R$ '+fmtBRL(x.rs))+tb(hd(['Projeto',med?'Nº Medição':'OS','Líder','Fiscal / aprovador','Status da OS','Mês',med?'Nº FR (SAP)':'Nº FAD',med?'—':'Nº RDC','HH','R$'])+
       x.list.map(g=>'<tr>'+[g.projeto,g.os,g.lider||'—',g.fiscal||'—',med?'Medido — emitir FR':fosSt(g),g.ms,[...(med?g.frs:g.fads)].join(', ')||'—',med?'':[...g.rdcs].join(', ')||'—'].map(v=>td(v)).join('')+td(fmtInt(g.hh),{r:1})+td(fmtBRL(g.rs),{r:1})+'</tr>').join(''));
   });
+  return h;
+}
+const fosNome = () => FOS.osSel ? 'Pendencias_'+[...FOS.osSel].join('_').slice(0,60) : 'FADS_por_OS_'+FOS.proj;
+// PDF (A4 paisagem): desenha o relatorio fora da tela e quebra as paginas entre linhas da tabela
+async function fosPdf(){
+  const G = fosGroups(), T = fosTot(G);
+  if (!G.length){ showUpdateToast('Nada neste recorte para gerar PDF.', true); return; }
+  const box = document.createElement('div'); box.style.cssText = 'position:absolute;left:-20000px;top:0;width:1100px;background:#fff;color:#000;padding:4px;'; box.innerHTML = fosReportHTML(G,T); document.body.appendChild(box);
+  try {
+    showUpdateToast('Gerando PDF…', false);
+    const top = box.getBoundingClientRect().top, H = box.scrollHeight, pageH = Math.floor(box.offsetWidth*561/808);
+    const cortes = [...box.querySelectorAll('tr, p, br')].map(e=>Math.round(e.getBoundingClientRect().bottom-top));
+    const escala = 2, canvas = await html2canvas(box, { scale:escala, backgroundColor:'#ffffff', windowWidth:1200 });
+    const imgs = []; let y = 0;
+    while (y < H-2){
+      let fim = y+pageH; if (fim<H){ const c = cortes.filter(v=>v>y+pageH*0.5 && v<=fim); if (c.length) fim = Math.max(...c); } else fim = H;
+      const pg = document.createElement('canvas'); pg.width = canvas.width; pg.height = pageH*escala;
+      const cx = pg.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0,0,pg.width,pg.height); cx.drawImage(canvas, 0, y*escala, canvas.width, (fim-y)*escala, 0, 0, canvas.width, (fim-y)*escala);
+      imgs.push(await pdfImageFromCanvas(pg)); y = fim;
+    }
+    const url = URL.createObjectURL(pdfBuild(imgs)), a = document.createElement('a');
+    a.href = url; a.download = fosNome()+'.pdf'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url), 8000);
+    showUpdateToast('PDF gerado ('+imgs.length+' página'+(imgs.length>1?'s':'')+').', false);
+  } catch(err){ console.error(err); showUpdateToast('Não foi possível gerar o PDF.', true); }
+  finally { box.remove(); }
+}
+async function fosMail(){
+  const G = fosGroups(), T = fosTot(G), h = fosReportHTML(G,T);
   const tsv = G.flatMap(x=>x.list.map(g=>[x.n,x.label,g.projeto,g.os,g.fiscal,[...g.fads].join(', '),[...g.rdcs].join(', '),Math.round(g.hh),fmtBRL(g.rs)].join('\t'))).join('\n');
   let ok = false;
   try { await navigator.clipboard.write([ new ClipboardItem({ 'text/html':new Blob(['<html><head><meta charset="utf-8"></head><body>'+h+'</body></html>'],{type:'text/html'}), 'text/plain':new Blob([tsv],{type:'text/plain'}) }) ]); ok = true; } catch(e){ ok = false; }
@@ -8298,12 +8340,22 @@ document.getElementById('fa-modal-body').addEventListener('click', e=>{
   else if (r){ FOS.resp = r.dataset.fosResp; fosRefresh(); }
   else if (e.target.closest('[data-fos-xls]')) fosExcel();
   else if (e.target.closest('[data-fos-mail]')) fosMail();
+  else if (e.target.closest('[data-fos-pdf]')) fosPdf();
 });
 document.getElementById('fa-modal-body').addEventListener('input', e=>{
   if (!e.target.matches || !e.target.matches('[data-fos-q]')) return;
   FOS.q = e.target.value; const G = fosGroups(); document.getElementById('fos-body').innerHTML = fosBodyHTML(G, fosTot(G));
 });
-document.getElementById('btn-fads-os').addEventListener('click', fosOpen);
+document.getElementById('btn-fads-os').addEventListener('click', ()=>fosOpen(null));
+// campo na barra amarela: digita a(s) OS e abre as pendencias dela(s)
+function fosOsGo(){
+  const l = FOS.typed.split(/[,;\s]+/).filter(Boolean).map(osNorm);
+  if (!l.length){ showUpdateToast('Digite o número da OS (ex.: 44283).', true); return; }
+  fosOpen(new Set(l));
+}
+document.addEventListener('input', e=>{ if (e.target && e.target.id==='fos-os-in') FOS.typed = e.target.value; });
+document.addEventListener('keydown', e=>{ if (e.target && e.target.id==='fos-os-in' && e.key==='Enter'){ e.preventDefault(); FOS.typed = e.target.value; fosOsGo(); } });
+document.addEventListener('click', e=>{ if (e.target.closest && e.target.closest('[data-fos-os-go]')) fosOsGo(); });
 // botao ao lado de "Copiar imagem (aba atual)": exporta as tabelas da aba atual (uma planilha por tabela)
 document.getElementById('btn-export-excel').addEventListener('click', function(){
   if (GMI && !document.getElementById('fa-modal-backdrop').classList.contains('open')){ GMI = false; try { render(); exportExcelAbaAtual(); } finally { GMI = true; render(); } return; }   // exporta em R$ (numeros), depois volta para milhoes
@@ -9651,6 +9703,7 @@ window.addEventListener('resize', ()=>{
     toastTimer = setTimeout(function(){ toastEl.style.display='none'; }, isErr ? 12000 : 7000);
   }
 
+  window.showUpdateToast = showUpdateToast;   // usado tambem pelos botoes de copiar / PDF fora deste bloco
   var btn = document.getElementById('btn-refresh-data');
   var fileInput = document.createElement('input');
   fileInput.type = 'file'; fileInput.accept = '.xlsx'; fileInput.style.display = 'none';
