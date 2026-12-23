@@ -8157,7 +8157,7 @@ async function xlCopyExtrato(ctx){
 }
 document.getElementById('fa-modal-xlcopy').addEventListener('click', function(){ xlCopyExtrato(); });
 /* ---------------- FADS por item e OS: extrato para verificar e tomar acao (pedido de 23/12/2026) ---------------- */
-const FOS = { rows:[], bi:false, osSel:null, typed:'', proj:'GERAL', mes:new Set(), it:new Set(), resp:'all', q:'', itens:[] };
+const FOS = { rows:[], bi:false, osSel:null, typed:'', proj:'GERAL', mes:new Set(), it:new Set(), resp:'all', stRdc:new Set(), q:'', itens:[] };
 const FOS_CSS = '.fa-modal:has(#fos-root){width:96vw;}.fa-modal:has(#fos-root) .fa-modal-camera{display:none;}'+
   '#fos-root .fos-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px;font-size:12px;color:#12305a;}'+
   '#fos-root .fos-bar button{border:1px solid #c9d5e3;background:#fff;color:#12305a;border-radius:6px;padding:3px 10px;font-weight:700;cursor:pointer;font-size:12px;}'+
@@ -8201,7 +8201,7 @@ async function fosBuild(){
     const s = sup.get(r.os) || {};
     return { item:r.item, projeto:r.projeto, mes:r.mesano, os:r.os, fr:med ? String(r.rdc||'').replace(/^FR\s*/,'') : '', rdc:rdc, fads:fads ? [...fads] : [], fiscal:med ? '' : r.fiscal, lider:lider.get(r.projeto+'|'+r.os)||'', stsge:s.stsge||'', stsup:s.stsup||'', aprov:s.aprov||'', hh:r.hh, rs:r.rs };
   });
-  FOS.mes = new Set(); FOS.it = new Set(); FOS.resp = 'all'; FOS.q = '';
+  FOS.mes = new Set(); FOS.it = new Set(); FOS.resp = 'all'; FOS.stRdc = new Set(); FOS.q = '';
 }
 // linhas filtradas, agrupadas: item -> (projeto, OS, fiscal)
 function fosGroups(){
@@ -8212,6 +8212,7 @@ function fosGroups(){
     FOS.rows.forEach(r=>{
       if (r.item!==i.label || (FOS.mes.size && !FOS.mes.has(r.mes)) || (FOS.osSel && !FOS.osSel.has(r.os))) return;
       if (qs.length && !qs.some(x=>[r.os,r.fiscal,r.lider,r.rdc,r.fads.join(' '),r.fr].join(' ').toLowerCase().includes(x))) return;
+      if (FOS.stRdc.size && !FOS.stRdc.has(fosStRdc(r.rdc))) return;
       const k = r.projeto+'|'+r.os+'|'+r.fiscal; let g = m.get(k);
       if (!g) m.set(k, g = { projeto:r.projeto, os:r.os, fiscal:r.fiscal, lider:r.lider, stsge:r.stsge, stsup:r.stsup, aprov:r.aprov, meses:new Set(), rdcs:new Set(), fads:new Set(), frs:new Set(), hh:0, rs:0, rows:[] });
       g.meses.add(r.mes); if (r.rdc) g.rdcs.add(r.rdc); r.fads.forEach(f=>g.fads.add(f)); if (r.fr) g.frs.add(r.fr); g.hh += r.hh; g.rs += r.rs; g.rows.push(r);
@@ -8230,6 +8231,13 @@ function fosList(set, link){
   const f = v => link ? rdcLinksHTML(v) : esc(v.join(', '));
   const n = link ? 6 : 8; return a.length<=n ? f(a) : f(a.slice(0,n))+' <details style="display:inline"><summary style="display:inline;cursor:pointer;color:#2E7BC4;font-weight:700">+'+(a.length-n)+' mais</summary>'+f(a.slice(n))+'</details>';
 }
+// filtro "Status RDC" (coluna V da aba BI), com a quantidade de RDCs de cada status
+function fosStChips(btn){
+  const m = new Map(), visto = new Set();
+  FOS.rows.forEach(r=>{ if (FOS.osSel && !FOS.osSel.has(r.os)) return; const v = fosStRdc(r.rdc), k = v+'|'+r.rdc; if (!m.has(v)) m.set(v, 0); if (r.rdc && !visto.has(k)){ visto.add(k); m.set(v, m.get(v)+1); } });
+  if (!m.size || (m.size===1 && m.has('—'))) return '';
+  return '<b style="margin-left:14px">Status RDC:</b>'+btn('strdc','*',!FOS.stRdc.size,'Todos')+[...m].sort((a,b)=>(a[0]==='—')-(b[0]==='—') || b[1]-a[1]).map(x=>btn('strdc',x[0],FOS.stRdc.has(x[0]),(x[0]==='—' ? 'Sem status' : x[0])+' ('+x[1]+')')).join('');
+}
 function fosRender(){
   const G = fosGroups(), T = fosTot(G), meses = [...new Set(FOS.rows.filter(r=>!FOS.osSel || FOS.osSel.has(r.os)).map(r=>r.mes))].sort((a,b)=>mesKey(a)-mesKey(b));
   const btn = (attr, v, on, txt) => '<button type="button" data-fos-'+attr+'="'+esc(v)+'" class="'+(on?'on':'')+'">'+esc(txt)+'</button>';
@@ -8237,7 +8245,7 @@ function fosRender(){
     '<div class="fos-bar"><b>Item:</b>'+btn('it','*',!FOS.it.size,'Todos')+FOS.itens.filter(i=>FOS.rows.some(r=>r.item===i.label && (!FOS.osSel || FOS.osSel.has(r.os)))).map(i=>btn('it',i.label,FOS.it.has(i.label),i.n+' '+i.label)).join('')+'</div>'+
     '<div class="fos-bar"><b>Responsável:</b>'+[['all','Todos'],['TCT','TCT'],['USM','USM']].map(x=>btn('resp',x[0],FOS.resp===x[0],x[1])).join('')+
     '<input type="text" data-fos-q placeholder="Buscar OS, RDC, FAD, fiscal…" value="'+esc(FOS.q)+'" style="min-width:230px;margin-left:8px">'+
-    '<button type="button" data-fos-xls>📊 Excel</button><button type="button" data-fos-pdf>📄 PDF</button><button type="button" data-fos-mail>✉ Copiar p/ e-mail</button>'+(FOS.osSel ? '<button type="button" data-fos-bi class="'+(FOS.bi?'on':'')+'" title="Mostra o que a consulta BI sabe de cada RDC: status, horas, pessoas, datas e interferências">🔎 '+(FOS.bi?'Ocultar':'Detalhar')+' RDCs (BI)</button>' : '')+'</div><div id="fos-body">';
+    '<button type="button" data-fos-xls>📊 Excel</button><button type="button" data-fos-pdf>📄 PDF</button><button type="button" data-fos-mail>✉ Copiar p/ e-mail</button>'+(FOS.osSel ? '<button type="button" data-fos-bi class="'+(FOS.bi?'on':'')+'" title="Mostra o que a consulta BI sabe de cada RDC: status, horas, pessoas, datas e interferências">🔎 '+(FOS.bi?'Ocultar':'Detalhar')+' RDCs (BI)</button>' : '')+fosStChips(btn)+'</div><div id="fos-body">';
   return h+fosBodyHTML(G,T)+'</div><div class="pe-note" style="font-size:11px;color:#5b6b7c;margin-top:8px">Nº FAD: vem do Extrato SGE, pelo Nº do RDC (sem RDC, pela OS e mês). Nas pendências 1.x, é a FAD que já existe para aquele RDC; a parte pendente pode ainda não ter FAD.</div></div>';
 }
 function fosFiscais(os){
@@ -8258,7 +8266,7 @@ function fosBodyHTML(G, T){
   });
   return h;
 }
-const fosSub = () => (FOS.osSel ? [...FOS.osSel].join(', ')+' · ' : '')+(FOS.proj==='GERAL'?'MOA e PCI':FOS.proj)+' · '+(FOS.mes.size ? [...FOS.mes].sort((a,b)=>mesKey(a)-mesKey(b)).join(', ') : 'todos os meses selecionados')+' · OS, FAD, RDC e status de cada item das FADS';
+const fosSub = () => (FOS.osSel ? [...FOS.osSel].join(', ')+' · ' : '')+(FOS.proj==='GERAL'?'MOA e PCI':FOS.proj)+' · '+(FOS.mes.size ? [...FOS.mes].sort((a,b)=>mesKey(a)-mesKey(b)).join(', ') : 'todos os meses selecionados')+' · OS, FAD, RDC e status de cada item das FADS'+(FOS.stRdc.size ? ' · Status RDC: '+[...FOS.stRdc].map(v=>v==='—' ? 'Sem status' : v).join(', ') : '');
 function fosSubTela(){ if (FOS.osSel) faSubQuem(fosSub()+' · Fiscal responsável: ', fosFiscais()); else document.getElementById('fa-modal-sub').textContent = fosSub(); }
 async function fosOpen(os){
   FOS.osSel = (os instanceof Set) ? os : null;
@@ -8362,9 +8370,10 @@ async function fosMail(){
 }
 document.getElementById('fa-modal-body').addEventListener('click', e=>{
   if (!document.getElementById('fos-root')) return;
-  const m = e.target.closest('[data-fos-mes]'), i = e.target.closest('[data-fos-it]'), r = e.target.closest('[data-fos-resp]');
+  const m = e.target.closest('[data-fos-mes]'), i = e.target.closest('[data-fos-it]'), r = e.target.closest('[data-fos-resp]'), st = e.target.closest('[data-fos-strdc]');
   if (m || i){ const set = m ? FOS.mes : FOS.it, v = m ? m.dataset.fosMes : i.dataset.fosIt; if (v==='*') set.clear(); else if (set.has(v)) set.delete(v); else set.add(v); fosRefresh(); }
   else if (r){ FOS.resp = r.dataset.fosResp; fosRefresh(); }
+  else if (st){ const v = st.dataset.fosStrdc, set = FOS.stRdc; if (v==='*') set.clear(); else if (set.has(v)) set.delete(v); else set.add(v); fosRefresh(); }
   else if (e.target.closest('[data-fos-xls]')) fosExcel();
   else if (e.target.closest('[data-fos-mail]')) fosMail();
   else if (e.target.closest('[data-fos-pdf]')) fosPdf();
