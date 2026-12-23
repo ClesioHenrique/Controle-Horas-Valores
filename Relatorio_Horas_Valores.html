@@ -6948,7 +6948,7 @@ function osBarRefresh(active){
     (MAIN_OS_OPEN ? '<div class="os-panel pn-mpanel"><input type="text" class="pn-msq" data-os-q="1" placeholder="buscar OS…" value="'+esc(MAIN_OS_Q)+'"><div class="pn-mq"><button type="button" class="evol-quick" data-os-all="1">Marcar todas</button><button type="button" class="evol-quick" data-os-none="1">Desmarcar listadas</button></div>'+
       '<div class="pn-stlist os-list">'+all.map(l=>'<label'+(q && !l.toLowerCase().includes(q)?' style="display:none"':'')+'><input type="checkbox" data-os-cb value="'+esc(l)+'"'+(MAIN_OS_OFF.includes(l)?'':' checked')+'> '+esc(l)+'</label>').join('')+'</div></div>' : '')+'</span>'+
     (n ? '<button type="button" class="evol-quick" data-os-all="1">↺ Marcar todas</button><span class="os-hint">'+n+' OS fora da soma (só FADS; FIA, RATEIO, 3.3 Medido e Horas a subir não têm OS) · vale para esta tabela e para o Resumo de Pendências · sem comparativo anterior</span>' : '<span class="os-hint">todas as OS marcadas · desmarque as que não quer na soma (vale para a tabela, o painel e o Resumo de Pendências)</span>');
-  el.insertAdjacentHTML('beforeend', '<span class="fos-quick" style="display:inline-flex;gap:6px;align-items:center;margin-left:14px"><input type="text" id="fos-os-in" placeholder="Digite a OS (ex.: 44283)" value="'+esc(FOS.typed)+'" style="border:1px solid #d9b500;border-radius:6px;padding:4px 10px;font-size:12.5px;min-width:190px"><button type="button" class="evol-quick" data-fos-os-go="1">🔍 Ver pendências da OS</button></span>');
+  el.insertAdjacentHTML('beforeend', '<span class="fos-quick" style="display:inline-flex;gap:6px;align-items:center;margin-left:14px"><input type="text" id="fos-os-in" placeholder="Digite a OS (ex.: 44283)" value="'+esc(FOS.typed)+'" style="border:1px solid #d9b500;border-radius:6px;padding:4px 10px;font-size:12.5px;min-width:190px"><button type="button" class="evol-quick" data-fos-os-go="1">🔍 Ver pendências da OS</button><button type="button" class="evol-quick" data-tos-go="1" title="Todas as OS: o que falta aprovar e o que falta executar">📋 Extrato de todas as OS</button></span>');
 }
 document.addEventListener('click', e=>{
   const act = () => document.querySelector('.tab-btn.active').dataset.proj;
@@ -8158,10 +8158,10 @@ async function xlCopyExtrato(ctx){
 document.getElementById('fa-modal-xlcopy').addEventListener('click', function(){ xlCopyExtrato(); });
 /* ---------------- FADS por item e OS: extrato para verificar e tomar acao (pedido de 23/12/2026) ---------------- */
 const FOS = { rows:[], bi:false, osSel:null, typed:'', proj:'GERAL', mes:new Set(), it:new Set(), resp:'all', stRdc:new Set(), q:'', itens:[] };
-const FOS_CSS = '.fa-modal:has(#fos-root){width:96vw;}.fa-modal:has(#fos-root) .fa-modal-camera{display:none;}'+
-  '#fos-root .fos-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px;font-size:12px;color:#12305a;}'+
-  '#fos-root .fos-bar button{border:1px solid #c9d5e3;background:#fff;color:#12305a;border-radius:6px;padding:3px 10px;font-weight:700;cursor:pointer;font-size:12px;}'+
-  '#fos-root .fos-bar button.on{background:#ffee00;border-color:#d9b500;}#fos-root .fos-bar input{border:1px solid #c9d5e3;border-radius:6px;padding:3px 8px;font-size:12px;}'+
+const FOS_CSS = '.fa-modal:has(#fos-root),.fa-modal:has(#tos-root){width:96vw;}.fa-modal:has(#fos-root) .fa-modal-camera,.fa-modal:has(#tos-root) .fa-modal-camera{display:none;}'+
+  ':is(#fos-root,#tos-root) .fos-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px;font-size:12px;color:#12305a;}'+
+  ':is(#fos-root,#tos-root) .fos-bar button{border:1px solid #c9d5e3;background:#fff;color:#12305a;border-radius:6px;padding:3px 10px;font-weight:700;cursor:pointer;font-size:12px;}'+
+  ':is(#fos-root,#tos-root) .fos-bar button.on{background:#ffee00;border-color:#d9b500;}:is(#fos-root,#tos-root) .fos-bar input{border:1px solid #c9d5e3;border-radius:6px;padding:3px 8px;font-size:12px;}'+
   '#fos-root h5{margin:14px 0 4px;font-size:13.5px;color:#fff;background:#12305a;border-radius:6px;padding:6px 10px;}'+
   '#fos-root table td.fos-w{white-space:normal;min-width:200px;max-width:380px;line-height:1.6;}#fos-root table td{vertical-align:top;}';
 { const st = document.createElement('style'); st.textContent = FOS_CSS; document.head.appendChild(st); }
@@ -8241,7 +8241,7 @@ function fosStChips(btn){
 function fosRender(){
   const G = fosGroups(), T = fosTot(G), meses = [...new Set(FOS.rows.filter(r=>!FOS.osSel || FOS.osSel.has(r.os)).map(r=>r.mes))].sort((a,b)=>mesKey(a)-mesKey(b));
   const btn = (attr, v, on, txt) => '<button type="button" data-fos-'+attr+'="'+esc(v)+'" class="'+(on?'on':'')+'">'+esc(txt)+'</button>';
-  let h = '<div id="fos-root"><div class="fos-bar"><b>Mês:</b>'+btn('mes','*',!FOS.mes.size,'Todos')+meses.map(m=>btn('mes',m,FOS.mes.has(m),m)).join('')+'</div>'+
+  let h = '<div id="fos-root">'+(FOS.voltar ? '<div class="fos-bar"><button type="button" data-tos-voltar>← Voltar ao extrato de todas as OS</button></div>' : '')+'<div class="fos-bar"><b>Mês:</b>'+btn('mes','*',!FOS.mes.size,'Todos')+meses.map(m=>btn('mes',m,FOS.mes.has(m),m)).join('')+'</div>'+
     '<div class="fos-bar"><b>Item:</b>'+btn('it','*',!FOS.it.size,'Todos')+FOS.itens.filter(i=>FOS.rows.some(r=>r.item===i.label && (!FOS.osSel || FOS.osSel.has(r.os)))).map(i=>btn('it',i.label,FOS.it.has(i.label),i.n+' '+i.label)).join('')+'</div>'+
     '<div class="fos-bar"><b>Responsável:</b>'+[['all','Todos'],['TCT','TCT'],['USM','USM']].map(x=>btn('resp',x[0],FOS.resp===x[0],x[1])).join('')+
     '<input type="text" data-fos-q placeholder="Buscar OS, RDC, FAD, fiscal…" value="'+esc(FOS.q)+'" style="min-width:230px;margin-left:8px">'+
@@ -8268,7 +8268,8 @@ function fosBodyHTML(G, T){
 }
 const fosSub = () => (FOS.osSel ? [...FOS.osSel].join(', ')+' · ' : '')+(FOS.proj==='GERAL'?'MOA e PCI':FOS.proj)+' · '+(FOS.mes.size ? [...FOS.mes].sort((a,b)=>mesKey(a)-mesKey(b)).join(', ') : 'todos os meses selecionados')+' · OS, FAD, RDC e status de cada item das FADS'+(FOS.stRdc.size ? ' · Status RDC: '+[...FOS.stRdc].map(v=>v==='—' ? 'Sem status' : v).join(', ') : '');
 function fosSubTela(){ if (FOS.osSel) faSubQuem(fosSub()+' · Fiscal responsável: ', fosFiscais()); else document.getElementById('fa-modal-sub').textContent = fosSub(); }
-async function fosOpen(os){
+async function fosOpen(os, voltar){
+  FOS.voltar = !!voltar;
   FOS.osSel = (os instanceof Set) ? os : null;
   await fosBuild();
   FOS.bi = false;
@@ -8342,7 +8343,10 @@ const fosNome = () => FOS.osSel ? 'Pendencias_'+[...FOS.osSel].join('_').slice(0
 async function fosPdf(){
   const G = fosGroups(), T = fosTot(G);
   if (!G.length){ showUpdateToast('Nada neste recorte para gerar PDF.', true); return; }
-  const box = document.createElement('div'); box.style.cssText = 'position:absolute;left:-20000px;top:0;width:'+(FOS.bi && FOS.osSel ? 1700 : 1100)+'px;background:#fff;color:#000;padding:4px;'; box.innerHTML = fosReportHTML(G,T); document.body.appendChild(box);
+  await fosPdfDe(fosReportHTML(G,T), FOS.bi && FOS.osSel ? 1700 : 1100, fosNome());
+}
+async function fosPdfDe(html, largura, nome){
+  const box = document.createElement('div'); box.style.cssText = 'position:absolute;left:-20000px;top:0;width:'+largura+'px;background:#fff;color:#000;padding:4px;'; box.innerHTML = html; document.body.appendChild(box);
   try {
     showUpdateToast('Gerando PDF…', false);
     const top = box.getBoundingClientRect().top, H = box.scrollHeight, pageH = Math.floor(box.offsetWidth*561/808);
@@ -8356,7 +8360,7 @@ async function fosPdf(){
       imgs.push(await pdfImageFromCanvas(pg)); y = fim;
     }
     const url = URL.createObjectURL(pdfBuild(imgs)), a = document.createElement('a');
-    a.href = url; a.download = fosNome()+'.pdf'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url), 8000);
+    a.href = url; a.download = nome+'.pdf'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url), 8000);
     showUpdateToast('PDF gerado ('+imgs.length+' página'+(imgs.length>1?'s':'')+').', false);
   } catch(err){ console.error(err); showUpdateToast('Não foi possível gerar o PDF.', true); }
   finally { box.remove(); }
@@ -8393,6 +8397,102 @@ function fosOsGo(){
 document.addEventListener('input', e=>{ if (e.target && e.target.id==='fos-os-in') FOS.typed = e.target.value; });
 document.addEventListener('keydown', e=>{ if (e.target && e.target.id==='fos-os-in' && e.key==='Enter'){ e.preventDefault(); FOS.typed = e.target.value; fosOsGo(); } });
 document.addEventListener('click', e=>{ if (e.target.closest && e.target.closest('[data-fos-os-go]')) fosOsGo(); });
+/* ---------------- Extrato de todas as OS: o que falta aprovar e o que falta executar (pedido de 23/12/2026) ---------------- */
+const TOS = { mes:new Set(), ver:'all', q:'' };
+const TOS_GR = [['apr','Falta aprovar','#c00000'],['exe','A executar','#b36b00'],['med','Aprovado / em medição','#2e7d32']];
+function tosGrupo(item){
+  const e = pkrEtapa(item)[0];
+  if (e===2 || e===4 || /aguardando aprova/i.test(item)) return 'apr';
+  if (e===1 || e===3) return 'exe';
+  return e===5 ? 'med' : '';   // "Medido - emitir FR" e por medicao, nao por OS
+}
+const tosNum = i => (FOS.itens.find(x=>x.label===i)||{}).n || '';
+function tosDados(){
+  const m = new Map(), q = TOS.q.trim().toLowerCase(), qs = q ? q.split(/[,;\s]+/).filter(Boolean) : [];
+  let medido = 0;
+  FOS.rows.forEach(r=>{
+    if (TOS.mes.size && !TOS.mes.has(r.mes)) return;
+    const g = tosGrupo(r.item); if (!g){ medido += r.rs; return; }
+    const k = r.projeto+'|'+r.os; let o = m.get(k);
+    if (!o) m.set(k, o = { projeto:r.projeto, os:r.os, fisc:new Map(), lider:r.lider, stsge:r.stsge, stsup:r.stsup, apr:0, exe:0, med:0, hh:0, itens:new Map() });
+    if (r.fiscal) o.fisc.set(r.fiscal, (o.fisc.get(r.fiscal)||0)+r.rs);
+    if (!o.lider) o.lider = r.lider;
+    o[g] += r.rs; o.hh += r.hh; o.itens.set(r.item, (o.itens.get(r.item)||0)+r.rs);
+  });
+  let L = [...m.values()].map(o=>Object.assign(o, { fiscal:[...o.fisc].sort((a,b)=>b[1]-a[1]).map(x=>x[0]).join(', '), tot:o.apr+o.exe+o.med }));
+  L = L.filter(o=>(Math.abs(o.tot)>0.5 || o.hh>0) && (TOS.ver==='all' || Math.abs(o[TOS.ver])>0.5));
+  if (qs.length) L = L.filter(o=>qs.some(x=>[o.os,o.fiscal,o.lider,o.stsge,o.stsup].join(' ').toLowerCase().includes(x)));
+  const chave = TOS.ver==='all' ? 'tot' : TOS.ver;
+  L.sort((a,b)=>(b.apr+b.exe)*(chave==='tot') - (a.apr+a.exe)*(chave==='tot') || b[chave]-a[chave]);
+  const T = L.reduce((a,o)=>{ ['apr','exe','med','tot','hh'].forEach(k=>a[k]+=o[k]); return a; }, { apr:0, exe:0, med:0, tot:0, hh:0 });
+  return { L:L, T:T, medido:medido };
+}
+const tosItens = o => [...o.itens].filter(x=>Math.abs(x[1])>0.5).sort((a,b)=>b[1]-a[1]);
+const tosSub = () => 'MOA e PCI · '+(TOS.mes.size ? [...TOS.mes].sort((a,b)=>mesKey(a)-mesKey(b)).join(', ') : 'todos os meses selecionados')+(TOS.ver==='all' ? '' : ' · só com "'+TOS_GR.find(g=>g[0]===TOS.ver)[1]+'"')+(MAIN_OS_OFF.length && !OS_IGNORE ? ' · há OS desmarcadas na barra amarela' : '');
+function tosReportHTML(D, titulo, tela){
+  const F = 'font-family:Calibri,Arial,sans-serif;';
+  const td = (v, o) => '<td'+(o&&o.bg?' bgcolor="'+o.bg+'"':'')+' style="'+F+'font-size:9pt;border:1px solid #9fb2c6;padding:2px 6px;vertical-align:middle;'+(o&&o.r?'text-align:right;white-space:nowrap;':'')+(o&&o.bg?'background:'+o.bg+';':'')+(o&&o.c?'color:'+o.c+';':'')+(o&&o.b?'font-weight:bold;':'')+'"'+(o&&o.span?' colspan="'+o.span+'"':'')+'>'+(o&&o.html!==undefined ? o.html : esc(v))+'</td>';
+  const val = (v, o) => td(Math.abs(v)>0.5 ? fmtBRL(v) : '—', Object.assign({ r:1 }, o));
+  const tit = t => '<p style="'+F+'font-size:11pt;font-weight:bold;color:#12305a;margin:6px 0 3px">'+esc(t)+'</p>';
+  const T = D.T;
+  let h = titulo ? tit('Extrato de todas as OS — '+tosSub()) : '';
+  h += '<table style="border-collapse:collapse;'+F+'"><tr>'+TOS_GR.concat([['tot','Total por OS','#12305a']]).map(g=>'<td bgcolor="'+g[2]+'" style="'+F+'background:'+g[2]+';color:#ffffff;padding:6px 18px;border:2px solid #ffffff;font-size:10pt">'+esc(g[1])+'<br><b style="font-size:15pt">R$ '+fmtBRL(T[g[0]])+'</b></td>').join('')+'</tr></table><br>';
+  h += '<table style="border-collapse:collapse;width:100%;'+F+'"><tr>'+['Projeto','OS ('+D.L.filter(o=>/^OS_/.test(o.os)).length+')','Fiscal responsável','Líder','Status SGE','Suplementação','Falta aprovar','A executar','Aprov./medição','Total R$','HH','O que falta (item: R$)'].map(x=>td(x,{bg:'#4472c4',c:'#ffffff',b:1})).join('')+'</tr>'+
+    D.L.map(o=>'<tr>'+td(o.projeto)+(tela ? td('',{bg:'#fff3b0', b:1, html:'<a href="#" data-tos-os="'+esc(o.os)+'" title="Abrir as pendências desta OS" style="color:#12305a">'+esc(o.os)+'</a>'}) : td(o.os,{bg:'#fff3b0',c:'#12305a',b:1}))+td(o.fiscal||'—',{b:1})+td(o.lider||'—')+td(o.stsge||'—')+td(o.stsup||'—')+
+      val(o.apr,{c:'#c00000',b:1})+val(o.exe,{c:'#8a5200',b:1})+val(o.med,{c:'#2e7d32'})+val(o.tot,{b:1})+td(fmtInt(o.hh),{r:1})+td(tosItens(o).filter(x=>tosGrupo(x[0])!=='med').map(x=>tosNum(x[0])+' '+x[0]+': '+fmtBRL(x[1])).join('; ')||'—')+'</tr>').join('')+
+    '<tr>'+td('Total',{span:6,bg:'#d9e2f3',b:1})+val(T.apr,{bg:'#d9e2f3',b:1})+val(T.exe,{bg:'#d9e2f3',b:1})+val(T.med,{bg:'#d9e2f3',b:1})+val(T.tot,{bg:'#d9e2f3',b:1})+td(fmtInt(T.hh),{r:1,bg:'#d9e2f3',b:1})+td('',{bg:'#d9e2f3'})+'</tr></table>';
+  h += '<p style="'+F+'font-size:9pt;color:#5b6b7c;margin:5px 0">Falta aprovar: suplementação, RDC, RATEIO e pendente de aprovação. A executar: saldo, função, recurso, revisão, elaboração. Fora deste extrato, por ser por medição e não por OS: "Medido – para emitir FR" (R$ '+fmtBRL(D.medido)+'). "Horas a subir" aparece como FAD do mês, sem número de OS.</p>';
+  return h;
+}
+function tosRender(){
+  const D = tosDados(), meses = [...new Set(FOS.rows.map(r=>r.mes))].sort((a,b)=>mesKey(a)-mesKey(b));
+  const btn = (attr, v, on, txt) => '<button type="button" data-tos-'+attr+'="'+esc(v)+'" class="'+(on?'on':'')+'">'+esc(txt)+'</button>';
+  return '<div id="tos-root"><div class="fos-bar"><b>Mês:</b>'+btn('mes','*',!TOS.mes.size,'Todos')+meses.map(m=>btn('mes',m,TOS.mes.has(m),m)).join('')+'</div>'+
+    '<div class="fos-bar"><b>Mostrar:</b>'+[['all','Todas as OS']].concat(TOS_GR).map(g=>btn('ver',g[0],TOS.ver===g[0],g[1])).join('')+
+    '<input type="text" data-tos-q placeholder="Buscar OS, fiscal, líder, status…" value="'+esc(TOS.q)+'" style="min-width:240px;margin-left:8px">'+
+    '<button type="button" data-tos-xls>📊 Excel</button><button type="button" data-tos-pdf>📄 PDF</button><button type="button" data-tos-mail>✉ Copiar p/ e-mail</button></div>'+
+    '<div id="tos-body">'+tosReportHTML(D,false,true)+'</div></div>';
+}
+function tosRefresh(){ document.getElementById('fa-modal-sub').textContent = tosSub(); document.getElementById('fa-modal-body').innerHTML = tosRender(); }
+async function tosOpen(){
+  FOS.osSel = null; FOS.voltar = false;
+  const tab = document.querySelector('.tab-btn.active');   // o extrato e sempre MOA + PCI
+  await fosBuild(); if (FOS.proj!=='GERAL'){ FOS.osSel = new Set(); await fosBuild(); FOS.osSel = null; }
+  document.getElementById('fa-modal-title').textContent = 'Extrato de todas as OS — o que falta aprovar e executar';
+  pkrBar(false); tosRefresh();
+  document.getElementById('fa-modal-backdrop').classList.add('open');
+}
+function tosExcel(){
+  const D = tosDados(), S = (v,s)=>({ v:String(v), t:'s', s:s===undefined?17:s }), N = (v,s)=>({ v:Math.round(v*100)/100, t:'n', s:s });
+  const itens = FOS.itens.filter(i=>D.L.some(o=>Math.abs(o.itens.get(i.label)||0)>0.5));
+  const rows = [['Projeto','OS','Fiscal responsável','Líder','Status SGE','Status suplementação','Falta aprovar R$','A executar R$','Aprovado / em medição R$','Total R$','HH'].concat(itens.map(i=>i.n+' '+i.label)).map(x=>S(x,4))]
+    .concat(D.L.map(o=>[S(o.projeto),S(o.os),S(o.fiscal),S(o.lider),S(o.stsge),S(o.stsup),N(o.apr,15),N(o.exe,15),N(o.med,15),N(o.tot,15),N(o.hh,32)].concat(itens.map(i=>N(o.itens.get(i.label)||0,15)))),
+      [[S('Total',18),S('',18),S('',18),S('',18),S('',18),S('',18),N(D.T.apr,20),N(D.T.exe,20),N(D.T.med,20),N(D.T.tot,20),N(D.T.hh,33)].concat(itens.map(i=>N(D.L.reduce((a,o)=>a+(o.itens.get(i.label)||0),0),20)))]);
+  xlsxDownload([{ name:'Extrato por OS', rows:rows, widths:[8,14,30,28,20,22,16,16,18,16,9].concat(itens.map(()=>20)) }], 'Extrato_todas_as_OS.xlsx');
+}
+async function tosMail(){
+  const D = tosDados(), h = tosReportHTML(D,true);
+  const tsv = D.L.map(o=>[o.projeto,o.os,o.fiscal,o.lider,fmtBRL(o.apr),fmtBRL(o.exe),fmtBRL(o.med),fmtBRL(o.tot),Math.round(o.hh)].join('\t')).join('\n');
+  let ok = false;
+  try { await navigator.clipboard.write([ new ClipboardItem({ 'text/html':new Blob(['<html><head><meta charset="utf-8"></head><body>'+h+'</body></html>'],{type:'text/html'}), 'text/plain':new Blob([tsv],{type:'text/plain'}) }) ]); ok = true; } catch(e){ ok = false; }
+  showUpdateToast(ok ? 'Copiado! Cole no e-mail (Ctrl+V); dá para editar.' : 'Não foi possível copiar. Use o botão 📊 Excel.', !ok);
+}
+document.getElementById('fa-modal-body').addEventListener('click', e=>{
+  if (e.target.closest('[data-tos-voltar]')){ tosRefresh(); document.getElementById('fa-modal-title').textContent = 'Extrato de todas as OS — o que falta aprovar e executar'; return; }
+  if (!document.getElementById('tos-root')) return;
+  const m = e.target.closest('[data-tos-mes]'), v = e.target.closest('[data-tos-ver]'), os = e.target.closest('[data-tos-os]');
+  if (m){ const x = m.dataset.tosMes; if (x==='*') TOS.mes.clear(); else if (TOS.mes.has(x)) TOS.mes.delete(x); else TOS.mes.add(x); tosRefresh(); }
+  else if (v){ TOS.ver = v.dataset.tosVer; tosRefresh(); }
+  else if (os){ e.preventDefault(); fosOpen(new Set([os.dataset.tosOs]), true); }
+  else if (e.target.closest('[data-tos-xls]')) tosExcel();
+  else if (e.target.closest('[data-tos-mail]')) tosMail();
+  else if (e.target.closest('[data-tos-pdf]')){ const D = tosDados(); if (!D.L.length){ showUpdateToast('Nada neste recorte para gerar PDF.', true); return; } fosPdfDe(tosReportHTML(D,true), 1300, 'Extrato_todas_as_OS'); }
+});
+document.getElementById('fa-modal-body').addEventListener('input', e=>{
+  if (!e.target.matches || !e.target.matches('[data-tos-q]')) return;
+  TOS.q = e.target.value; document.getElementById('tos-body').innerHTML = tosReportHTML(tosDados(),false,true);
+});
+document.addEventListener('click', e=>{ if (e.target.closest && e.target.closest('[data-tos-go]')) tosOpen(); });
 // botao ao lado de "Copiar imagem (aba atual)": exporta as tabelas da aba atual (uma planilha por tabela)
 document.getElementById('btn-export-excel').addEventListener('click', function(){
   if (GMI && !document.getElementById('fa-modal-backdrop').classList.contains('open')){ GMI = false; try { render(); exportExcelAbaAtual(); } finally { GMI = true; render(); } return; }   // exporta em R$ (numeros), depois volta para milhoes
